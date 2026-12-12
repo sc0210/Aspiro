@@ -34,6 +34,7 @@ LVR_URL = "https://plvr.land.moi.gov.tw/DownloadSeason?season={season}&type=zip&
 ATLAS_URL = "https://cdn.jsdelivr.net/npm/taiwan-atlas@2021.9.20/{name}-mercator-10t.json"
 DRILL = ("J",)  # 新竹縣: townships drawn too. 新竹市 files no district (its
 # addresses read "新竹市新竹市…"), so it stays one region with the city-wide median.
+BESIDE_DRILL = ("O",)  # 新竹市: shown beside the 新竹縣 townships, so also drawn at their detail
 SPARSE = 20  # fewer sales than this: the median is shown, flagged as thin
 INSETS = ("W", "Z")  # 金門縣, 連江縣: far off the main island, drawn as insets
 WIDTH = 1000.0
@@ -238,6 +239,7 @@ def main(seasons: list[str]) -> None:
     frame = Frame(shapes)
     # Tolerances in map units (WIDTH wide), turned into the atlas's own.
     c_fine, t_fine = simplify_arcs(c_arcs, 1.2 / frame.k), simplify_arcs(t_arcs, 0.4 / frame.k)
+    c_drill = simplify_arcs(c_arcs, 0.4 / frame.k)
 
     counties = []
     for g in c_geoms:
@@ -247,6 +249,8 @@ def main(seasons: list[str]) -> None:
         mine = [r for r in rs if r["county"] == cid]
         counties.append({"id": cid, "name": p["COUNTYNAME"], "d": d, "c": c, "inset": cid in INSETS,
                          **(stats(mine) if mine else {"median": None, "n": 0, "sparse": True})})
+        if cid in BESIDE_DRILL:
+            counties[-1]["drillD"] = shape(frame, cid, shapes[cid], polygons(c_drill, g), min_area=0.5)[0]
 
     towns: dict[str, list] = {}
     for g in towns_topo["objects"]["towns"]["geometries"]:

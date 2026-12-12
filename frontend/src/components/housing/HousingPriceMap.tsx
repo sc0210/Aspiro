@@ -23,6 +23,8 @@ import data from '@/data/housingMap.json';
 
 interface Region extends MapRegion {
     d: string;
+    /** The outline at township detail, for the 新竹 view. */
+    drillD?: string;
     c: number[];
     inset?: boolean;
     p25?: number;
@@ -38,7 +40,7 @@ const tilt = (x: number, y: number): [number, number] => [x + SHEAR * y, SQUASH 
 
 const COUNTIES = data.counties as Region[];
 const FOLDED = 6;
-const HSINCHU: Region[] = [...(data.towns.J as Region[]), ...COUNTIES.filter((c) => c.id === 'O')];
+const HSINCHU: Region[] = [...(data.towns.J as Region[]), ...COUNTIES.filter((c) => c.id === 'O').map((c) => ({ ...c, d: c.drillD ?? c.d }))];
 
 function bounds(regions: Region[]) {
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -163,7 +165,7 @@ export function HousingPriceMap({ buyingPower, cashPct }: Props) {
                 </g>
                 {/* Where each column stands, all drawn before any column so none covers one. */}
                 {columns.map(({ r, base: [bx, by] }) => (
-                    <ellipse key={`${r.id}-ground`} className="fill-gray-900/15 dark:fill-black/40"
+                    <ellipse key={`${r.id}-ground`} className="pointer-events-none fill-gray-900/15 dark:fill-black/40"
                         cx={bx + geo.colW * 0.27} cy={by - geo.colW * 0.17} rx={geo.colW * 1.1} ry={geo.colW * 0.45} />
                 ))}
                 {columns.map(({ r, base: [bx, by] }, i) => {
