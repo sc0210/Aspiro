@@ -60,6 +60,7 @@ class NotificationPreferencesUpdateRequest(BaseModel):
     security_alerts: Optional[bool] = None
     system_updates: Optional[bool] = None
     marketing_notifications: Optional[bool] = None
+    finance_report_email: Optional[bool] = None
     quiet_hours_start: Optional[str] = Field(
         None, pattern="^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$"
     )
@@ -132,6 +133,7 @@ class NotificationPreferencesResponse(BaseModel):
     security_alerts: bool
     system_updates: bool
     marketing_notifications: bool
+    finance_report_email: bool = False
     quiet_hours_start: Optional[str] = None
     quiet_hours_end: Optional[str] = None
     timezone: str

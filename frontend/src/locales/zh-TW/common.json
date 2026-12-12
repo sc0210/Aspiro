@@ -1217,6 +1217,8 @@
     "notifGoalsAchievementsDesc": "達成儲蓄目標或解鎖成就時通知我",
     "notifSpendingBills": "支出與帳單提醒",
     "notifSpendingBillsDesc": "本月支出高於平常時，以及貸款繳款日前提醒我",
+    "notifFinanceReport": "每週與每月財務報告（Email）",
+    "notifFinanceReportDesc": "每週一寄一份簡報、每月 1 號寄一份完整檢視到你登入用的信箱：餘額、支出、目標進度和需要注意的事。預設關閉，開啟後才會寄送。",
     "notifLoadFailed": "無法載入通知設定。",
     "notifSaveFailed": "無法儲存這項變更，請再試一次。",
     "profileLoadFailed": "無法載入個人資料，下方欄位可能是空的。",

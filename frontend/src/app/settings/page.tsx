@@ -116,6 +116,7 @@ function Toggle({ checked, onChange, disabled, label }: { checked: boolean; onCh
 const DEFAULT_NOTIF = {
   achievement_notifications: true, // goal reached, achievement unlocked
   transaction_alerts: true, // spending above usual, loan payment due
+  finance_report_email: false, // emailed weekly brief + monthly review; opt-in
 };
 type NotifPrefs = typeof DEFAULT_NOTIF;
 
@@ -829,6 +830,19 @@ export default function SettingsPage() {
                 onChange={v => setNotif('transaction_alerts', v)}
                 disabled={notifDisabled || notifPrefs.saving.transaction_alerts}
                 label={t('settings.notifSpendingBills')}
+              />
+            </SettingRow>
+          </div>
+          <div className="border-t border-gray-100 dark:border-gray-700 pt-4">
+            <SettingRow forSwitch
+              label={t('settings.notifFinanceReport')}
+              description={t('settings.notifFinanceReportDesc')}
+            >
+              <Toggle
+                checked={notif.finance_report_email}
+                onChange={v => setNotif('finance_report_email', v)}
+                disabled={notifDisabled || notifPrefs.saving.finance_report_email}
+                label={t('settings.notifFinanceReport')}
               />
             </SettingRow>
           </div>

@@ -84,3 +84,12 @@ async def test_preferences_can_be_changed_again(authenticated_client):
     r = authenticated_client.patch(f"{BASE}/preferences", json={"transaction_alerts": True})
     assert r.status_code == 200 and r.json()["data"]["transaction_alerts"] is True
     assert data_of(authenticated_client.get(f"{BASE}/preferences"))["transaction_alerts"] is True
+
+
+async def test_finance_report_email_is_off_until_turned_on(authenticated_client):
+    # Saving any other switch creates the row: the report must still be off.
+    assert data_of(authenticated_client.patch(f"{BASE}/preferences", json={"transaction_alerts": False}))[
+        "finance_report_email"] is False
+    assert data_of(authenticated_client.patch(f"{BASE}/preferences", json={"finance_report_email": True}))[
+        "finance_report_email"] is True
+    assert data_of(authenticated_client.get(f"{BASE}/preferences"))["finance_report_email"] is True
