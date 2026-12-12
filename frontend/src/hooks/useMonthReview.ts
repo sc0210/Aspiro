@@ -4,19 +4,18 @@ import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useAppMode } from './useAppMode';
 import { useWalletTrends } from './useWalletTrends';
+import { useYearOfMonths } from './useYearOfMonths';
 import {
     reportsService,
     type GoalsReport,
-    type MonthlyTrend,
     type SpendingReport,
 } from '@/services/reportsService';
-import { demoReviewForMonth, demoReviewTrends } from '@/data/demoReview';
+import { demoReviewForMonth } from '@/data/demoReview';
 import { demoGoalsReport } from '@/data/demoReports';
 import {
     buildMonthContext,
     buildMonthReview,
     dayStringOf,
-    monthKeyOf,
     monthPrecedesSeries,
     monthRange,
     shiftMonth,
@@ -172,36 +171,8 @@ export function useMonthReview(monthKey: string): MonthReviewData {
         retry: false,
     });
 
-    /**
-     * Twelve months of totals, for placing the month among its neighbours.
-     *
-     * The window is anchored to *today*, not to the month being reviewed, so
-     * stepping between months re-reads one cached fetch instead of issuing a
-     * new one per month. A month outside it is reported as such rather than
-     * placed against a window that does not contain it.
-     */
-    // Keyed on todayKey rather than [] so the window does not stay anchored to the day
-    // the tab was opened — the same rot fixed for `range` above.
-    const contextWindow = useMemo(() => {
-        const today = new Date();
-        const first = monthRange(shiftMonth(monthKeyOf(today), -11));
-        return { from: first.from, to: dayStringOf(today) };
-        // eslint-disable-next-line react-hooks/exhaustive-deps -- todayKey is the trigger
-    }, [todayKey]);
-
-    const context = useQuery({
-        // ...and the key carries the window's end for the same reason as above.
-        queryKey: ['review-context', identity, contextWindow.to],
-        queryFn: (): Promise<MonthlyTrend[] | null> =>
-            isDemo
-                ? Promise.resolve(demoReviewTrends.monthlyTrends)
-                : reportsService
-                      .getMonthlyTrends({ dateFrom: contextWindow.from, dateTo: contextWindow.to })
-                      .then(orNull),
-        enabled,
-        staleTime: STALE_TIME,
-        retry: false,
-    });
+    // Twelve months of totals, for placing the month among its neighbours.
+    const context = useYearOfMonths();
 
     // One year of daily balances, sliced to the month here. The series is
     // shared with anything else asking for the same period, so this is not a

@@ -2,6 +2,7 @@
 import { render, screen } from '@testing-library/react';
 import { DownPaymentFundCard } from '@/components/housing/DownPaymentFundCard';
 import { useGoals } from '@/hooks/useGoals';
+import { businessToday } from '@/lib/portfolio/businessDate';
 
 jest.mock('@/hooks/useGoals', () => ({ useGoals: jest.fn() }));
 jest.mock('@/contexts/PrivacyContext', () => ({ usePrivacy: () => ({ isValueVisible: true }) }));
@@ -62,7 +63,8 @@ it('a renamed retirement goal in the house category is not the house fund', () =
 });
 
 it('on the target day itself the goal is not overdue', () => {
-  goals([house({ targetDate: new Date().toISOString().slice(0, 10) })]);
+  // The app's day (Taipei), not the UTC date: those differ before 08:00 Taipei.
+  goals([house({ targetDate: businessToday() })]);
   render(<DownPaymentFundCard {...props} />);
   expect(screen.queryByText(/housing\.fund\.overdue/)).toBeNull();
 });
