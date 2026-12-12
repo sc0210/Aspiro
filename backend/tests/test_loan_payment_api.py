@@ -211,3 +211,15 @@ def test_editing_a_payment_can_clear_its_note(authenticated_client):
     assert r.status_code == 200, r.text
     assert _payments(client, loan_id)[0]["notes"] is None
     _assert_invariant(client, loan_id)
+
+
+def test_loans_carry_their_latest_payment_date(authenticated_client):
+    """The home page's waiting card hides a loan already paid this cycle."""
+    client = authenticated_client
+    loan_id = _create_loan(client)
+    assert _loan(client, loan_id)["last_payment_date"] is None
+    assert _pay(client, loan_id, "100", date="2026-02-15").status_code == 201
+    assert _pay(client, loan_id, "100", date="2026-03-10").status_code == 201
+    assert _loan(client, loan_id)["last_payment_date"] == "2026-03-10"
+    listed = client.get(f"{BASE}/").json()["data"]
+    assert [l["last_payment_date"] for l in listed if l["id"] == loan_id] == ["2026-03-10"]

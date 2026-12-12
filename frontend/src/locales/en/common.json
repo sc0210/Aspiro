@@ -308,7 +308,84 @@
       },
       "fitPrice": "On this income a reasonable home costs {{low}}–{{high}}.",
       "fitIncome": "To bring this home to 8×, the household needs {{income}} a year.",
-      "noIncome": "Record some income, or type a household income, to see the ratio."
+      "noIncome": "Record some income, or type a household income, to see the ratio.",
+      "usePagePrice": "Use the page price ({{price}})"
+    },
+    "burden": {
+      "title": "Mortgage burden",
+      "basis": "{{down}}% down, {{rate}}% over {{years}} years: {{payment}} a month, against household income",
+      "band": {
+        "reasonable": "Reasonable",
+        "slightlyHard": "Slightly hard",
+        "hard": "Hard",
+        "veryHard": "Very hard"
+      },
+      "standard": "Ministry of the Interior: up to 30% is reasonably affordable, past 50% very hard.",
+      "grace": "With a {{years}}-year interest-only start: {{first}} a month ({{firstPct}}%), then {{after}} ({{afterPct}}%, {{band}})."
+    },
+    "race": {
+      "title": "Can your saving keep up with prices?",
+      "cash": "Cash needed at purchase ({{down}}% down + {{costs}}% buying costs): {{cash}}. It grows with the price.",
+      "growth": "House prices rise a year",
+      "youSave": "You save a year",
+      "targetGrows": "The target grows a year",
+      "savedLabel": "Liquid funds against the cash needed",
+      "saved": "Liquid funds {{saved}} of {{cash}} ({{pct}}%)",
+      "done": "You already hold the cash needed.",
+      "years": "At this pace you have it in about {{years}} years (the target is {{future}} by then).",
+      "never": "At this pace the target moves away faster than you approach it: save more, or aim for a lower price.",
+      "note": "Saved = your liquid funds net of debt; saving = your own income minus spending, no investment return. A partner’s saving is not counted."
+    },
+    "map": {
+      "title": "House price map",
+      "viewLabel": "Map area",
+      "view": {
+        "taiwan": "Taiwan",
+        "hsinchu": "Hsinchu"
+      },
+      "unitCounty": "counties",
+      "unitTown": "areas",
+      "power": "Your buying power {{amount}}",
+      "score": "{{unlocked}} / {{total}} {{unit}} unlocked",
+      "scoreLabel": "Regions unlocked",
+      "next": "Next: {{name}}, {{gap}} more buying power",
+      "all": "Every region with sales is within reach.",
+      "legendOpen": "Within reach",
+      "legendLocked": "Not yet",
+      "legendWater": "How far your buying power reaches",
+      "unlocked": "Unlocked",
+      "locked": "Locked",
+      "gap": "{{gap}} to go",
+      "median": "Median price",
+      "middleHalf": "Middle half",
+      "perPing": "Per 坪",
+      "cash": "Cash needed ({{pct}}%)",
+      "noSales": "No home sales recorded here in the last year.",
+      "sparse": "Only {{n}} sales: a rough guide.",
+      "sales": "{{n}} sales",
+      "source": "Median total price (parking included) of {{sales}} home sales, quarters {{quarters}}, through {{through}}; sales between relatives and other special cases left out. Source: 內政部 實價登錄. 新竹市 records no district, so it is one region.",
+      "notScored": "Too few sales to score",
+      "showAll": "Show all {{n}}",
+      "showLess": "Show fewer"
+    },
+    "fund": {
+      "title": "House fund",
+      "none": "No house fund goal yet. This house needs {{cash}} in cash; a goal tracks how much of it you have set aside.",
+      "create": "Start a house fund",
+      "rate": "of the cash this house needs",
+      "rateLabel": "Down payment saved",
+      "held": "Set aside {{fund}} of {{cash}} ({{down}}% down + {{costs}}% costs)",
+      "reached": "Your house fund covers the cash for this house.",
+      "overdue": "The goal's date has passed with {{gap}} to go.",
+      "onPace": "By {{date}} you need {{need}} a month; you save {{save}}, so you are on pace.",
+      "behind": "By {{date}} you need {{need}} a month; you save {{save}}, {{short}} short.",
+      "pace": "Saving {{save}} a month, you get there in about {{when}}.",
+      "noSaving": "You are not saving each month yet, so the fund will not grow on its own.",
+      "months": "{{n}} months",
+      "years": "{{n}} years",
+      "targetLow": "Your goal is set to {{target}}; this house needs {{cash}}.",
+      "editGoal": "Adjust the goal",
+      "note": "Counts cash reserved for your house fund goal and the holdings it bought, at market value; today's price."
     }
   },
   "landing": {
@@ -858,7 +935,8 @@
         "createFailed": "Failed to split the bill",
         "loadFailed": "Failed to load shared bills",
         "actionFailed": "That didn’t work",
-        "shareTooBig": "Your share has to be between 0 and the total."
+        "shareTooBig": "Your share has to be between 0 and the total.",
+        "zeroShare": "Your share has to be more than 0: splitting never removes an expense you recorded. If none of it is yours, turn on \"Not my expense\" instead."
       },
       "paidBack": {
         "done": "Paid back",
