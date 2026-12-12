@@ -210,6 +210,11 @@ class NotificationPreference(BaseModel):
     marketing_notifications: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False
     )
+    # The weekly brief and monthly review of your own money, emailed by the
+    # host's finance-report job. Off until the user turns it on in Settings.
+    finance_report_email: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
 
     # Timing preferences
     quiet_hours_start: Mapped[Optional[str]] = mapped_column(

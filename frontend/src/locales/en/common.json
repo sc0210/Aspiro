@@ -1219,6 +1219,8 @@
     "notifGoalsAchievementsDesc": "Tell me when I reach a savings goal or unlock an achievement",
     "notifSpendingBills": "Spending & bill alerts",
     "notifSpendingBillsDesc": "Warn me when this month's spending runs above my usual, and before a loan payment is due",
+    "notifFinanceReport": "Weekly & monthly finance report by email",
+    "notifFinanceReportDesc": "A brief every Monday and a full review on the 1st, sent to your sign-in email: your balances, spending, goals and what to watch. Off unless you turn it on.",
     "notifLoadFailed": "Couldn't load your notification settings.",
     "notifSaveFailed": "Couldn't save that change. Try again.",
     "profileLoadFailed": "Couldn't load your profile. The fields below may be empty.",
