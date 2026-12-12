@@ -144,7 +144,8 @@ export function planGoals(inputs: PlanInput[], monthly: number, now: Date = new 
         if (remaining === 0) {
             return { ...g, remaining, months: 0, eta: monthKey(now), lateMonths: 0, status: 'done' };
         }
-        if (monthly <= 0) {
+        // Past a century the date is meaningless (and past year 275760 not a Date at all).
+        if (monthly <= 0 || cumulative / monthly > 1200) {
             return { ...g, remaining, months: null, eta: null, lateMonths: 0, status: 'stalled' };
         }
         const months = cumulative / monthly;

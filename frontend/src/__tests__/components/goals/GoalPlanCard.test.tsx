@@ -87,3 +87,10 @@ it('a good typical month does not hide a latest month in the red', () => {
   expect(screen.getByText(/plan\.lastMonthShort/)).toHaveTextContent('"amount":"NT$60,000"');
   expect(screen.queryByText(/plan\.streak/)).toBeNull();
 });
+
+it('a break-even month says so, not "spends NT$0 more"', () => {
+  trends = [month('2026-10', 0), month('2026-11', 0)];
+  render(<GoalPlanCard goals={goals} />);
+  expect(screen.getByText(/plan\.paceEven/)).toBeInTheDocument();
+  expect(screen.queryByText(/plan\.paceShort/)).toBeNull();
+});

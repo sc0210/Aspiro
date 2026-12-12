@@ -592,7 +592,7 @@
     "loading": "正在讀取最近幾個月的紀錄…",
     "noHistory": "記滿一個月後就能推算。先拖動下面的滑桿，看看每月存多少會怎樣。",
     "paceSaving_other": "典型的一個月能存下 {{amount}}（取最近 {{count}} 個月的中位數，不會被單一大額月份拉高）。",
-    "paceShort_other": "典型的一個月支出比收入多 {{amount}}（最近 {{count}} 個月的中位數），目標暫時還推不動。",
+    "paceShort_other": "典型的一個月，支出和投資比收入多 {{amount}}（最近 {{count}} 個月的中位數），目標暫時還推不動。",
     "streak_other": "連續 {{count}} 個月有存到錢",
     "bestMonth": "今年存最多的一個月",
     "toGo": "還差 {{amount}}",
@@ -606,7 +606,8 @@
     "gap": "比現在典型的一個月多 {{amount}}。",
     "whatIf": "如果每個月多存一點",
     "footnote": "目標一次存一個：先高優先，再看最近的期限。編輯目標的優先順序就能調整順序。退休目標跟著投資組合成長，不列入這個計畫。投入投資的錢不算在這裡的存款內。",
-    "lastMonthShort": "不過上個月支出比收入多 {{amount}}。"
+    "lastMonthShort": "不過上個月的支出和投資比收入多 {{amount}}。",
+    "paceEven_other": "典型的一個月剛好打平（最近 {{count}} 個月的中位數），目標暫時還推不動。"
   },
   "templates": {
     "label": "從人生目標開始",

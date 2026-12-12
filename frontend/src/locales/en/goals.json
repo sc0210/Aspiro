@@ -598,8 +598,8 @@
     "noHistory": "The plan starts after your first full month of records. Use the slider to see what a monthly amount would do.",
     "paceSaving_one": "A typical month leaves {{amount}} over (your last month).",
     "paceSaving_other": "A typical month leaves {{amount}} over (the middle of your last {{count}} months, so one big month doesn't skew it).",
-    "paceShort_one": "Last month spent {{amount}} more than came in, so goals aren't moving yet.",
-    "paceShort_other": "A typical month spends {{amount}} more than comes in (the middle of your last {{count}} months), so goals aren't moving yet.",
+    "paceShort_one": "Last month, spending and investing came to {{amount}} more than came in, so goals aren't moving yet.",
+    "paceShort_other": "In a typical month, spending and investing come to {{amount}} more than comes in (the middle of your last {{count}} months), so goals aren't moving yet.",
     "streak_one": "{{count}} month saving",
     "streak_other": "{{count}} months in a row saving",
     "bestMonth": "Best month this year",
@@ -615,7 +615,9 @@
     "gap": "That's {{amount}} more than a typical month now.",
     "whatIf": "What if I save more each month",
     "footnote": "Goals are funded one at a time: high priority first, then the nearest date. Edit a goal's priority to change the order. The retirement goal grows with your portfolio, so it isn't in this plan. Money moved into investments isn't counted as saved for these goals.",
-    "lastMonthShort": "Last month, though, spent {{amount}} more than came in."
+    "lastMonthShort": "Last month, though, spending and investing came to {{amount}} more than came in.",
+    "paceEven_one": "Last month broke even, so goals aren't moving yet.",
+    "paceEven_other": "A typical month breaks even (the middle of your last {{count}} months), so goals aren't moving yet."
   },
   "templates": {
     "label": "Start from a life goal",

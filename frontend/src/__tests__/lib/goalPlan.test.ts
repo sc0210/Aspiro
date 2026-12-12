@@ -108,6 +108,11 @@ describe('planGoals', () => {
     expect(plan.goals.map((g) => [g.eta, g.status])).toEqual([['2027-05', 'onTrack'], ['2027-09', 'onTrack']]);
   });
 
+  it('a pace so small the date is past a century waits instead of building an invalid date', () => {
+    const plan = planGoals([goal('all', 'high', 4_200_000, '2030-12-31')], 1, NOW);
+    expect(plan.goals[0]).toMatchObject({ status: 'stalled', eta: null });
+  });
+
   it('with nothing left over, goals are stalled rather than given a date', () => {
     const plan = planGoals([goal('a', 'high', 100_000, '2027-12-31'), goal('b', 'low', 0)], -5_000, NOW);
     expect(plan.goals.map((g) => g.status)).toEqual(['stalled', 'done']);

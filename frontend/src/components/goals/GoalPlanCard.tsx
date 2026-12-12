@@ -75,6 +75,7 @@ export function GoalPlanCard({ goals, compact = false }: { goals: Goal[]; compac
                     {isLoading ? t('plan.loading')
                         : pace.monthly === null ? t('plan.noHistory')
                         : pace.monthly > 0 ? t('plan.paceSaving', { amount: money(pace.monthly), count: pace.months })
+                        : pace.monthly === 0 ? t('plan.paceEven', { count: pace.months })
                         : t('plan.paceShort', { amount: money(pace.monthly), count: pace.months })}
                     {/* A typical month can hide that the latest one went the other way: say so. */}
                     {!isLoading && pace.monthly !== null && pace.monthly > 0 && pace.lastMonth !== null && pace.lastMonth < 0 && (
@@ -82,6 +83,7 @@ export function GoalPlanCard({ goals, compact = false }: { goals: Goal[]; compac
                     )}
                 </p>
 
+                {!isLoading && (<>
                 <ol className="space-y-2">
                     {plan.goals.map((g, i) => (
                         <li key={g.id} className="flex items-center gap-3">
@@ -126,6 +128,8 @@ export function GoalPlanCard({ goals, compact = false }: { goals: Goal[]; compac
                         className="w-full accent-primary-600"
                     />
                 </div>
+
+                </>)}
 
                 <p className="text-xs text-gray-500 dark:text-gray-400">{t('plan.footnote')}</p>
             </section>
