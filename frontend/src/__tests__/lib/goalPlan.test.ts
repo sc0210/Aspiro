@@ -43,6 +43,23 @@ describe('savingPace', () => {
     expect(savingPace([month('2026-12', 1, 0)], NOW).monthly).toBeNull();
   });
 
+  it('a month with nothing recorded counts as saving nothing, for the pace and the streak', () => {
+    const pace = savingPace([month('2026-07', 90_000, 50_000), month('2026-10', 90_000, 50_000), month('2026-11', 90_000, 50_000)], NOW);
+    expect(pace.months).toBe(5); // July to November, August and September empty
+    expect(pace.monthly).toBe(40_000);
+    expect(savingPace([month('2026-07', 90_000, 50_000)], NOW).streak).toBe(0); // nothing since July
+    expect(savingPace([month('2026-08', 90_000, 50_000), month('2026-11', 90_000, 50_000)], NOW).streak).toBe(1);
+  });
+
+  it('money put into holdings is not free for goals, but a sale is not saving either', () => {
+    // 100k own income, 50k living, 40k into ETFs: 10k is left in cash.
+    const buyer = { ...month('2026-11', 100_000, 50_000), expenses: 90_000 };
+    expect(monthSaved(buyer)).toBe(10_000);
+    // A 500k sale lands as income: the month still saved only its own 50k.
+    const seller = { ...month('2026-11', 100_000, 50_000), income: 600_000 };
+    expect(monthSaved(seller)).toBe(50_000);
+  });
+
   it('falls back to all income and spending when the report has no own-money split (demo)', () => {
     expect(monthSaved({ month: '2026-01', income: 80_000, expenses: 30_000, net: 50_000, amount: 30_000 })).toBe(50_000);
   });
@@ -81,8 +98,14 @@ describe('planGoals', () => {
     const plan = planGoals([goal('car', 'high', 240_000, '2027-06-13')], 20_000, NOW);
     expect(plan.goals[0].status).toBe('late');
     expect(plan.goals[0].lateMonths).toBe(6); // funded Dec 2027 against June 2027
-    expect(plan.requiredMonthly).toBeGreaterThan(39_000);
-    expect(plan.requiredMonthly).toBeLessThan(41_000);
+    expect(plan.requiredMonthly).toBe(40_000); // 240k over the six months to June
+  });
+
+  it('saving exactly the required pace reaches every target month on time', () => {
+    const goals = [goal('a', 'high', 100_000, '2027-05-31'), goal('b', 'medium', 70_000, '2027-09-30')];
+    const { requiredMonthly } = planGoals(goals, 0, NOW);
+    const plan = planGoals(goals, requiredMonthly!, NOW);
+    expect(plan.goals.map((g) => [g.eta, g.status])).toEqual([['2027-05', 'onTrack'], ['2027-09', 'onTrack']]);
   });
 
   it('with nothing left over, goals are stalled rather than given a date', () => {

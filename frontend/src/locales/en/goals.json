@@ -614,7 +614,7 @@
     "required": "To reach every target date in this order: {{amount}} a month.",
     "gap": "That's {{amount}} more than a typical month now.",
     "whatIf": "What if I save more each month",
-    "footnote": "Goals are funded one at a time: high priority first, then the nearest date. Edit a goal's priority to change the order. The retirement goal grows with your portfolio, so it isn't in this plan.",
+    "footnote": "Goals are funded one at a time: high priority first, then the nearest date. Edit a goal's priority to change the order. The retirement goal grows with your portfolio, so it isn't in this plan. Money moved into investments isn't counted as saved for these goals.",
     "lastMonthShort": "Last month, though, spent {{amount}} more than came in."
   },
   "templates": {

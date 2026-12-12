@@ -8,7 +8,6 @@
  */
 import type { MonthlyTrend } from '@/services/reportsService';
 
-const MONTH_MS = 30.44 * 86_400_000;
 const PRIORITY_RANK = { high: 0, medium: 1, low: 2 } as const;
 /** How many finished months the typical month is taken from. */
 export const PACE_MONTHS = 6;
@@ -30,9 +29,22 @@ function monthKey(d: Date): string {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 }
 
-/** What one month left over, on the user's own money when the report carries it. */
+/**
+ * What one month left free for goals. Own income less living costs, but never
+ * more than the cash the month actually kept (all income less all spending):
+ * money put into holdings is not free for these goals, while a sale or a loan
+ * coming in is not saving either. Without the own-money split (demo), the cash.
+ */
 export function monthSaved(m: MonthlyTrend): number {
-    return (m.ownIncome ?? m.income) - (m.livingExpenses ?? m.expenses);
+    const cash = m.income - m.expenses;
+    return m.ownIncome === undefined || m.livingExpenses === undefined
+        ? cash
+        : Math.min(m.ownIncome - m.livingExpenses, cash);
+}
+
+/** Calendar months from a's month to b's month. */
+function monthsBetween(a: Date, b: Date): number {
+    return (b.getFullYear() - a.getFullYear()) * 12 + b.getMonth() - a.getMonth();
 }
 
 function median(values: number[]): number {
@@ -48,11 +60,18 @@ function median(values: number[]): number {
  */
 export function savingPace(trends: MonthlyTrend[] | null | undefined, now: Date = new Date()): SavingPace {
     const current = monthKey(now);
-    const finished = (trends ?? [])
-        .filter((m) => m.month < current)
-        .sort((a, b) => a.month.localeCompare(b.month))
-        .slice(-12)
-        .map(monthSaved);
+    const byMonth = new Map((trends ?? []).filter((m) => m.month < current).map((m) => [m.month, monthSaved(m)]));
+    const first = [...byMonth.keys()].sort()[0];
+    // A month with nothing recorded saved nothing: it must not be skipped, or a
+    // gap in logging would lift the pace and carry the streak across it.
+    const finished: number[] = [];
+    if (first) {
+        const [y, m] = first.split('-').map(Number);
+        for (let d = new Date(y, m - 1, 1); monthKey(d) < current; d = new Date(d.getFullYear(), d.getMonth() + 1, 1)) {
+            finished.push(byMonth.get(monthKey(d)) ?? 0);
+        }
+    }
+    finished.splice(0, Math.max(0, finished.length - 12));
     const recent = finished.slice(-PACE_MONTHS);
     let streak = 0;
     for (let i = finished.length - 1; i >= 0 && finished[i] > 0; i--) streak++;
@@ -116,10 +135,11 @@ export function planGoals(inputs: PlanInput[], monthly: number, now: Date = new 
     const goals = ordered.map((g): PlannedGoal => {
         const remaining = Math.max(0, g.remaining);
         cumulative += remaining;
-        const due = g.targetDate ? (new Date(g.targetDate).getTime() - now.getTime()) / MONTH_MS : null;
-        if (due !== null && remaining > 0) {
-            // A date already passed still needs the money: count it as due within the month.
-            requiredMonthly = Math.max(requiredMonthly ?? 0, cumulative / Math.max(due, 1));
+        const target = g.targetDate ? new Date(g.targetDate) : null;
+        if (target !== null && remaining > 0) {
+            // Calendar months, as the funded month is counted, so saving exactly this
+            // reaches the target's month. A date already passed counts as next month.
+            requiredMonthly = Math.max(requiredMonthly ?? 0, cumulative / Math.max(monthsBetween(now, target), 1));
         }
         if (remaining === 0) {
             return { ...g, remaining, months: 0, eta: monthKey(now), lateMonths: 0, status: 'done' };
@@ -128,11 +148,9 @@ export function planGoals(inputs: PlanInput[], monthly: number, now: Date = new 
             return { ...g, remaining, months: null, eta: null, lateMonths: 0, status: 'stalled' };
         }
         const months = cumulative / monthly;
-        const eta = new Date(now.getFullYear(), now.getMonth() + Math.ceil(months), 1);
-        // Calendar months between the funded month and the target's month, as the card shows them.
-        const target = g.targetDate ? new Date(g.targetDate) : null;
-        const lateMonths = target === null ? 0 : Math.max(0,
-            (eta.getFullYear() - target.getFullYear()) * 12 + eta.getMonth() - target.getMonth());
+        // The tolerance keeps a pace of exactly cumulative/k from rounding up to k+1.
+        const eta = new Date(now.getFullYear(), now.getMonth() + Math.ceil(months - 1e-9), 1);
+        const lateMonths = target === null ? 0 : Math.max(0, monthsBetween(target, eta));
         return {
             ...g,
             remaining,
