@@ -34,6 +34,7 @@ LVR_URL = "https://plvr.land.moi.gov.tw/DownloadSeason?season={season}&type=zip&
 ATLAS_URL = "https://cdn.jsdelivr.net/npm/taiwan-atlas@2021.9.20/{name}-mercator-10t.json"
 DRILL = ("J",)  # 新竹縣: townships drawn too. 新竹市 files no district (its
 # addresses read "新竹市新竹市…"), so it stays one region with the city-wide median.
+BESIDE_DRILL = ("O",)  # 新竹市: shown beside the 新竹縣 townships, so also drawn at their detail
 SPARSE = 20  # fewer sales than this: the median is shown, flagged as thin
 INSETS = ("W", "Z")  # 金門縣, 連江縣: far off the main island, drawn as insets
 WIDTH = 1000.0
@@ -202,17 +203,26 @@ class Frame:
         return round((p[0] + sx - self.x0) * self.k, 1), round((p[1] + sy - self.y0) * self.k, 1)
 
 
-def shape(frame: Frame, cid: str, polys, tol: float, min_area: float) -> tuple[str, list[float]]:
+def simplify_arcs(arcs, tol: float):
+    """Each arc once, so two regions sharing a border keep the same line: a
+    ring simplified on its own drifts from its neighbour's and leaves slivers."""
+    return [simplify_ring(a, tol) if a[0] == a[-1] else simplify(a, tol) for a in arcs]
+
+
+def shape(frame: Frame, cid: str, polys, fine, min_area: float) -> tuple[str, list[float]]:
+    """polys at full detail (for areas and the centroid), fine the same rings
+    from simplified arcs (for drawing)."""
     parts, best, best_a = [], None, 0.0
-    for poly in polys:
+    for poly, drawn in zip(polys, fine):
         outer = [frame.xy(cid, p) for p in poly[0]]
         a = abs(area(outer))
         if a < min_area:
             continue  # an islet too small to see
         if a > best_a:
             best, best_a = outer, a
-        for r in poly:
-            pts = simplify_ring([frame.xy(cid, p) for p in r], tol)
+        for r in drawn:
+            pts = [frame.xy(cid, p) for p in r]
+            pts = [p for i, p in enumerate(pts) if p != pts[i - 1]]  # the closing point, and rounding's repeats
             if len(pts) >= 3:
                 parts.append("M" + "L".join(f"{x:g},{y:g}" for x, y in pts) + "Z")
     c = centroid(best) if best else (0.0, 0.0)
@@ -227,15 +237,20 @@ def main(seasons: list[str]) -> None:
     c_geoms = counties_topo["objects"]["counties"]["geometries"]
     shapes = {g["properties"]["COUNTYID"]: polygons(c_arcs, g) for g in c_geoms}
     frame = Frame(shapes)
+    # Tolerances in map units (WIDTH wide), turned into the atlas's own.
+    c_fine, t_fine = simplify_arcs(c_arcs, 1.2 / frame.k), simplify_arcs(t_arcs, 0.4 / frame.k)
+    c_drill = simplify_arcs(c_arcs, 0.4 / frame.k)
 
     counties = []
     for g in c_geoms:
         p = g["properties"]
         cid = p["COUNTYID"]
-        d, c = shape(frame, cid, shapes[cid], tol=1.2, min_area=4)
+        d, c = shape(frame, cid, shapes[cid], polygons(c_fine, g), min_area=4)
         mine = [r for r in rs if r["county"] == cid]
         counties.append({"id": cid, "name": p["COUNTYNAME"], "d": d, "c": c, "inset": cid in INSETS,
                          **(stats(mine) if mine else {"median": None, "n": 0, "sparse": True})})
+        if cid in BESIDE_DRILL:
+            counties[-1]["drillD"] = shape(frame, cid, shapes[cid], polygons(c_drill, g), min_area=0.5)[0]
 
     towns: dict[str, list] = {}
     for g in towns_topo["objects"]["towns"]["geometries"]:
@@ -243,7 +258,7 @@ def main(seasons: list[str]) -> None:
         cid = p["COUNTYID"]
         if cid not in DRILL:
             continue
-        d, c = shape(frame, cid, polygons(t_arcs, g), tol=0.4, min_area=0.5)
+        d, c = shape(frame, cid, polygons(t_arcs, g), polygons(t_fine, g), min_area=0.5)
         town = p["TOWNNAME"]
         mine = [r for r in rs if r["county"] == cid and r["town"] == town]
         towns.setdefault(cid, []).append({"id": p["TOWNID"], "name": p["TOWNNAME"], "d": d, "c": c,
