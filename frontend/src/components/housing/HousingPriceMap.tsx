@@ -11,7 +11,7 @@
  * in screen space. Every region is also a button in the list under the map,
  * which is how a phone or a keyboard picks one.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CheckCircleIcon, LockClosedIcon, MapIcon } from '@heroicons/react/24/outline';
 import { Card } from '@/components/ui/Card';
@@ -67,17 +67,22 @@ export function HousingPriceMap({ buyingPower, cashPct }: Props) {
     const [view, setView] = useState<View>('taiwan');
     const [selected, setSelected] = useState<string | null>(null);
     const [showAll, setShowAll] = useState(false);
-    // Columns rise once the map is on screen (instantly under reduced motion).
+    // Columns rise when the map is shown or its area changes (instantly under
+    // reduced motion). Two frames: the first paints them flat, so they grow.
     const [grown, setGrown] = useState(false);
-    useEffect(() => { const id = requestAnimationFrame(() => setGrown(true)); return () => cancelAnimationFrame(id); }, []);
+    useEffect(() => {
+        let id = requestAnimationFrame(() => { id = requestAnimationFrame(() => setGrown(true)); });
+        return () => cancelAnimationFrame(id);
+    }, [view]);
+    const land = `land${useId().replace(/[^\w-]/g, '')}`; // a bare id, safe inside url(#…)
 
     const regions = view === 'taiwan' ? COUNTIES : HSINCHU;
     const game = useMemo(() => unlocks(regions, buyingPower), [regions, buyingPower]);
     const geo = useMemo(() => {
         const b = bounds(regions);
         const top = Math.max(...regions.map((r) => r.median ?? 0)) || 1;
-        const colH = b.w * 0.42;
-        const colW = b.w * 0.022;
+        const colH = b.w * 0.38;
+        const colW = b.w * 0.018;
         const pad = b.w * 0.04;
         return { ...b, top, colH, colW, pad, viewBox: `${b.x0 - pad} ${b.y0 - colH - pad} ${b.w + pad * 2} ${b.h + colH + pad * 2}` };
     }, [regions]);
@@ -107,7 +112,7 @@ export function HousingPriceMap({ buyingPower, cashPct }: Props) {
                 </h3>
                 <div role="group" aria-label={t('housing.map.viewLabel', 'Map area')} className="ml-auto grid grid-cols-2 gap-1 p-1 rounded-xl bg-gray-100 dark:bg-gray-700/60">
                     {(['taiwan', 'hsinchu'] as const).map((v) => (
-                        <button key={v} type="button" aria-pressed={view === v} onClick={() => { setView(v); setSelected(null); }}
+                        <button key={v} type="button" aria-pressed={view === v} onClick={() => { if (v !== view) { setView(v); setSelected(null); setGrown(false); } }}
                             className={cn('min-h-[44px] px-3 rounded-lg text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400',
                                 view === v ? 'bg-white dark:bg-gray-800 text-gray-900 dark:text-white shadow-sm' : 'text-gray-600 dark:text-gray-300')}>
                             {t(`housing.map.view.${v}`)}
@@ -136,19 +141,32 @@ export function HousingPriceMap({ buyingPower, cashPct }: Props) {
                 </p>
             </div>
 
-            <svg viewBox={geo.viewBox} className="mt-3 block w-full h-auto select-none" aria-hidden="true">
-                <g transform={`matrix(1 0 ${SHEAR} ${SQUASH} 0 0)`}>
+            {/* Capped: full width on a desktop card drew it a thousand pixels tall. */}
+            <svg viewBox={geo.viewBox} className="mt-3 mx-auto block w-full max-w-lg h-auto select-none" aria-hidden="true">
+                <defs>
+                    {/* The land as a slab: a hard edge underneath, then a soft shadow. */}
+                    <filter id={land} x="-5%" y="-5%" width="110%" height="115%">
+                        <feDropShadow dx={0} dy={geo.w * 0.012} stdDeviation={0} className="[flood-color:theme(colors.gray.300)] dark:[flood-color:theme(colors.gray.900)]" />
+                        <feDropShadow dx={0} dy={geo.w * 0.02} stdDeviation={geo.w * 0.012} floodOpacity={0.12} />
+                    </filter>
+                </defs>
+                <g transform={`matrix(1 0 ${SHEAR} ${SQUASH} 0 0)`} filter={`url(#${land})`}>
                     {regions.map((r) => (
                         <path key={r.id} d={r.d} onClick={() => pick(r.id)}
-                            vectorEffect="non-scaling-stroke"
-                            className={cn('cursor-pointer stroke-white dark:stroke-gray-800 transition-colors',
+                            vectorEffect="non-scaling-stroke" strokeLinejoin="round"
+                            className={cn('cursor-pointer stroke-white dark:stroke-gray-800 transition-colors duration-300',
                                 r.id === selected ? 'fill-primary-300 dark:fill-primary-700'
                                     : r.median == null ? 'fill-gray-100 dark:fill-gray-800'
                                         : isUnlocked(r) ? 'fill-prosperity-200 dark:fill-prosperity-800' : 'fill-gray-200 dark:fill-gray-700')}
                             strokeWidth={1} />
                     ))}
                 </g>
-                {columns.map(({ r, base: [bx, by] }) => {
+                {/* Where each column stands, all drawn before any column so none covers one. */}
+                {columns.map(({ r, base: [bx, by] }) => (
+                    <ellipse key={`${r.id}-ground`} className="fill-gray-900/15 dark:fill-black/40"
+                        cx={bx + geo.colW * 0.27} cy={by - geo.colW * 0.17} rx={geo.colW * 1.1} ry={geo.colW * 0.45} />
+                ))}
+                {columns.map(({ r, base: [bx, by] }, i) => {
                     const h = ((r.median ?? 0) / geo.top) * geo.colH;
                     const w = geo.colW;
                     const dx = w * 0.55, dy = w * 0.35; // the side face's depth
@@ -160,16 +178,19 @@ export function HousingPriceMap({ buyingPower, cashPct }: Props) {
                     const side = { primary: 'fill-primary-700', prosperity: 'fill-prosperity-700', gray: 'fill-gray-500 dark:fill-gray-600' }[tone];
                     const topFace = { primary: 'fill-primary-300', prosperity: 'fill-prosperity-300', gray: 'fill-gray-300 dark:fill-gray-400' }[tone];
                     const x = bx - w / 2;
+                    const faces = 'transition-colors duration-300';
                     return (
-                        <g key={r.id} onClick={() => pick(r.id)} className={cn('cursor-pointer motion-safe:transition-transform motion-safe:duration-700', r.sparse && 'opacity-60')}
-                            style={{ transformBox: 'fill-box', transformOrigin: 'bottom', transform: grown ? 'scaleY(1)' : 'scaleY(0)' }}>
-                            <polygon className={side} points={`${x + w},${by} ${x + w + dx},${by - dy} ${x + w + dx},${by - dy - h} ${x + w},${by - h}`} />
-                            <rect className={face} x={x} y={by - h} width={w} height={h} />
-                            <polygon className={topFace} points={`${x},${by - h} ${x + w},${by - h} ${x + w + dx},${by - dy - h} ${x + dx},${by - dy - h}`} />
-                            {water != null && (
-                                // How far your buying power reaches up a locked column.
-                                <rect className="fill-primary-500/70" x={x} y={by - water - w * 0.12} width={w} height={w * 0.24} />
-                            )}
+                        <g key={`${view}-${r.id}`} onClick={() => pick(r.id)} className={cn('cursor-pointer', r.sparse && 'opacity-60')}>
+                            <g className="motion-safe:transition-transform motion-safe:duration-700 motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)]"
+                                style={{ transformBox: 'fill-box', transformOrigin: 'bottom', transform: grown ? 'scaleY(1)' : 'scaleY(0)', transitionDelay: grown ? `${i * 25}ms` : '0ms' }}>
+                                <polygon className={cn(side, faces)} points={`${x + w},${by} ${x + w + dx},${by - dy} ${x + w + dx},${by - dy - h} ${x + w},${by - h}`} />
+                                <rect className={cn(face, faces)} x={x} y={by - h} width={w} height={h} />
+                                <polygon className={cn(topFace, faces)} points={`${x},${by - h} ${x + w},${by - h} ${x + w + dx},${by - dy - h} ${x + dx},${by - dy - h}`} />
+                                {water != null && (
+                                    // How far your buying power reaches up a locked column.
+                                    <rect className="fill-primary-500/70" x={x} y={by - water - w * 0.12} width={w} height={w * 0.24} />
+                                )}
+                            </g>
                         </g>
                     );
                 })}
