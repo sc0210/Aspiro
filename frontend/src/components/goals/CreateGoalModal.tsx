@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { LIFE_TEMPLATES, lifeTemplateDefaults, type LifeTemplateId } from '@/lib/goals/lifeTemplates';
 import { useCreateGoal, useLifeCash, CreateGoalData } from '@/hooks/useGoals';
 import { usePrivacy } from '@/contexts/PrivacyContext';
 import { formatCashAmount } from '@/utils/formatters';
@@ -126,6 +127,13 @@ export function CreateGoalModal({ isOpen, onClose, defaults, returnToPortfolio }
         }
     };
 
+    const applyTemplate = (id: LifeTemplateId) => {
+        const data = getInitialFormData(lifeTemplateDefaults(id, t(`goals:templates.${id}`)));
+        setFormData(data);
+        setTargetDisplay(fmtAmt(data.target_amount || 0));
+        setCurrentDisplay(fmtAmt(0));
+    };
+
     const handleChange = (field: keyof CreateGoalData, value: CreateGoalData[keyof CreateGoalData]) => {
         setFormData((prev) => ({ ...prev, [field]: value }));
     };
@@ -153,6 +161,27 @@ export function CreateGoalModal({ isOpen, onClose, defaults, returnToPortfolio }
           }
         >
           <form id="create-goal-form" onSubmit={handleSubmit} className="space-y-5" aria-label={t('goals:createNew')}>
+              {/* Life goals to start from, only when nothing was prefilled by a link */}
+              {!defaults && (
+                  <div role="group" aria-labelledby="goal-templates-label">
+                      <p id="goal-templates-label" className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">{t('goals:templates.label')}</p>
+                      <div className="flex flex-wrap gap-2">
+                          {LIFE_TEMPLATES.map((tpl) => (
+                              <button
+                                  key={tpl.id}
+                                  type="button"
+                                  onClick={() => applyTemplate(tpl.id)}
+                                  className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[44px] rounded-full border border-gray-300 dark:border-gray-600 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+                              >
+                                  <span aria-hidden="true">{tpl.icon}</span>
+                                  {t(`goals:templates.${tpl.id}`)}
+                              </button>
+                          ))}
+                      </div>
+                      <p className="mt-1.5 text-xs text-gray-500 dark:text-gray-400">{t('goals:templates.hint')}</p>
+                  </div>
+              )}
+
               {/* Title */}
               <div>
                   <label htmlFor="goal-title" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">

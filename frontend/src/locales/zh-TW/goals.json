@@ -586,5 +586,35 @@
     "holdingsTitle": "計入此目標的持股",
     "noHoldings": "目前沒有計入此目標的持股。",
     "chooseHolding": "選擇投資組合中的持股"
+  },
+  "plan": {
+    "title": "目標計畫",
+    "loading": "正在讀取最近幾個月的紀錄…",
+    "noHistory": "記滿一個月後就能推算。先拖動下面的滑桿，看看每月存多少會怎樣。",
+    "paceSaving_other": "典型的一個月能存下 {{amount}}（取最近 {{count}} 個月的中位數，不會被單一大額月份拉高）。",
+    "paceShort_other": "典型的一個月，支出和投資比收入多 {{amount}}（最近 {{count}} 個月的中位數），目標暫時還推不動。",
+    "streak_other": "連續 {{count}} 個月有存到錢",
+    "bestMonth": "今年存最多的一個月",
+    "toGo": "還差 {{amount}}",
+    "status": {
+      "done": "已達成 ✓",
+      "stalled": "等待中",
+      "onTrack": "如期 · {{date}}",
+      "late_other": "{{date}} · 晚 {{count}} 個月"
+    },
+    "required": "要讓每個目標都如期達成（依此順序）：每月需存 {{amount}}。",
+    "gap": "比現在典型的一個月多 {{amount}}。",
+    "whatIf": "如果每個月多存一點",
+    "footnote": "目標一次存一個：先高優先，再看最近的期限。編輯目標的優先順序就能調整順序。退休目標跟著投資組合成長，不列入這個計畫。投入投資的錢不算在這裡的存款內。",
+    "lastMonthShort": "不過上個月的支出和投資比收入多 {{amount}}。",
+    "paceEven_other": "典型的一個月剛好打平（最近 {{count}} 個月的中位數），目標暫時還推不動。"
+  },
+  "templates": {
+    "label": "從人生目標開始",
+    "car": "買車頭期款",
+    "house": "買房頭期款",
+    "wedding": "婚禮",
+    "baby": "寶寶第一年",
+    "hint": "會帶入台灣常見的金額和期限，請改成你自己的。買房可以到「買房 vs 租房」頁用實際房價算出頭期款。"
   }
 }

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { canMoveGoalCash, goalHorizonRisk, goalProgressAmount } from '@/lib/goals/goalMoney';
 import { LifeCashSummary } from '@/components/goals/LifeCashSummary';
+import { GoalPlanCard } from '@/components/goals/GoalPlanCard';
 import { createLinkDefaults } from '@/lib/goals/createLink';
 import { useRouter } from 'next/navigation';
 import { useTranslation } from 'react-i18next';
@@ -65,6 +66,8 @@ export function MobileGoals() {
     const { data: goals = [], isLoading } = useGoals();
     // The goal the portfolio is credited to: edit-only, never deleted from here.
     const retirementId = portfolioCreditedGoal(goals)?.id;
+    // The plan funds goals from monthly saving; retirement grows with the portfolio instead.
+    const planGoals = useMemo(() => goals.filter((g) => g.status === 'active' && g.id !== retirementId), [goals, retirementId]);
     // Retirement progress comes from the portfolio, so this view needs it too.
     const { portfolio } = usePortfolio();
     const portfolioTotalValue: number =
@@ -185,6 +188,8 @@ export function MobileGoals() {
 
                 {/* Life Wallet: what goals hold and what is left to spend */}
                 <LifeCashSummary compact />
+
+                <GoalPlanCard compact goals={planGoals} />
 
                 {model.count === 0 ? (
                     <div className="rounded-3xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 p-8 text-center space-y-3">
