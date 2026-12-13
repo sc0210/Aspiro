@@ -493,7 +493,8 @@ class Transaction(BaseModel):
         Index("idx_transactions_soft_delete", "is_deleted"),
         Index("idx_transactions_payment_method", "payment_method"),
         Index("idx_transactions_auto_categorized", "auto_categorized"),
-        CheckConstraint("amount > 0", name="check_positive_amount"),
+        # 0 only while linked to a split: the payer's row when their share is 0.
+        CheckConstraint("amount > 0 OR peer_split_share_id IS NOT NULL", name="check_positive_amount"),
         CheckConstraint(
             "categorization_confidence >= 0 AND categorization_confidence <= 1",
             name="check_confidence_range",

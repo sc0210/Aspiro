@@ -935,8 +935,7 @@
         "createFailed": "Failed to split the bill",
         "loadFailed": "Failed to load shared bills",
         "actionFailed": "That didn’t work",
-        "shareTooBig": "Your share has to be between 0 and the total.",
-        "zeroShare": "Your share has to be more than 0: splitting never removes an expense you recorded. If none of it is yours, turn on \"Not my expense\" instead."
+        "shareTooBig": "Your share has to be between 0 and the total."
       },
       "paidBack": {
         "done": "Paid back",
@@ -1088,7 +1087,8 @@
         "button": "Remind",
         "done": "Reminded",
         "sent": "Reminder sent to {{name}}."
-      }
+      },
+      "paidForThem": "You paid it all for {{name}}: they owe you the whole amount, and this expense stays at {{zero}} as your record."
     },
     "summary": {
       "active": "active",

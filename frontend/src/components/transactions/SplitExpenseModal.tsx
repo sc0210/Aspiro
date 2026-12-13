@@ -64,10 +64,9 @@ export default function SplitExpenseModal({ transaction, onClose, onSuccess }: S
     const v = parseFloat(myValue) || 0;
     return method === 'percent' ? (total * v) / 100 : v;
   }, [method, total, myValue]);
-  // Your share is at least a cent: the server rounds to cents, and a split never
-  // leaves the expense you recorded at 0 (that would delete it).
-  const zeroShare = method !== 'equal' && myValue !== '' && Math.round(myShare * 100) <= 0;
-  const invalidShare = method !== 'equal' && (myValue === '' || zeroShare || myShare < 0 || myShare > total);
+  // A 0 share is allowed: you paid it all for them, and your expense stays at 0 as the record.
+  const paidForThem = method !== 'equal' && myValue !== '' && Math.round(myShare * 100) === 0;
+  const invalidShare = method !== 'equal' && (myValue === '' || myShare < 0 || myShare > total);
   if (!transaction) return null;
 
   const currency = transaction.currency || 'TWD';
@@ -156,11 +155,14 @@ export default function SplitExpenseModal({ transaction, onClose, onSuccess }: S
                 })}
               </p>
             )}
+            {paidForThem && (
+              <p className="mt-1 text-xs text-gray-600 dark:text-gray-400">
+                {t('savings.splits.paidForThem', 'You paid it all for {{name}}: they owe you the whole amount, and this expense stays at {{zero}} as your record.', { name: partnerName, zero: money(0) })}
+              </p>
+            )}
             {method !== 'equal' && myValue !== '' && invalidShare && (
               <p role="alert" className="mt-2 text-xs text-error-700 dark:text-error-400">
-                {zeroShare
-                  ? t('savings.splits.errors.zeroShare', 'Your share has to be more than 0: splitting never removes an expense you recorded. If none of it is yours, turn on "Not my expense" instead.')
-                  : t('savings.splits.errors.shareTooBig', 'Your share has to be between 0 and the total.')}
+                {t('savings.splits.errors.shareTooBig', 'Your share has to be between 0 and the total.')}
               </p>
             )}
           </fieldset>

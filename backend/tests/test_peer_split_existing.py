@@ -174,20 +174,20 @@ async def test_an_open_split_row_cannot_be_linked_to_a_loan(async_session, coupl
 
 
 
-async def test_your_own_expense_cant_be_changed_to_a_zero_share(async_session, couple):
-    """It's the expense you recorded: a 0 share would delete it."""
+async def test_a_change_to_a_zero_share_keeps_your_expense_at_zero(async_session, couple):
+    """Bob takes all of it: Alice's expense stays, at 0, not deleted."""
     from app.modules.peers.schemas import SplitAmend
 
     c = couple
     txn_id = await _expense(async_session, c)
     sid = uuid.UUID((await c["svc"].split_transaction(c["alice"].id, _body(c, txn_id))).id)
     await c["svc"].respond(c["bob"].id, sid, "accept", None, "life")
-    with pytest.raises(HTTPException) as err:  # Bob: "you take none of it"
-        await c["svc"].propose_amendment(c["bob"].id, sid, SplitAmend(
-            total_amount=Decimal("1000"), method="fixed", my_amount=Decimal("1000")))
-    assert err.value.status_code == 422
+    await c["svc"].propose_amendment(c["bob"].id, sid, SplitAmend(  # Bob: "I'll take all of it"
+        total_amount=Decimal("1000"), method="fixed", my_amount=Decimal("1000")))
+    await c["svc"].respond_amendment(c["alice"].id, sid, "accept")
     row = await _row(async_session, txn_id)
-    assert (row.is_deleted, row.amount) == (False, Decimal("500"))
+    assert (row.is_deleted, row.amount) == (False, Decimal("0"))
+    assert await _rows(async_session, c["bob"]) == [Decimal("1000")]
 
 
 async def test_an_unanswered_split_of_an_expense_keeps_its_total(async_session, couple):
@@ -206,17 +206,47 @@ async def test_an_unanswered_split_of_an_expense_keeps_its_total(async_session, 
     assert (row.amount, row.peer_split_share_id, row.description) == (Decimal("1000"), None, "Groceries")
 
 
-async def test_the_payer_share_of_a_recorded_expense_is_never_zero(async_session, couple):
-    """Accepted, a 0 share would soft-delete the expense the payer recorded."""
+async def test_paying_it_all_for_the_partner_keeps_the_expense_at_zero(async_session, couple):
+    """A 0 share: Alice paid it for Bob. Her expense stays, at 0 while the split
+    is open, as the record of the payment; Bob owes all of it."""
     c = couple
     txn_id = await _expense(async_session, c)
-    with pytest.raises(HTTPException) as err:
-        await c["svc"].split_transaction(c["alice"].id, _body(c, txn_id, method="fixed", my_amount=Decimal("0")))
-    assert err.value.status_code == 422
-    sid = uuid.UUID((await c["svc"].split_transaction(c["alice"].id, _body(c, txn_id))).id)
-    with pytest.raises(HTTPException) as err:  # nor by editing it before Bob answers
-        await c["svc"].propose_amendment(c["alice"].id, sid, SplitAmend(
-            total_amount=Decimal("1000"), method="fixed", my_amount=Decimal("0")))
-    assert err.value.status_code == 422
+    sid = uuid.UUID((await c["svc"].split_transaction(
+        c["alice"].id, _body(c, txn_id, method="fixed", my_amount=Decimal("0")))).id)
+    assert (await _row(async_session, txn_id)).amount == Decimal("1000")  # whole until Bob answers
+
     await c["svc"].respond(c["bob"].id, sid, "accept", None, "life")
-    assert (await _row(async_session, txn_id)).amount == Decimal("500")
+    row = await _row(async_session, txn_id)
+    assert (row.amount, row.is_deleted, row.peer_split_share_id is not None) == (Decimal("0"), False, True)
+    assert await _rows(async_session, c["bob"]) == [Decimal("1000")]
+    owed = {b.partner_name: {x.currency: x.net for x in b.balances} for b in await c["svc"].balances(c["alice"].id)}
+    assert owed["bob"] == {"TWD": 1000}
+
+    await c["svc"].cancel(c["alice"].id, sid)  # taken back: the expense is whole again
+    row = await _row(async_session, txn_id)
+    assert (row.amount, row.peer_split_share_id, row.is_deleted) == (Decimal("1000"), None, False)
+    assert await _rows(async_session, c["bob"]) == []
+
+
+async def test_a_zero_share_row_reads_through_the_api_schema(async_session, couple):
+    from app.modules.transactions.schemas import TransactionResponse
+
+    c = couple
+    txn_id = await _expense(async_session, c)
+    sid = uuid.UUID((await c["svc"].split_transaction(
+        c["alice"].id, _body(c, txn_id, method="fixed", my_amount=Decimal("0")))).id)
+    await c["svc"].respond(c["bob"].id, sid, "accept", None, "life")
+    row = await _row(async_session, txn_id)
+    assert TransactionResponse.model_validate(row, from_attributes=True).amount == Decimal("0")
+
+
+async def test_removing_the_partner_drops_a_zero_row(async_session, couple):
+    """Unlinked, a 0 row would be an expense of nothing; it goes instead."""
+    c = couple
+    txn_id = await _expense(async_session, c)
+    sid = uuid.UUID((await c["svc"].split_transaction(
+        c["alice"].id, _body(c, txn_id, method="fixed", my_amount=Decimal("0")))).id)
+    await c["svc"].respond(c["bob"].id, sid, "accept", None, "life")
+    await PeerService(async_session).remove_connection(c["conn"].id, c["alice"].id)
+    assert (await _row(async_session, txn_id)).is_deleted is True
+    assert await _rows(async_session, c["bob"]) == [Decimal("1000")]

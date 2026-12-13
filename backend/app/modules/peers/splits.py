@@ -214,11 +214,18 @@ class SplitService:
             "peer_split_share_id": share.id,
         }, str(share.user_id), commit=False)
 
-    async def _set_row_amount(self, share: PeerSplitShare, amount: Decimal) -> None:
+    async def _set_row_amount(self, share: PeerSplitShare, amount: Decimal, *,
+                              keep_zero: bool = False) -> None:
+        """keep_zero: the payer's row while the split is open. A 0 share there
+        means they paid it all for their partner, and the row stays at 0 as the
+        record of that payment instead of going."""
         row = await self._row_for(share)
         if row is None:
             return
-        if amount <= 0:
+        if amount <= 0 and keep_zero:
+            row.amount = Decimal("0")
+            row.amount_usd = Decimal("0")
+        elif amount <= 0:
             row.is_deleted = True
             row.deleted_at = datetime.now(timezone.utc)
         else:
@@ -232,7 +239,15 @@ class SplitService:
         Split badge both rely on that)."""
         for share in split.shares:
             row = await self._row_for(share)
-            if row is not None:
+            if row is None:
+                continue
+            if row.amount == 0:
+                # Paid wholly for the partner: nothing of it was the payer's
+                # spending, so as an ordinary expense it has nothing to say. It
+                # stays linked, as only a split row may read 0.
+                row.is_deleted = True
+                row.deleted_at = datetime.now(timezone.utc)
+            else:
                 row.peer_split_share_id = None
         await self.session.flush()
 
@@ -288,7 +303,6 @@ class SplitService:
         if reason:
             raise HTTPException(status.HTTP_409_CONFLICT, reason)
         mine, theirs = split_amounts(row.amount, data.method, True, data.my_percent, data.my_amount)
-        self._keep_recorded_expense(True, mine)
         return await self._propose(
             user_id, conn, payer_is_me=True, mine=mine, theirs=theirs,
             description=(row.description or "Shared bill")[:200], currency=row.currency.upper(),
@@ -363,7 +377,7 @@ class SplitService:
                               category_id or split.category_id, wallet_type)
         creator_share = next(s for s in split.shares if s.user_id == split.created_by)
         if split.payer_id == split.created_by:
-            await self._set_row_amount(creator_share, creator_share.share_amount)
+            await self._set_row_amount(creator_share, creator_share.share_amount, keep_zero=True)
         split.status = SplitStatus.ACTIVE.value
 
     async def respond(self, user_id: UUID, split_id: UUID, action: str,
@@ -610,14 +624,6 @@ class SplitService:
         if amendment is not None:
             amendment.status = AmendmentStatus.WITHDRAWN.value
 
-    @staticmethod
-    def _keep_recorded_expense(split_from_expense: bool, payer_share: Decimal) -> None:
-        if split_from_expense and payer_share <= 0:
-            # That row is the expense the payer recorded themselves: a 0 share
-            # would delete it, and it must never be deleted by a split.
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY,
-                                "This bill was split from an expense the payer recorded, so their share can't be 0")
-
     async def _add_amendment(self, split: PeerSplit, user_id: UUID, **fields) -> None:
         """The one open change a split may have (a change or a cancel request)."""
         if await self._open_amendment(split.id, lock=True) is not None:
@@ -658,7 +664,6 @@ class SplitService:
         i_pay = split.payer_id == user_id
         mine, theirs = split_amounts(data.total_amount, data.method, i_pay, data.my_percent, data.my_amount)
         payer_share, other_share = (mine, theirs) if i_pay else (theirs, mine)
-        self._keep_recorded_expense(split.source_transaction_id is not None, payer_share)
         description = (data.description or split.description).strip()
         current = {s.user_id == split.payer_id: s.share_amount for s in split.shares}
         if (mine + theirs, payer_share, other_share, description) == (
@@ -688,7 +693,6 @@ class SplitService:
             # That row is an expense they recorded; a withdraw must hand it back as it was.
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY,
                                 "This bill is an expense you recorded, so its total can't change here")
-        self._keep_recorded_expense(split.source_transaction_id is not None, mine if i_pay else theirs)
         description = (data.description or split.description).strip()
         my_share = next(s for s in split.shares if s.user_id == user_id)
         their_share = next(s for s in split.shares if s.user_id != user_id)
@@ -745,7 +749,7 @@ class SplitService:
                     await self._write_row(split, share, amount, split.category_id, "life")
                 else:
                     row.description = amendment.description
-                    await self._set_row_amount(share, amount)
+                    await self._set_row_amount(share, amount, keep_zero=share.user_id == split.payer_id)
             amendment.status = AmendmentStatus.ACCEPTED.value
         else:
             amendment.status = AmendmentStatus.DECLINED.value

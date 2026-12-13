@@ -349,10 +349,10 @@ describe('SharedSpendingTab changes to an accepted split', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Change' }));
     expect(screen.getByLabelText('Total (TWD)')).toHaveAttribute('readonly');
     expect(screen.getByText(/its total stays/)).toBeInTheDocument();
-    // Nor can the payer's share go to 0: accepted, that would delete the expense.
+    // The payer's share may go to 0: paid for the partner, the expense stays at 0.
     fireEvent.click(screen.getByRole('button', { name: 'Amount' }));
     fireEvent.change(screen.getByLabelText('My share'), { target: { value: '0' } });
-    expect(screen.getByRole('button', { name: 'Update the bill' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Update the bill' })).toBeEnabled();
   });
 
   it('shows the bill as it is now when an action is refused', async () => {

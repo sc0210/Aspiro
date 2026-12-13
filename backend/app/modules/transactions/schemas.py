@@ -373,6 +373,9 @@ class TransactionResponse(TransactionBase, TimestampMixin):
 
     id: str
     user_id: str
+    # 0 on one row only: the payer's row of a split they paid wholly for their
+    # partner (peers/splits.py). Input schemas still require > 0.
+    amount: Decimal = Field(..., ge=0)
     amount_usd: Optional[Decimal] = None
     exchange_rate: Optional[Decimal] = None
     status: TransactionStatus
