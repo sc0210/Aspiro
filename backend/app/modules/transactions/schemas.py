@@ -324,7 +324,7 @@ class TransactionUpdate(BaseModel):
         description="Wallet type: life or emergency",
         serialization_alias="walletType",
     )
-    amount: Optional[Decimal] = Field(None, gt=0)
+    amount: Optional[Decimal] = Field(None, ge=0)  # 0 only resent unchanged (services.update_transaction)
     currency: Optional[str] = Field(None, min_length=3, max_length=3)
     description: Optional[str] = Field(None, min_length=1, max_length=500)
     transaction_date: Optional[date] = None
@@ -373,6 +373,9 @@ class TransactionResponse(TransactionBase, TimestampMixin):
 
     id: str
     user_id: str
+    # 0 on one row only: the payer's row of a split they paid wholly for their
+    # partner (peers/splits.py). Input schemas still require > 0.
+    amount: Decimal = Field(..., ge=0)
     amount_usd: Optional[Decimal] = None
     exchange_rate: Optional[Decimal] = None
     status: TransactionStatus

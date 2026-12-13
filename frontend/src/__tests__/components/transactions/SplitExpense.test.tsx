@@ -100,17 +100,16 @@ describe('SplitExpenseModal', () => {
   });
 
   it.each([
-    ['an amount of 0', 'Amount', '0'],
-    ['0%', '%', '0'],
-    ['a percent that rounds to 0 cents', '%', '0.0004'],
-  ])('stops %s before sending, and says why', async (_label, method, value) => {
+    ['an amount of 0', 'Amount', '0', { method: 'fixed', my_amount: 0 }],
+    ['0%', '%', '0', { method: 'percent', my_percent: 0 }],
+  ])('sends %s: you paid it all for them, and says what that means', async (_label, method, value, sent) => {
     withClient(<SplitExpenseModal transaction={expense()} onClose={jest.fn()} onSuccess={jest.fn()} />);
     fireEvent.click(await screen.findByRole('button', { name: method }));
     fireEvent.change(screen.getByLabelText(/My share/), { target: { value } });
-    expect(screen.getByRole('button', { name: 'Split the bill' })).toBeDisabled();
-    expect(screen.getByRole('alert')).toHaveTextContent(/more than 0/);
-    fireEvent.change(screen.getByLabelText(/My share/), { target: { value: '1' } });
-    expect(screen.getByRole('button', { name: 'Split the bill' })).toBeEnabled();
+    expect(screen.getByText(/You paid it all for Bob/)).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Split the bill' }));
+    await waitFor(() => expect(api.splitTransaction).toHaveBeenCalledWith(expect.objectContaining(sent)));
   });
 
   it('points to Savings when there is no partner yet', async () => {

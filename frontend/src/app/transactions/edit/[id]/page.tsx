@@ -460,7 +460,7 @@ export default function EditTransactionPage() {
         if (!investPrice || parseFloat(investPrice) <= 0) newErrors.investPrice = t('transactions:form.invest.errPrice', 'Enter price per unit');
       }
     } else {
-      Object.assign(newErrors, validateCashFields(formData, t));
+      Object.assign(newErrors, validateCashFields(formData, t, { allowZero: Number(loaded?.amount) === 0 }));
     }
 
     setErrors(newErrors);
