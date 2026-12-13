@@ -11,30 +11,39 @@
 -- twr.py reads a sold-out lot's units back from its buy records, so on the
 -- day such a lot sells out, its sale would land on another lot.
 --
--- Scope: active, non-cash lots that no sale has touched (for those the lot is
--- the whole purchase), outside any goal (goal lots already follow; their buy
--- rate is tied to the Life leg). Sold-from lots are left alone: what they
--- first held is not recorded anywhere else.
--- On 2026-12-13 production had 28 such lots across 4 accounts: 14 with a buy
--- record that differs (edits, rounding, quantity and price swapped) and 14
--- with none. A second run changes nothing.
+-- Scope: active, non-cash lots that no sale has touched, so the lot is the
+-- whole purchase (a sell without a lot list rules out its whole symbol), and
+-- outside any goal (goal lots already follow; their buy rate is tied to the
+-- Life leg). Sold-from lots are left alone: what they first held is not
+-- recorded anywhere else. Fixed: units or cost that differ (edits, rounding,
+-- quantity and price swapped), and lots with no buy record at all.
+-- A second run changes nothing.
 
 BEGIN;
 
 CREATE TEMP TABLE drift ON COMMIT DROP AS
 WITH buys AS (
-    SELECT holding_id, sum(quantity) AS q, count(*) AS n
+    SELECT holding_id, sum(quantity) AS q, sum(total_amount) AS amt, count(*) AS n
     FROM portfolio_transactions WHERE type = 'buy' GROUP BY holding_id
 ), touched AS (
     SELECT DISTINCT (json_array_elements_text(lot_ids))::uuid AS id
-    FROM portfolio_transactions WHERE type = 'sell' AND lot_ids IS NOT NULL
+    FROM portfolio_transactions WHERE type = 'sell' AND json_typeof(lot_ids) = 'array'
+), unlisted AS (
+    -- Sells without a lot list (older ones): FIFO may have drawn on any lot of
+    -- the symbol, so none of them counts as unsold.
+    SELECT DISTINCT user_id, symbol FROM portfolio_transactions
+    WHERE type = 'sell' AND (lot_ids IS NULL OR json_typeof(lot_ids) <> 'array')
 )
 SELECT h.id, h.quantity, h.average_cost, coalesce(b.q, 0) AS ledger_q, coalesce(b.n, 0) AS n
 FROM portfolio_holdings h
 LEFT JOIN buys b ON b.holding_id = h.id
 WHERE h.is_active AND h.type <> 'cash' AND h.goal_id IS NULL AND h.quantity > 0
   AND h.id NOT IN (SELECT id FROM touched)
-  AND b.q IS DISTINCT FROM h.quantity;
+  AND h.id NOT IN (SELECT holding_id FROM portfolio_transactions WHERE type = 'sell' AND holding_id IS NOT NULL)
+  AND NOT EXISTS (SELECT 1 FROM unlisted u WHERE u.user_id = h.user_id AND u.symbol = h.symbol)
+  -- Units differ, or the cost does (a cost-only edit); per-row rounding allowed.
+  AND (b.q IS DISTINCT FROM h.quantity
+       OR abs(b.amt - round(h.quantity * h.average_cost, 2)) > 0.01 * b.n);
 
 SELECT count(*) AS lots_to_fix, count(*) FILTER (WHERE n = 0) AS without_buy_record FROM drift;
 
@@ -73,10 +82,12 @@ WHERE d.n = 0;
 
 -- Must be 0.
 WITH buys AS (
-    SELECT holding_id, sum(quantity) AS q FROM portfolio_transactions WHERE type = 'buy' GROUP BY holding_id
+    SELECT holding_id, sum(quantity) AS q, sum(total_amount) AS amt, count(*) AS n
+    FROM portfolio_transactions WHERE type = 'buy' GROUP BY holding_id
 )
 SELECT count(*) AS still_drifting
 FROM drift d LEFT JOIN buys b ON b.holding_id = d.id
-WHERE b.q IS DISTINCT FROM d.quantity;
+WHERE b.q IS DISTINCT FROM d.quantity
+   OR abs(b.amt - round(d.quantity * d.average_cost, 2)) > 0.01 * b.n;
 
 COMMIT;

@@ -42,16 +42,18 @@ async def _sync_buy_records(session, holding_id, new_qty: Decimal, new_cost: Dec
         # and units match the lot exactly.
         old_native = sum((Decimal(str(b.total_amount or 0)) for b in buys), Decimal("0"))
         old_units = sum((Decimal(str(b.quantity or 0)) for b in buys), Decimal("0"))
-        if old_native > 0 and old_units > 0:
-            factor = new_total / old_native
+        if old_units > 0:
             unit_factor = new_qty / old_units
             running, running_units = Decimal("0"), Decimal("0")
             for n, b in enumerate(buys):
                 last = n == len(buys) - 1
-                total = (new_total - running) if last else (
-                    Decimal(str(b.total_amount or 0)) * factor).quantize(Decimal("0.01"))
                 units = (new_qty - running_units) if last else (
                     Decimal(str(b.quantity or 0)) * unit_factor).quantize(Decimal("0.00000001"))
+                # Totals scale with what each buy paid; zero-cost buys (a gift)
+                # have nothing to scale, so they take their units at the new cost.
+                share = (Decimal(str(b.total_amount or 0)) * new_total / old_native
+                         if old_native > 0 else units * new_cost)
+                total = (new_total - running) if last else share.quantize(Decimal("0.01"))
                 running, running_units = running + total, running_units + units
                 b.total_amount, b.quantity = max(total, Decimal("0")), max(units, Decimal("0"))
                 if b.quantity:

@@ -64,3 +64,21 @@ async def test_a_note_edit_leaves_the_buy_record_alone(async_session, funded):
 
     [buy] = await _rows(async_session, lot, "buy")
     assert (buy.quantity, buy.price) == (D("10"), D("500"))
+
+
+async def test_several_zero_cost_buys_still_take_a_quantity_edit(async_session, funded):
+    user, _ = funded
+    lot = await _buy(async_session, user, _stock(qty="10", cost="500"))
+    [first] = await _rows(async_session, lot, "buy")
+    # As an aggregated lot of two gifted buys: 5 + 5 units at no cost.
+    first.quantity, first.price, first.total_amount = D("5"), D("0"), D("0")
+    async_session.add(PortfolioTransaction(
+        portfolio_id=first.portfolio_id, holding_id=lot, user_id=user, type="buy", symbol=first.symbol,
+        quantity=D("5"), price=D("0"), total_amount=D("0"), currency="TWD",
+        transaction_date=first.transaction_date,
+    ))
+    await async_session.commit()
+
+    await _edit(async_session, user, lot, quantity=D("8"))
+
+    assert sum(b.quantity for b in await _rows(async_session, lot, "buy")) == D("8")
