@@ -262,7 +262,7 @@ async def get_dashboard_stats(
 
     if current_user:
         # Authenticated user - fetch real data from database using DashboardService
-        logger.info(
+        logger.debug(
             f"🔑 Dashboard stats requested by authenticated user: {current_user.email}, user_id: {current_user.id}"
         )
 
@@ -308,12 +308,12 @@ async def get_dashboard_stats(
                 credit_utilization=float(stats_response.credit_utilization or 0),
             )
 
-            logger.info(
+            logger.debug(
                 f"✅ Real dashboard stats fetched for user {current_user.email}: Income=${stats['totalIncome']}, Expenses=${stats['totalExpenses']}"
             )
 
             # Debug: Log the actual wallet values being sent to frontend
-            logger.info(
+            logger.debug(
                 f"Sending to frontend - Wallets: Life={stats['life_wallet']}, "
                 f"Portfolio={stats['portfolio_wallet']}, "
                 f"Emergency={stats['emergency_wallet']}, Total Asset={stats['total_asset']}"
@@ -333,7 +333,7 @@ async def get_dashboard_stats(
             )
     else:
         # Demo mode - return mock data
-        logger.info("Dashboard stats requested in demo mode")
+        logger.debug("Dashboard stats requested in demo mode")
         stats = demo_stats(_DEMO_PERIOD_MULTIPLIERS.get(period, 1.0))
 
     return JSONResponse(
@@ -358,13 +358,13 @@ async def get_recent_activity(
 
     if current_user:
         # Authenticated user - return empty activities
-        logger.info(
+        logger.debug(
             f"Recent activities requested by authenticated user: {current_user.email}"
         )
         activities = []
     else:
         # Demo mode - return mock activities
-        logger.info("Recent activities requested in demo mode")
+        logger.debug("Recent activities requested in demo mode")
         activities = MOCK_RECENT_ACTIVITIES[:limit]
 
     return JSONResponse(status_code=200, content={"success": True, "data": activities})
@@ -395,7 +395,7 @@ async def get_spending_by_category(
 
     try:
         if current_user:
-            logger.info(
+            logger.debug(
                 f"📊 Authenticated user {current_user.email} requesting spending by category (period: {period})"
             )
 
@@ -472,7 +472,7 @@ async def get_spending_by_category(
                         )
 
                     execution_time = (datetime.now(timezone.utc) - start_time).total_seconds()
-                    logger.info(
+                    logger.debug(
                         f"✅ Real spending data fetched for user {current_user.email} in {execution_time:.3f}s"
                     )
 
@@ -514,14 +514,14 @@ async def get_spending_by_category(
                 )
         else:
             # Demo mode - return mock data
-            logger.info(
+            logger.debug(
                 f"📊 Demo mode user requesting spending by category (period: {period})"
             )
 
             categories = demo_category_breakdown(MOCK_SPENDING_CATEGORIES, period)
 
             execution_time = (datetime.now(timezone.utc) - start_time).total_seconds()
-            logger.info(f"✅ Demo spending data returned in {execution_time:.3f}s")
+            logger.debug(f"✅ Demo spending data returned in {execution_time:.3f}s")
 
             return JSONResponse(
                 status_code=200,
@@ -616,7 +616,7 @@ async def get_income_by_category(
                     )
 
                 execution_time = (datetime.now(timezone.utc) - start_time).total_seconds()
-                logger.info(
+                logger.debug(
                     f"✅ Real income data fetched for user {current_user.email} in {execution_time:.3f}s"
                 )
                 return JSONResponse(
@@ -675,7 +675,7 @@ async def get_wallet_trends(
 
     if current_user:
         # Authenticated user - fetch real wallet trend data
-        logger.info(
+        logger.debug(
             f"Wallet trends requested by authenticated user: {current_user.email}"
         )
 
@@ -742,7 +742,7 @@ async def get_wallet_trends(
                 "lastUpdated": trends_response.last_updated.isoformat() + "Z",
             }
 
-            logger.info(
+            logger.debug(
                 f"✅ Wallet trends fetched for user {current_user.email}: {len(trends_response.data_points)} points"
             )
 
@@ -771,7 +771,7 @@ async def get_wallet_trends(
             )
     else:
         # Demo mode - return mock data
-        logger.info(f"Wallet trends requested in demo mode with period: {period}")
+        logger.debug(f"Wallet trends requested in demo mode with period: {period}")
 
         # Map period to number of days for demo data generation
         period_days_map = {
@@ -900,7 +900,7 @@ async def get_historical_trends(
 
     if current_user:
         # Authenticated user - fetch real trend data from database
-        logger.info(
+        logger.debug(
             f"Historical trends requested by authenticated user: {current_user.email}"
         )
 
@@ -950,7 +950,7 @@ async def get_historical_trends(
                 "lastUpdated": trends_response.last_updated.isoformat() + "Z",
             }
 
-            logger.info(
+            logger.debug(
                 f"✅ Historical trends fetched for user {current_user.email}: {len(trends_response.data_points)} points"
             )
 
@@ -979,7 +979,7 @@ async def get_historical_trends(
             )
     else:
         # Demo mode - return empty (frontend will use mock data)
-        logger.info("Historical trends requested in demo mode")
+        logger.debug("Historical trends requested in demo mode")
         return JSONResponse(
             status_code=200,
             content={

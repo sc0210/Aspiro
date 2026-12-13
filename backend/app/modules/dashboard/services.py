@@ -186,7 +186,7 @@ class DashboardService:
             else:
                 portfolio_wallet += h_value
 
-        logger.info(
+        logger.debug(
             f"Wallets for {user_id}: life={life_wallet}, "
             f"portfolio={portfolio_wallet}, emergency={emergency_wallet}"
         )
@@ -215,7 +215,7 @@ class DashboardService:
     ) -> DashboardStatsResponse:
         """Get comprehensive dashboard statistics"""
 
-        logger.info(
+        logger.debug(
             f"Fetching dashboard stats for user {user_id}, period {period.value}"
         )
 
@@ -266,7 +266,7 @@ class DashboardService:
                 emergency_wallet,
             ) = await self._calculate_all_wallets(user_id, holdings=shared_holdings)
 
-            logger.info(
+            logger.debug(
                 f"Wallet balances for {user_id}: "
                 f"Life={life_wallet}, Portfolio={portfolio_wallet}, "
                 f"Emergency={emergency_wallet}"
@@ -284,7 +284,7 @@ class DashboardService:
             # Total Asset = life + portfolio + emergency
             total_asset = life_wallet + portfolio_wallet + emergency_wallet
 
-            logger.info(
+            logger.debug(
                 f"Total Asset for {user_id}: "
                 f"{life_wallet} + {portfolio_wallet} + {emergency_wallet} = {total_asset}"
             )
@@ -342,7 +342,7 @@ class DashboardService:
                 last_updated=datetime.now(timezone.utc),
             )
 
-            logger.info(f"Successfully fetched dashboard stats for user {user_id}")
+            logger.debug(f"Successfully fetched dashboard stats for user {user_id}")
             return response
 
         except Exception:
@@ -357,7 +357,7 @@ class DashboardService:
     ) -> MonthlyTrendResponse:
         """Get monthly income/expense trends"""
 
-        logger.info(f"Fetching monthly trends for user {user_id}, months {months}")
+        logger.debug(f"Fetching monthly trends for user {user_id}, months {months}")
 
         try:
             # Get monthly trends from repository
@@ -389,7 +389,7 @@ class DashboardService:
                 last_updated=datetime.now(timezone.utc),
             )
 
-            logger.info(f"Successfully fetched monthly trends for user {user_id}")
+            logger.debug(f"Successfully fetched monthly trends for user {user_id}")
             return response
 
         except Exception as e:
@@ -619,7 +619,7 @@ class DashboardService:
     ) -> HistoricalTrendResponse:
         """Get historical financial trend data for charts with actual portfolio values"""
 
-        logger.info(
+        logger.debug(
             f"Fetching historical trends for user {user_id}, period {period.value}"
         )
 
@@ -810,15 +810,15 @@ class DashboardService:
                             portfolio_daily_values[date_str] = daily_value
                             current_date += timedelta(days=1)
 
-                        logger.info(
+                        logger.debug(
                             f"Calculated {len(portfolio_daily_values)} daily portfolio values"
                         )
                     else:
-                        logger.info(
+                        logger.debug(
                             "No tradable holdings found for portfolio value calculation"
                         )
                 else:
-                    logger.info("No portfolio or holdings found")
+                    logger.debug("No portfolio or holdings found")
 
             except Exception as e:
                 logger.warning(
@@ -879,7 +879,7 @@ class DashboardService:
                         date_map[date_str]["expenses"] += amount
                         expense_count += 1
 
-            logger.info(
+            logger.debug(
                 f"Processed {len(transactions)} transactions: {income_count} income, {expense_count} expenses"
             )
 
@@ -917,13 +917,13 @@ class DashboardService:
                 :5
             ]
             if sample_points:
-                logger.info(f"Sample data points with transactions:")
+                logger.debug(f"Sample data points with transactions:")
                 for p in sample_points:
-                    logger.info(
+                    logger.debug(
                         f"  {p.date}: income={p.income}, expenses={p.expenses}, balance={p.balance}"
                     )
 
-            logger.info(
+            logger.debug(
                 f"✅ Successfully calculated {len(data_points)} historical trend points with real portfolio values"
             )
             return response
@@ -951,7 +951,7 @@ class DashboardService:
     ) -> WalletTrendResponse:
         """Get daily wallet balance trends for all three wallets"""
 
-        logger.info(f"Fetching wallet trends for user {user_id}, period {period.value}")
+        logger.debug(f"Fetching wallet trends for user {user_id}, period {period.value}")
 
         try:
             from sqlalchemy import select, and_
@@ -1041,7 +1041,7 @@ class DashboardService:
                 rates=cash_rates,
             )
 
-            logger.info(f"Calculated life wallet for {len(life_wallet_balances)} days")
+            logger.debug(f"Calculated life wallet for {len(life_wallet_balances)} days")
 
             emergency_wallet_balances = _daily_running_balances(
                 opening_by_wallet.get(TransactionWalletType.EMERGENCY, Decimal("0")),
@@ -1051,7 +1051,7 @@ class DashboardService:
                 rates=cash_rates,
             )
 
-            logger.info(
+            logger.debug(
                 f"Calculated emergency wallet for {len(emergency_wallet_balances)} days"
             )
 
@@ -1228,7 +1228,7 @@ class DashboardService:
                             ] = daily_value
                             current_date += timedelta(days=1)
 
-                        logger.info(
+                        logger.debug(
                             f"Calculated {wallet_type.value} wallet for {len(portfolio_daily_values[wallet_type_map[wallet_type]])} days"
                         )
 
@@ -1322,7 +1322,7 @@ class DashboardService:
 
                     _cur += timedelta(days=1)
 
-            logger.info(f"Calculated debt balance for {len(debt_balances)} days")
+            logger.debug(f"Calculated debt balance for {len(debt_balances)} days")
 
             # ========================================
             # 3. Combine all wallet data
@@ -1378,7 +1378,7 @@ class DashboardService:
                 last_updated=datetime.now(timezone.utc),
             )
 
-            logger.info(
+            logger.debug(
                 f"✅ Successfully calculated {len(data_points)} wallet trend points"
             )
             return response

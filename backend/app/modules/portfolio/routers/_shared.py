@@ -534,7 +534,7 @@ async def fetch_historical_data_background(symbol: str, market: str, days: int =
                     end_date=business_today(),
                     force_refresh=False,
                 )
-                logger.info(
+                logger.debug(
                     f"Background: Fetched historical data for {symbol} ({market})"
                 )
             except Exception as e:
