@@ -95,6 +95,7 @@ x-backend-environment: &backend-environment
   - LINE_CHANNEL_SECRET=${LINE_CHANNEL_SECRET:-}
   - LINE_CHANNEL_ACCESS_TOKEN=${LINE_CHANNEL_ACCESS_TOKEN:-}
   - FINLAB_API_TOKEN=${FINLAB_API_TOKEN:-}
+  - EXCHANGE_RATES_API_KEY=${EXCHANGE_RATES_API_KEY:-}
   - ADMIN_EMAILS=${ADMIN_EMAILS:-}
   - DEMO_ACCOUNT_ENABLED=${DEMO_ACCOUNT_ENABLED:-false}
   - FRONTEND_URL=https://${APP_DOMAIN:?APP_DOMAIN is required - the public hostname (see production.env.sample)}
