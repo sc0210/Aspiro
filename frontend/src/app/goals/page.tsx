@@ -6,7 +6,7 @@ import { useIsMobile } from '@/hooks/useMediaQuery';
 import { QueryErrorCard } from '@/components/ui/QueryErrorCard';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { MobileGoals } from '@/components/goals/MobileGoals';
-import { useGoals, useDeleteGoal, Goal, CreateGoalData, goalProgressPercent } from '@/hooks/useGoals';
+import { useGoals, useDeleteGoal, Goal, CreateGoalData } from '@/hooks/useGoals';
 import { usePortfolio } from '@/hooks/usePortfolio';
 import { LifeCashSummary } from '@/components/goals/LifeCashSummary';
 import { GoalPlanCard } from '@/components/goals/GoalPlanCard';
@@ -38,6 +38,8 @@ import { TOP_BAR_PRIMARY } from '@/components/layout/topBarStyles';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { PlusIcon } from '@heroicons/react/24/outline';
 import { useAppMode } from '@/hooks/useAppMode';
+import { useYearOfMonths } from '@/hooks/useYearOfMonths';
+import { goalBehind, planGoals, planInputs, savingPace } from '@/lib/goals/goalPlan';
 import { useAssetTrackingPreferences } from '@/hooks/useAssetTrackingPreferences';
 import { Trans, useTranslation } from 'react-i18next';
 import { formatCashAmount } from '@/utils/formatters';
@@ -206,20 +208,17 @@ function DesktopGoalsPage() {
         [goals]
     );
 
-    const atRiskGoals = useMemo(() => {
-        const now = Date.now();
-        const alertWindowMs = preferences.goalAlertDays * 24 * 60 * 60 * 1000;
-        return allActiveGoals.filter((goal) => {
-            if (!goal.targetDate) {
-                return goalProgressPercent(goal) < 35;
-            }
+    // The plan's verdict, so a card never says "behind" while the plan says on time.
+    const { data: trends, isLoading: trendsLoading, isError: trendsError } = useYearOfMonths();
+    const planVerdict = useMemo(() => {
+        if (trendsLoading || trendsError) return null;
+        const monthly = savingPace(trends).monthly ?? 0;
+        return new Map(planGoals(planInputs(allActiveGoals), monthly).goals.map((g) => [g.id, g.status]));
+    }, [trends, trendsLoading, trendsError, allActiveGoals]);
 
-            const targetMs = new Date(goal.targetDate).getTime();
-            const inAlertWindow = targetMs - now <= alertWindowMs;
-            const target = Number(goal.targetAmount);
-            return inAlertWindow && (target > 0 ? (goalProgressAmount(goal) / target) * 100 : 0) < 70;
-        });
-    }, [allActiveGoals, preferences.goalAlertDays]);
+    const atRiskGoals = useMemo(
+        () => allActiveGoals.filter((g) => goalBehind(g, planVerdict?.get(g.id), preferences.goalAlertDays)),
+        [allActiveGoals, planVerdict, preferences.goalAlertDays]);
 
     const atRiskGoalIds = useMemo(() => new Set(atRiskGoals.map((g) => g.id)), [atRiskGoals]);
 

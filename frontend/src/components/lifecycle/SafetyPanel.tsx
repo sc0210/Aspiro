@@ -142,9 +142,13 @@ export function SafetyPanel({ stress, cashFlowBasisMonths = 0 }: Props) {
 
             <DrawdownSlider stress={stress} />
 
-            {/* Drawdown table. No minimum width: at 380px it scrolled sideways
-                inside a phone card, hiding the leverage column. The headings
-                wrap instead; the figures are short. */}
+            {/* Drawdown table, folded: the slider above already answers one drop.
+                No minimum width: at 380px it scrolled sideways inside a phone
+                card, hiding the leverage column. The headings wrap instead. */}
+            <details className="mt-2 group">
+            <summary className="cursor-pointer select-none text-xs font-medium text-primary-700 dark:text-primary-400 py-2 min-h-[44px] flex items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 rounded">
+                {t('lifecycle.safety.tableToggle', 'Every drop at a glance')}
+            </summary>
             <div className="overflow-x-auto -mx-1 px-1">
                 <table className="w-full text-xs">
                     <thead>
@@ -178,6 +182,7 @@ export function SafetyPanel({ stress, cashFlowBasisMonths = 0 }: Props) {
                     </tbody>
                 </table>
             </div>
+            </details>
             <p className="mt-2 text-xs text-gray-500 dark:text-gray-400 leading-relaxed">
                 {t('lifecycle.safety.note', 'Drops apply to the stock exposure only; cash and reserves are assumed intact. Leverage rises after a fall because the debt does not shrink with the market.')}
             </p>

@@ -46,6 +46,9 @@ class MonthlyTrend(BaseModel):
     # living_expense): what ranks a month as a good one for saving.
     own_income: float = 0.0
     living_expenses: float = 0.0
+    # The part of living_expenses paid from goal money (transactions.goal_id):
+    # saved in earlier months, so it doesn't make this month read as overspent.
+    goal_spent: float = 0.0
 
     model_config = ConfigDict(
         from_attributes=True, populate_by_name=True, alias_generator=to_camel

@@ -1,4 +1,4 @@
-import { planGoals, planOrder, savingPace, monthSaved, type PlanInput } from '@/lib/goals/goalPlan';
+import { goalBehind, planGoals, planOrder, savingPace, monthSaved, type PlanInput } from '@/lib/goals/goalPlan';
 import type { MonthlyTrend } from '@/services/reportsService';
 
 const NOW = new Date(2026, 11, 13); // 13 Dec 2026, local time
@@ -58,6 +58,12 @@ describe('savingPace', () => {
     // A 500k sale lands as income: the month still saved only its own 50k.
     const seller = { ...month('2026-11', 100_000, 50_000), income: 600_000 };
     expect(monthSaved(seller)).toBe(50_000);
+  });
+
+  it('spending paid from a goal does not make the month read as overspent', () => {
+    // 60k own income, 80k living of which 40k was the trip paid from its goal.
+    const trip = { ...month('2026-11', 60_000, 80_000), goalSpent: 40_000 };
+    expect(monthSaved(trip)).toBe(20_000);
   });
 
   it('falls back to all income and spending when the report has no own-money split (demo)', () => {
@@ -129,5 +135,23 @@ describe('planGoals', () => {
     const plan = planGoals([goal('trip', 'medium', 50_000)], 25_000, NOW);
     expect(plan.goals[0]).toMatchObject({ status: 'noDate', eta: '2027-02', lateMonths: 0 });
     expect(plan.requiredMonthly).toBeNull();
+  });
+});
+
+describe('goalBehind', () => {
+  const now = new Date(2026, 11, 13).getTime();
+  const goal = { targetAmount: 100_000, currentAmount: 10_000, targetDate: '2026-12-31' };
+
+  it('follows the plan: a goal it reaches on time is not behind, however close the date', () => {
+    expect(goalBehind(goal, 'onTrack', 30, now)).toBe(false);
+    expect(goalBehind({ ...goal, targetDate: '2030-01-01' }, 'late', 30, now)).toBe(true);
+    expect(goalBehind(goal, 'stalled', 30, now)).toBe(true);
+    expect(goalBehind({ ...goal, targetDate: undefined }, 'stalled', 30, now)).toBe(false);
+  });
+
+  it('falls back to the date window outside the plan', () => {
+    expect(goalBehind(goal, undefined, 30, now)).toBe(true);
+    expect(goalBehind({ ...goal, targetDate: '2027-06-01' }, undefined, 30, now)).toBe(false);
+    expect(goalBehind({ ...goal, targetDate: undefined }, undefined, 30, now)).toBe(true);
   });
 });

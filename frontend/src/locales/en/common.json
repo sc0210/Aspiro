@@ -640,7 +640,8 @@
       "wipeoutPost": "takes your own money to zero. That is simply 1 ÷ leverage — the price of the ratio above.",
       "wipeoutPre": "A market fall of",
       "wipeoutSafe": "With no net leverage, no market drop alone can wipe out your own money.",
-      "wipeoutUnderwater": "Your investment debt already exceeds everything you own, so every drawdown below leaves you underwater. Reduce the debt first."
+      "wipeoutUnderwater": "Your investment debt already exceeds everything you own, so every drawdown below leaves you underwater. Reduce the debt first.",
+      "tableToggle": "Every drop at a glance"
     },
     "spread": {
       "earnedTwr": "Annual return",
