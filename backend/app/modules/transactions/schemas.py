@@ -324,7 +324,7 @@ class TransactionUpdate(BaseModel):
         description="Wallet type: life or emergency",
         serialization_alias="walletType",
     )
-    amount: Optional[Decimal] = Field(None, gt=0)
+    amount: Optional[Decimal] = Field(None, ge=0)  # 0 only resent unchanged (services.update_transaction)
     currency: Optional[str] = Field(None, min_length=3, max_length=3)
     description: Optional[str] = Field(None, min_length=1, max_length=500)
     transaction_date: Optional[date] = None

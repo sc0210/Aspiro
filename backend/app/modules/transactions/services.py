@@ -605,6 +605,13 @@ class TransactionService:
             return _stored[0]
         logger.info(f"🔍 UPDATE TRANSACTION - Incoming data: {data}")
 
+        # 0 is a split payer's row (paid wholly for the partner); an edit may only
+        # resend it, never set it.
+        if "amount" in data and data["amount"] == 0:
+            stored = await stored_row()
+            if stored is None or Decimal(str(stored.amount)) != 0:
+                raise ValidationException("Amount must be more than 0", details={"amount": 0})
+
         # ✅ Ensure category_id is resolved (handles category_name if provided)
         if "category_id" in data or "category_name" in data:
             logger.info(

@@ -22,7 +22,7 @@ from app.modules.transactions.models import (
     Transaction, TransactionStatus, TransactionType, TransactionWalletType,
 )
 from app.modules.transactions.repositories import TransactionRepository
-from test_peer_splits import _rows, couple  # noqa: F401  (fixture)
+from test_peer_splits import _bill, _rows, couple  # noqa: F401  (fixture)
 
 pytestmark = [pytest.mark.asyncio, pytest.mark.database]
 
@@ -240,13 +240,48 @@ async def test_a_zero_share_row_reads_through_the_api_schema(async_session, coup
     assert TransactionResponse.model_validate(row, from_attributes=True).amount == Decimal("0")
 
 
-async def test_removing_the_partner_drops_a_zero_row(async_session, couple):
-    """Unlinked, a 0 row would be an expense of nothing; it goes instead."""
+async def test_removing_the_partner_keeps_the_zero_row_as_the_record(async_session, couple):
+    """Unlinked like any closed split's row: the expense, its receipt and notes stay."""
     c = couple
     txn_id = await _expense(async_session, c)
     sid = uuid.UUID((await c["svc"].split_transaction(
         c["alice"].id, _body(c, txn_id, method="fixed", my_amount=Decimal("0")))).id)
     await c["svc"].respond(c["bob"].id, sid, "accept", None, "life")
     await PeerService(async_session).remove_connection(c["conn"].id, c["alice"].id)
-    assert (await _row(async_session, txn_id)).is_deleted is True
+    row = await _row(async_session, txn_id)
+    assert (row.is_deleted, row.amount, row.peer_split_share_id) == (False, Decimal("0"), None)
+    assert await _rows(async_session, c["bob"]) == [Decimal("1000")]
+
+
+async def test_a_zero_row_takes_edits_that_resend_its_amount_but_not_a_new_zero(async_session, couple):
+    from app.core.exceptions import ValidationException
+    from app.modules.transactions.repositories import (
+        RecurringTransactionRepository, TransactionCategoryRepository,
+    )
+    from app.modules.transactions.schemas import TransactionUpdate
+    from app.modules.transactions.services import TransactionService
+
+    c = couple
+    txn_id = await _expense(async_session, c)
+    sid = uuid.UUID((await c["svc"].split_transaction(
+        c["alice"].id, _body(c, txn_id, method="fixed", my_amount=Decimal("0")))).id)
+    await c["svc"].respond(c["bob"].id, sid, "accept", None, "life")
+    svc = TransactionService(TransactionRepository(async_session), TransactionCategoryRepository(async_session),
+                             RecurringTransactionRepository(async_session))
+    await svc.update_transaction(str(txn_id), str(c["alice"].id),
+                                 TransactionUpdate(amount=Decimal("0"), description="Dinner for Bob"))
+    assert (await _row(async_session, txn_id)).description == "Dinner for Bob"
+
+    other = await _expense(async_session, c, amount="300")
+    with pytest.raises(ValidationException):
+        await svc.update_transaction(str(other), str(c["alice"].id), TransactionUpdate(amount=Decimal("0")))
+
+
+async def test_a_payer_accepting_a_zero_share_gets_the_record_too(async_session, couple):
+    """Bob records that Alice paid it all for him; Alice accepts."""
+    c = couple
+    sid = uuid.UUID((await c["svc"].create_split(c["bob"].id, _bill(
+        c, payer="partner", method="fixed", my_amount=Decimal("1000")))).id)
+    await c["svc"].respond(c["alice"].id, sid, "accept", None, "life")
+    assert await _rows(async_session, c["alice"]) == [Decimal("0")]
     assert await _rows(async_session, c["bob"]) == [Decimal("1000")]

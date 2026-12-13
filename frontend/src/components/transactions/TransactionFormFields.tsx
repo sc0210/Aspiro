@@ -243,10 +243,13 @@ export interface ActiveLoan {
 type T = ReturnType<typeof useTranslation>['t'];
 
 /** Errors for the cash fields; empty when they are valid. */
-export function validateCashFields(formData: CashFormData, t: T): Record<string, string> {
+export function validateCashFields(
+  formData: CashFormData, t: T, { allowZero = false }: { allowZero?: boolean } = {},
+): Record<string, string> {
   const errors: Record<string, string> = {};
   const amount = parseFloat(formData.amount);
-  if (!formData.amount || isNaN(amount) || amount <= 0) {
+  // allowZero: the row already reads 0 (a bill split you paid wholly for your partner).
+  if (!formData.amount || isNaN(amount) || amount < 0 || (amount === 0 && !allowZero)) {
     errors.amount = t('transactions:form.errAmount', 'Enter amount');
   }
   // A transfer may go without one: the backend names it "Transfer to X Wallet".

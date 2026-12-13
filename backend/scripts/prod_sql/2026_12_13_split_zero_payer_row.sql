@@ -1,4 +1,4 @@
--- Idempotent prod DDL: a split's payer row may read 0.
+-- Idempotent prod DDL: a transaction may read 0 (a split's payer row).
 --
 -- Flow (only if not applying via `aspiro update`, which runs the migration itself):
 --   1. Back up the database.
@@ -12,5 +12,5 @@
 BEGIN;
 ALTER TABLE transactions DROP CONSTRAINT IF EXISTS check_positive_amount;
 ALTER TABLE transactions ADD CONSTRAINT check_positive_amount
-    CHECK (amount > 0 OR peer_split_share_id IS NOT NULL);
+    CHECK (amount >= 0);
 COMMIT;

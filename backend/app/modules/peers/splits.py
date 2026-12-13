@@ -199,7 +199,9 @@ class SplitService:
 
     async def _write_row(self, split: PeerSplit, share: PeerSplitShare, amount: Decimal,
                          category_id: UUID, wallet_type: str) -> None:
-        if amount <= 0:
+        # A 0 share gets no row, except the payer's: paid wholly for the partner,
+        # their row at 0 is the record of the payment.
+        if amount < 0 or (amount == 0 and share.user_id != split.payer_id):
             return
         await self._txns.create({
             "type": TransactionType.EXPENSE,
@@ -239,15 +241,7 @@ class SplitService:
         Split badge both rely on that)."""
         for share in split.shares:
             row = await self._row_for(share)
-            if row is None:
-                continue
-            if row.amount == 0:
-                # Paid wholly for the partner: nothing of it was the payer's
-                # spending, so as an ordinary expense it has nothing to say. It
-                # stays linked, as only a split row may read 0.
-                row.is_deleted = True
-                row.deleted_at = datetime.now(timezone.utc)
-            else:
+            if row is not None:
                 row.peer_split_share_id = None
         await self.session.flush()
 

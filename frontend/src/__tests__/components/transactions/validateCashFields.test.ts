@@ -25,6 +25,8 @@ describe('validateCashFields', () => {
   it('rejects a non-numeric or non-positive amount', () => {
     expect(validateCashFields({ ...base, amount: 'abc' }, t).amount).toBeDefined();
     expect(validateCashFields({ ...base, amount: '0' }, t).amount).toBeDefined();
+    // Only a row already at 0 (a split paid wholly for the partner) may stay 0.
+    expect(validateCashFields({ ...base, amount: '0' }, t, { allowZero: true }).amount).toBeUndefined();
   });
 
   it('needs no description for a transfer (the backend names it "Transfer to X Wallet")', () => {
