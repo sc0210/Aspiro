@@ -22,6 +22,44 @@ def _plain(value: Decimal) -> str:
     """A Decimal as a person reads it in a log: 60000, not 60000.000000000000."""
     return format(value.normalize(), "f")
 
+
+async def _sync_buy_records(session, holding_id, new_qty: Decimal, new_cost: Decimal) -> None:
+    """Restate a lot's buy records to the lot as edited: an edit means the
+    recorded purchase was wrong, so the records should say what the lot now says."""
+    from ..models import PortfolioTransaction as _PT
+
+    new_total = new_qty * new_cost
+    buys = (await session.execute(select(_PT).where(
+        _PT.holding_id == holding_id, _PT.type == "buy",
+    ))).scalars().all()
+    if len(buys) == 1:
+        buys[0].quantity = new_qty
+        buys[0].price = new_cost
+        buys[0].total_amount = new_total
+    elif buys:
+        # Several buys behind one lot (an aggregated top-up): scale them together
+        # (price with total, the last taking the rounding), so their native total
+        # and units match the lot exactly.
+        old_native = sum((Decimal(str(b.total_amount or 0)) for b in buys), Decimal("0"))
+        old_units = sum((Decimal(str(b.quantity or 0)) for b in buys), Decimal("0"))
+        if old_units > 0:
+            unit_factor = new_qty / old_units
+            running, running_units = Decimal("0"), Decimal("0")
+            for n, b in enumerate(buys):
+                last = n == len(buys) - 1
+                units = (new_qty - running_units) if last else (
+                    Decimal(str(b.quantity or 0)) * unit_factor).quantize(Decimal("0.00000001"))
+                # Totals scale with what each buy paid; zero-cost buys (a gift)
+                # have nothing to scale, so they take their units at the new cost.
+                share = (Decimal(str(b.total_amount or 0)) * new_total / old_native
+                         if old_native > 0 else units * new_cost)
+                total = (new_total - running) if last else share.quantize(Decimal("0.01"))
+                running, running_units = running + total, running_units + units
+                b.total_amount, b.quantity = max(total, Decimal("0")), max(units, Decimal("0"))
+                if b.quantity:
+                    b.price = (b.total_amount / b.quantity).quantize(Decimal("0.0001"))
+
+
 router = APIRouter()
 
 MAX_ACTIVE_HOLDINGS_PER_USER = 2000
@@ -561,6 +599,7 @@ async def update_holding(
             # transactions "add expense → buy holding" flow uses it, so this is a
             # shape production has. The lookup above used to be `.first()` on an
             # unordered query, which corrected an arbitrary one of them.
+            leg_restated = False
             if not legs:
                 # Holdings bought before transactions.holding_id existed have no
                 # link (the backfill leaves ambiguous ones NULL on purpose). Say
@@ -611,39 +650,7 @@ async def update_holding(
                             )
                         linked.amount = twd_amount
                         linked.currency = display_currency
-                        if holding.goal_id is not None:
-                            # A goal lot's sale gain is measured at its buy rate:
-                            # leg TWD over the native its buy paid. Keep the buy
-                            # record in step with the leg, or the rate skews.
-                            from ..models import PortfolioTransaction as _PT
-
-                            buys = (await session.execute(select(_PT).where(
-                                _PT.holding_id == holding.id, _PT.type == "buy",
-                            ))).scalars().all()
-                            if len(buys) == 1:
-                                buys[0].quantity = Decimal(str(new_qty))
-                                buys[0].price = Decimal(str(new_cost))
-                                buys[0].total_amount = new_total
-                            elif buys:
-                                # Several buys behind one leg: scale them together
-                                # (price with total, the last taking the rounding),
-                                # so their native total matches the leg exactly.
-                                old_native = sum((Decimal(str(b.total_amount or 0)) for b in buys), Decimal("0"))
-                                old_units = sum((Decimal(str(b.quantity or 0)) for b in buys), Decimal("0"))
-                                if old_native > 0 and old_units > 0:
-                                    factor = Decimal(str(new_total)) / old_native
-                                    unit_factor = Decimal(str(new_qty)) / old_units
-                                    running, running_units = Decimal("0"), Decimal("0")
-                                    for n, b in enumerate(buys):
-                                        last = n == len(buys) - 1
-                                        total = (Decimal(str(new_total)) - running) if last else (
-                                            Decimal(str(b.total_amount or 0)) * factor).quantize(Decimal("0.01"))
-                                        units = (Decimal(str(new_qty)) - running_units) if last else (
-                                            Decimal(str(b.quantity or 0)) * unit_factor).quantize(Decimal("0.00000001"))
-                                        running, running_units = running + total, running_units + units
-                                        b.total_amount, b.quantity = max(total, Decimal("0")), max(units, Decimal("0"))
-                                        if b.quantity:
-                                            b.price = (b.total_amount / b.quantity).quantize(Decimal("0.0001"))
+                        leg_restated = True
                         linked.description = (
                             f"Buy {holding.symbol} ×{Decimal(str(new_qty)):g} @ "
                             f"{Decimal(str(new_cost)):,.2f} "
@@ -757,6 +764,13 @@ async def update_holding(
                             "transaction(s) with it",
                             holding.id, previous_purchase_day, new_day, len(legs),
                         )
+
+            # The buy records follow the lot. A sold-out lot's units are read back
+            # from them (twr.py), so a stale quantity misplaces its sale there.
+            # A goal lot's only when its leg was restated too: its sale gain reads
+            # the buy rate as leg TWD over the buys' native total.
+            if (quantity_changed or cost_changed) and (holding.goal_id is None or leg_restated):
+                await _sync_buy_records(session, holding.id, Decimal(str(holding.quantity)), Decimal(str(holding.average_cost)))
 
         await session.commit()
         # Only a value change moves the stored totals; a note or name edit doesn't.
