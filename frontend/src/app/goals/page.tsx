@@ -221,19 +221,6 @@ function DesktopGoalsPage() {
         });
     }, [allActiveGoals, preferences.goalAlertDays]);
 
-    const monthlyRequiredContribution = useMemo(() => {
-        const now = Date.now();
-        return allActiveGoals.reduce((sum, goal) => {
-            const remaining = Math.max(0, Number(goal.targetAmount) - goalProgressAmount(goal));
-            if (!goal.targetDate) {
-                return sum + remaining / 12;
-            }
-
-            const monthsLeft = Math.max(1, Math.ceil((new Date(goal.targetDate).getTime() - now) / (30 * 24 * 60 * 60 * 1000)));
-            return sum + remaining / monthsLeft;
-        }, 0);
-    }, [allActiveGoals]);
-
     const atRiskGoalIds = useMemo(() => new Set(atRiskGoals.map((g) => g.id)), [atRiskGoals]);
 
     const getMonthlyNeeded = useCallback((goal: Goal): number => {
@@ -244,19 +231,6 @@ function DesktopGoalsPage() {
         ));
         return remaining / monthsLeft;
     }, []);
-
-    const activeCoverageRatio = useMemo(() => {
-        const activeTargetTotal = allActiveGoals.reduce((sum, goal) => sum + Number(goal.targetAmount), 0);
-        // As the cards read it: market value once invested, the Emergency Wallet for an emergency fund.
-        // Each goal counts at most its target: summing uncapped amounts let one
-        // overfunded goal (an emergency fund at 1000%) hide the goals behind pace.
-        const activeCurrentTotal = allActiveGoals.reduce(
-            (sum, goal) => sum + Math.min(goalProgressAmount(goal), Number(goal.targetAmount)), 0);
-        if (activeTargetTotal <= 0) {
-            return 0;
-        }
-        return (activeCurrentTotal / activeTargetTotal) * 100;
-    }, [allActiveGoals]);
 
     if (authLoading && !isDemoMode) {
         return (
@@ -469,40 +443,6 @@ function DesktopGoalsPage() {
                         ))}
                     </select>
                 </div>
-
-                {/* Goal Health Insights */}
-                {!isLoading && !showError && allGoals.length > 0 && (
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                        <Card padding="none" clip>
-                            <div className="h-px bg-gradient-to-r from-indigo-400/60 via-purple-400/60 to-violet-400/60" />
-                            <div className="p-4">
-                                <p className="text-sm text-gray-600 dark:text-gray-400 mb-1">{t('goals:insights.coverage.title')}</p>
-                                <p className="text-2xl font-bold text-gray-900 dark:text-white">{activeCoverageRatio.toFixed(1)}%</p>
-                                <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">{t('goals:insights.coverage.desc')}</p>
-                            </div>
-                        </Card>
-
-                        <Card padding="none" clip>
-                            <div className="h-px bg-gradient-to-r from-error-400/60 via-error-500/60 to-warning-400/60" />
-                            <div className="p-4">
-                                <p className="text-sm text-gray-600 dark:text-gray-400 mb-1">{t('goals:insights.atRisk.title')}</p>
-                                <p className="text-2xl font-bold text-gray-900 dark:text-white">{atRiskGoals.length}</p>
-                                <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">{t('goals:insights.atRisk.desc', { days: preferences.goalAlertDays })}</p>
-                            </div>
-                        </Card>
-
-                        <Card padding="none" clip>
-                            <div className="h-px bg-gradient-to-r from-prosperity-400/60 via-prosperity-500/60 to-prosperity-400/60" />
-                            <div className="p-4">
-                                <p className="text-sm text-gray-600 dark:text-gray-400 mb-1">{t('goals:insights.monthly.title')}</p>
-                                <p className="text-2xl font-bold text-gray-900 dark:text-white">
-                                    {formatCashAmount(Math.round(monthlyRequiredContribution), retirementGoal?.currency || allActiveGoals[0]?.currency || 'TWD')}
-                                </p>
-                                <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">{t('goals:insights.monthly.desc')}</p>
-                            </div>
-                        </Card>
-                    </div>
-                )}
 
                 {/* Loading State */}
                 {isLoading && (

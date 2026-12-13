@@ -348,20 +348,8 @@
   "hideValues": "隱藏金額",
   "insights": {
     "adjustTarget": "以目前的進度將在 {{months}} 個月內達成目標。考慮調整目標日期或金額。",
-    "atRisk": {
-      "desc": "{{days}} 天內到期且進度低於預期",
-      "title": "進度落後的目標"
-    },
     "completedMessage": "恭喜完成目標！考慮設定新的挑戰。",
-    "coverage": {
-      "desc": "目前資產對進行中目標金額",
-      "title": "進行中目標覆蓋率"
-    },
     "increaseContribution": "考慮將每月貢獻增加 {{amount}}，可提前 {{months}} 個月達成目標。",
-    "monthly": {
-      "desc": "維持進行中目標的進度",
-      "title": "預估每月提撥"
-    },
     "onTrackMessage": "進展良好！您有望在 {{date}} 達成目標。",
     "suggestions": "建議",
     "title": "目標洞察"
@@ -473,7 +461,7 @@
   },
   "tracker": {
     "emptyDesc": "設定退休目標，即可在投資組合頁解鎖專屬的成長階段追蹤。",
-    "pinnedNote": "🔒 此目標已釘選、無法刪除 — 它驅動您投資組合頁的成長階段追蹤。",
+    "pinnedNote": "🔒 已釘選：投資組合頁的成長階段追蹤以它為準。",
     "portfolioShort": "投資組合",
     "progressAria": "退休目標進度：{{percent}}%",
     "setGoal": "設定退休目標",
@@ -591,8 +579,8 @@
     "title": "目標計畫",
     "loading": "正在讀取最近幾個月的紀錄…",
     "noHistory": "記滿一個月後就能推算。先拖動下面的滑桿，看看每月存多少會怎樣。",
-    "paceSaving_other": "典型的一個月能存下 {{amount}}（取最近 {{count}} 個月的中位數，不會被單一大額月份拉高）。",
-    "paceShort_other": "典型的一個月，支出和投資比收入多 {{amount}}（最近 {{count}} 個月的中位數），目標暫時還推不動。",
+    "paceSaving_other": "典型的一個月能存下 {{amount}}（近 {{count}} 個月中位數）。",
+    "paceShort_other": "典型的一個月，支出和投資比收入多 {{amount}}（近 {{count}} 個月中位數）。",
     "streak_other": "連續 {{count}} 個月有存到錢",
     "bestMonth": "今年存最多的一個月",
     "toGo": "還差 {{amount}}",
@@ -602,12 +590,12 @@
       "onTrack": "如期 · {{date}}",
       "late_other": "{{date}} · 晚 {{count}} 個月"
     },
-    "required": "要讓每個目標都如期達成（依此順序）：每月需存 {{amount}}。",
+    "required": "照這個順序每個都要如期，每月需存 {{amount}}。",
     "gap": "比現在典型的一個月多 {{amount}}。",
     "whatIf": "如果每個月多存一點",
-    "footnote": "目標一次存一個：先高優先，再看最近的期限。編輯目標的優先順序就能調整順序。退休目標跟著投資組合成長，不列入這個計畫。投入投資的錢不算在這裡的存款內。",
+    "footnote": "先存高優先，同優先先存期限近的；改目標的優先順序就能調整。退休目標跟著投資組合，不列入；投資的錢不算存款。",
     "lastMonthShort": "不過上個月的支出和投資比收入多 {{amount}}。",
-    "paceEven_other": "典型的一個月剛好打平（最近 {{count}} 個月的中位數），目標暫時還推不動。"
+    "paceEven_other": "典型的一個月剛好打平（近 {{count}} 個月中位數）。"
   },
   "templates": {
     "label": "從人生目標開始",
