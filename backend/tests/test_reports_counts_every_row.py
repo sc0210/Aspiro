@@ -113,3 +113,27 @@ async def test_own_money_leaves_out_what_only_moved_the_wallets(async_session, a
     assert report.total_income == pytest.approx(60_000 + 1_000_000 + 50_000 + 80_000 + 2_000 + 200_000)
     assert report.own_income == pytest.approx(60_000)
     assert report.living_expenses == pytest.approx(30_000)
+
+
+@pytest.mark.asyncio
+@pytest.mark.database
+async def test_a_month_says_how_much_of_its_spending_came_from_goal_money(async_session, august):
+    """The goal plan adds it back: a trip paid from its goal was saved earlier."""
+    trip = _category("Travel", CategoryType.EXPENSE)
+    async_session.add(trip)
+    async_session.add(_txn(august, 40_000, TransactionType.EXPENSE, trip, goal_id=uuid_module.uuid4()))
+    # A goal-funded buy is not living spending, so not goal spending either.
+    async_session.add(_txn(august, 9_000, TransactionType.EXPENSE, trip,
+                           goal_id=uuid_module.uuid4(), holding_id=uuid_module.uuid4()))
+    await async_session.commit()
+
+    # The months are grouped by Postgres to_char(); stand in for it on SQLite.
+    conn = await async_session.connection()
+    await conn.run_sync(lambda sync: sync.connection.dbapi_connection.create_function(
+        "to_char", 2, lambda d, _fmt: str(d)[:7]))
+    [month] = await ReportsService(async_session).get_monthly_trends(
+        str(august), date(2026, 8, 1), date(2026, 8, 31)
+    )
+    assert month.living_expenses == pytest.approx(30_000 + 40_000)
+    assert month.goal_spent == pytest.approx(40_000)
+

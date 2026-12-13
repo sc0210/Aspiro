@@ -6,6 +6,8 @@
  * funds them one at a time, in priority order, so the first goal finishes
  * instead of every goal creeping along together.
  */
+import type { Goal } from '@/hooks/useGoals';
+import { goalProgressAmount } from '@/lib/goals/goalMoney';
 import type { MonthlyTrend } from '@/services/reportsService';
 
 const PRIORITY_RANK = { high: 0, medium: 1, low: 2 } as const;
@@ -37,9 +39,11 @@ function monthKey(d: Date): string {
  */
 export function monthSaved(m: MonthlyTrend): number {
     const cash = m.income - m.expenses;
-    return m.ownIncome === undefined || m.livingExpenses === undefined
+    const saved = m.ownIncome === undefined || m.livingExpenses === undefined
         ? cash
         : Math.min(m.ownIncome - m.livingExpenses, cash);
+    // Spending paid from a goal was saved in an earlier month: not this one's loss.
+    return saved + (m.goalSpent ?? 0);
 }
 
 /** Calendar months from a's month to b's month. */
@@ -93,6 +97,17 @@ export interface PlanInput {
     targetDate?: string | Date | null;
     /** What is still to save: target minus progress, never below zero. */
     remaining: number;
+}
+
+/** The plan's view of the goals: TWD only, as the monthly totals are TWD. */
+export function planInputs(goals: Goal[]): PlanInput[] {
+    // shortcut: TWD goals only; convert if non-TWD goals appear.
+    return goals
+        .filter((g) => !g.currency || g.currency === 'TWD')
+        .map((g) => ({
+            id: g.id, title: g.title, priority: g.priority, targetDate: g.targetDate,
+            remaining: Math.max(0, Number(g.targetAmount) - goalProgressAmount(g)),
+        }));
 }
 
 export type PlanStatus = 'done' | 'onTrack' | 'late' | 'noDate' | 'stalled';
@@ -163,4 +178,21 @@ export function planGoals(inputs: PlanInput[], monthly: number, now: Date = new 
         };
     });
     return { goals, requiredMonthly };
+}
+
+/**
+ * Whether a goal card says "behind". With the plan's verdict it follows the
+ * plan, so the card and the plan never disagree; without one (a non-TWD goal,
+ * or the months not loaded) it falls back to the date window: under 70% within
+ * the alert days, or under 35% with no date.
+ */
+export function goalBehind(
+    goal: Pick<Goal, 'targetDate' | 'targetAmount' | 'currentAmount'> & Parameters<typeof goalProgressAmount>[0],
+    verdict: PlanStatus | undefined, alertDays: number, now: number = Date.now(),
+): boolean {
+    if (verdict) return verdict === 'late' || (verdict === 'stalled' && !!goal.targetDate);
+    const target = Number(goal.targetAmount);
+    const pct = target > 0 ? (goalProgressAmount(goal) / target) * 100 : 0;
+    if (!goal.targetDate) return pct < 35;
+    return new Date(goal.targetDate).getTime() - now <= alertDays * 86_400_000 && pct < 70;
 }

@@ -24,6 +24,18 @@ import { useWanAmount } from './MoneyFields';
 /** Money a goal still holds: reserved cash plus its holdings at market value. */
 const held = (g: Goal) => (Number(g.reservedAmount) || 0) + (Number(g.investedAmount) || 0);
 
+/**
+ * The goals that make up the house fund. A completed goal still counts while it
+ * holds money: reaching its target completes it, with the cash still reserved.
+ * A renamed retirement goal is retirement everywhere else, so not here either.
+ * TWD only: the amounts are compared with a TWD price as they stand.
+ */
+export function houseFundGoals(goals: Goal[]): Goal[] {
+    return goals.filter((g) => g.category === 'house_down_payment' && !isRetirementGoal(g)
+        && (g.currency || 'TWD').toUpperCase() === 'TWD'
+        && (g.status === 'active' || g.status === 'paused' || (g.status === 'completed' && held(g) > 0)));
+}
+
 interface Props {
     housePrice: number;
     terms: Pick<LoanTerms, 'downPaymentPct' | 'buyingCostPct'>;
@@ -44,13 +56,7 @@ export function DownPaymentFundCard({ housePrice, terms, monthlySaving }: Props)
 
     const cashNeeded = Math.round((housePrice * (terms.downPaymentPct + terms.buyingCostPct)) / 100);
     if (!(cashNeeded > 0)) return null; // no price on the page yet: nothing to measure against
-    // A completed goal still counts while it holds money: reaching its target
-    // completes it, with the cash still reserved. A renamed retirement goal is
-    // retirement everywhere else, so not here either. TWD only: the amounts are
-    // compared with a TWD price as they stand.
-    const goals = (data ?? []).filter((g) => g.category === 'house_down_payment' && !isRetirementGoal(g)
-        && (g.currency || 'TWD').toUpperCase() === 'TWD'
-        && (g.status === 'active' || g.status === 'paused' || (g.status === 'completed' && held(g) > 0)));
+    const goals = houseFundGoals(data ?? []);
     const createHref = `/goals?create=house:${cashNeeded}`;
     const title = (
         <h3 className="flex items-center gap-1.5 text-sm font-semibold text-gray-700 dark:text-gray-300">

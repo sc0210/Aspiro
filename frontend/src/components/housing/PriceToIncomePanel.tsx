@@ -19,6 +19,8 @@ import {
 } from '@/lib/housing/priceToIncome';
 import type { LoanTerms } from '@/lib/housing/buyVsRent';
 import { formatTWD } from '@/utils/formatters';
+import { useGoals } from '@/hooks/useGoals';
+import { houseFundGoals } from './DownPaymentFundCard';
 import { WanField, useWanAmount } from './MoneyFields';
 
 // The gauge runs 0–20×; anything past it pins to the end.
@@ -139,6 +141,10 @@ export function PriceToIncomePanel({ housePrice, monthlyIncome, cashFlowBasisMon
     const annualSavings = Math.max(0, monthlyIncome - monthlyExpenses) * 12;
     const race = catchUp({ price: shownPrice, ...terms, appreciationPct: appreciation, annualSavings, saved });
     const wan = useWanAmount();
+    // With a house fund goal, the fund card below shows what is saved and when it
+    // is reached; this section keeps only what the price rise does to the target.
+    const { data: goals } = useGoals();
+    const hasFund = houseFundGoals(goals ?? []).length > 0;
     // "378 萬", the unit housing is quoted in; the space doesn't break, or 萬 wraps alone.
     const money = (v: number) => (isValueVisible ? wan(v).replace(' ', '\u00a0') : '•••');
 
@@ -298,6 +304,7 @@ export function PriceToIncomePanel({ housePrice, monthlyIncome, cashFlowBasisMon
                             <dd className="font-bold tabular-nums text-gray-900 dark:text-white">{money(race.targetGrowth)}</dd>
                         </div>
                     </dl>
+                    {!hasFund && (<>
                     <div
                         role="progressbar"
                         aria-label={t('housing.race.savedLabel', 'Liquid funds against the cash needed')}
@@ -315,6 +322,8 @@ export function PriceToIncomePanel({ housePrice, monthlyIncome, cashFlowBasisMon
                             pct: Math.round(Math.min(100, (Math.max(0, saved) / race.cashNeeded) * 100)),
                         })}
                     </p>
+                    </>)}
+                    {(!hasFund || race.years === null) && (
                     <p className={cn('mt-3 text-sm font-semibold',
                         race.years === null ? 'text-error-700 dark:text-error-400' : 'text-prosperity-700 dark:text-prosperity-400')}>
                         {race.years === 0
@@ -326,9 +335,12 @@ export function PriceToIncomePanel({ housePrice, monthlyIncome, cashFlowBasisMon
                                 })
                                 : t('housing.race.never', 'At this pace the target moves away faster than you approach it: save more, or aim for a lower price.')}
                     </p>
+                    )}
+                    {!hasFund && (
                     <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
                         {t('housing.race.note', 'Saved = your liquid funds net of debt; saving = your own income minus spending, no investment return. A partner’s saving is not counted.')}
                     </p>
+                    )}
                 </section>
             )}
         </Card>

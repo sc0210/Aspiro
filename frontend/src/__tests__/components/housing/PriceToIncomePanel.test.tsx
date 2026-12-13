@@ -1,7 +1,9 @@
 /** 房價所得比 card: own income from the page, family income typed in, verdicts follow the band. */
 import { fireEvent, render, screen } from '@testing-library/react';
 import { PriceToIncomePanel } from '@/components/housing/PriceToIncomePanel';
+import { useGoals } from '@/hooks/useGoals';
 
+jest.mock('@/hooks/useGoals', () => ({ useGoals: jest.fn(() => ({ data: [] })) }));
 jest.mock('@/contexts/PrivacyContext', () => ({ usePrivacy: () => ({ isValueVisible: true }) }));
 jest.mock('react-i18next', () => ({
   ...jest.requireActual('react-i18next'),
@@ -90,6 +92,17 @@ describe('追得上房價嗎', () => {
     render(<PriceToIncomePanel {...page} housePrice={25_000_000} monthlyIncome={100_000} />);
     expect(screen.getByText(/housing\.race\.years\|years=/)).toBeInTheDocument();
     expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '36');
+  });
+
+  it('leaves what is saved and when to the house fund card once there is a fund goal', () => {
+    (useGoals as jest.Mock).mockReturnValueOnce({ data: [{
+      id: 'g1', category: 'house_down_payment', title: 'House', currency: 'TWD', status: 'active',
+      targetAmount: 8_250_000, reservedAmount: 500_000,
+    }] });
+    render(<PriceToIncomePanel {...page} housePrice={25_000_000} monthlyIncome={100_000} />);
+    expect(screen.queryByRole('progressbar')).toBeNull();
+    expect(screen.queryByText(/housing\.race\.years/)).toBeNull();
+    expect(screen.getByText('housing.race.youSave')).toBeInTheDocument(); // the race itself stays
   });
 
   it('says plainly when the target moves away faster than saving', () => {

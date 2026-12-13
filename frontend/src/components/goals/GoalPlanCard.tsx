@@ -6,8 +6,7 @@ import { Card } from '@/components/ui/Card';
 import { usePrivacy } from '@/contexts/PrivacyContext';
 import { useYearOfMonths } from '@/hooks/useYearOfMonths';
 import type { Goal } from '@/hooks/useGoals';
-import { goalProgressAmount } from '@/lib/goals/goalMoney';
-import { planGoals, savingPace, type PlannedGoal } from '@/lib/goals/goalPlan';
+import { planGoals, planInputs, savingPace, type PlannedGoal } from '@/lib/goals/goalPlan';
 import { formatCashAmount } from '@/utils/formatters';
 
 const STATUS_STYLE: Record<PlannedGoal['status'], string> = {
@@ -32,13 +31,7 @@ export function GoalPlanCard({ goals, compact = false }: { goals: Goal[]; compac
     const [extra, setExtra] = useState(0);
 
     const pace = useMemo(() => savingPace(trends), [trends]);
-    // shortcut: TWD goals only (the monthly totals are TWD); convert if non-TWD goals appear.
-    const inputs = useMemo(() => goals
-        .filter((g) => !g.currency || g.currency === 'TWD')
-        .map((g) => ({
-            id: g.id, title: g.title, priority: g.priority, targetDate: g.targetDate,
-            remaining: Math.max(0, Number(g.targetAmount) - goalProgressAmount(g)),
-        })), [goals]);
+    const inputs = useMemo(() => planInputs(goals), [goals]);
     const monthly = (pace.monthly ?? 0) + extra;
     const plan = useMemo(() => planGoals(inputs, monthly), [inputs, monthly]);
 

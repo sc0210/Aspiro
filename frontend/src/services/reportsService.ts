@@ -22,6 +22,8 @@ export interface MonthlyTrend {
     /** The month on the user's own money; see `SpendingReport.ownIncome`. */
     ownIncome?: number;
     livingExpenses?: number;
+    /** The part of livingExpenses paid from goal money, saved in earlier months. */
+    goalSpent?: number;
 }
 
 export interface SpendingReport {

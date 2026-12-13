@@ -368,6 +368,12 @@ class ReportsService:
                 func.sum(
                     case((TransactionRepository.living_expense(), amount_twd), else_=0)
                 ).label("living_expenses"),
+                func.sum(
+                    case(
+                        (and_(TransactionRepository.living_expense(), Transaction.goal_id.isnot(None)), amount_twd),
+                        else_=0,
+                    )
+                ).label("goal_spent"),
             )
             .where(
                 and_(
@@ -400,6 +406,7 @@ class ReportsService:
                     net=round(net, 2),
                     own_income=round(float(row.own_income or 0), 2),
                     living_expenses=round(float(row.living_expenses or 0), 2),
+                    goal_spent=round(float(row.goal_spent or 0), 2),
                 )
             )
 
