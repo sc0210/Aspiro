@@ -351,20 +351,8 @@
   "hideValues": "Hide values",
   "insights": {
     "adjustTarget": "Your current pace will reach the goal in {{months}} months. Consider adjusting the target date or amount.",
-    "atRisk": {
-      "desc": "Due in {{days}} days and below expected pace",
-      "title": "At-Risk Goals"
-    },
     "completedMessage": "Congratulations on completing your goal! Consider setting a new challenge.",
-    "coverage": {
-      "desc": "Current assets vs active target amounts",
-      "title": "Active Goal Coverage"
-    },
     "increaseContribution": "Consider increasing your monthly contribution by {{amount}} to reach your goal {{months}} months earlier.",
-    "monthly": {
-      "desc": "To keep active goals on schedule",
-      "title": "Estimated Monthly Contribution"
-    },
     "onTrackMessage": "Great progress! You're on track to reach your goal by {{date}}.",
     "suggestions": "Suggestions",
     "title": "Goal Insights"
@@ -478,7 +466,7 @@
   },
   "tracker": {
     "emptyDesc": "Set a retirement target to unlock your personalised Growth Phase tracker on the Portfolio page.",
-    "pinnedNote": "🔒 This goal is pinned and cannot be deleted — it powers your Portfolio Growth Phase tracker.",
+    "pinnedNote": "🔒 Pinned: it drives the Growth Phase tracker on Portfolio.",
     "portfolioShort": "Portfolio",
     "progressAria": "Retirement goal progress: {{percent}}%",
     "setGoal": "Set Retirement Goal",
@@ -597,9 +585,9 @@
     "loading": "Reading your last few months…",
     "noHistory": "The plan starts after your first full month of records. Use the slider to see what a monthly amount would do.",
     "paceSaving_one": "A typical month leaves {{amount}} over (your last month).",
-    "paceSaving_other": "A typical month leaves {{amount}} over (the middle of your last {{count}} months, so one big month doesn't skew it).",
-    "paceShort_one": "Last month, spending and investing came to {{amount}} more than came in, so goals aren't moving yet.",
-    "paceShort_other": "In a typical month, spending and investing come to {{amount}} more than comes in (the middle of your last {{count}} months), so goals aren't moving yet.",
+    "paceSaving_other": "A typical month leaves {{amount}} over (median of the last {{count}} months).",
+    "paceShort_one": "Last month, spending and investing came to {{amount}} more than came in.",
+    "paceShort_other": "In a typical month, spending and investing come to {{amount}} more than comes in (median of the last {{count}} months).",
     "streak_one": "{{count}} month saving",
     "streak_other": "{{count}} months in a row saving",
     "bestMonth": "Best month this year",
@@ -611,13 +599,13 @@
       "late_one": "{{date}} · {{count}} month late",
       "late_other": "{{date}} · {{count}} months late"
     },
-    "required": "To reach every target date in this order: {{amount}} a month.",
+    "required": "To make every date in this order: {{amount}} a month.",
     "gap": "That's {{amount}} more than a typical month now.",
     "whatIf": "What if I save more each month",
-    "footnote": "Goals are funded one at a time: high priority first, then the nearest date. Edit a goal's priority to change the order. The retirement goal grows with your portfolio, so it isn't in this plan. Money moved into investments isn't counted as saved for these goals.",
+    "footnote": "High priority first, then the nearest date; change a goal's priority to reorder. Retirement follows your portfolio and isn't included; money invested doesn't count as saved.",
     "lastMonthShort": "Last month, though, spending and investing came to {{amount}} more than came in.",
-    "paceEven_one": "Last month broke even, so goals aren't moving yet.",
-    "paceEven_other": "A typical month breaks even (the middle of your last {{count}} months), so goals aren't moving yet."
+    "paceEven_one": "Last month broke even.",
+    "paceEven_other": "A typical month breaks even (median of the last {{count}} months)."
   },
   "templates": {
     "label": "Start from a life goal",

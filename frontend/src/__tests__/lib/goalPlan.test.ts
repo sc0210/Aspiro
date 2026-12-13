@@ -115,8 +115,8 @@ describe('planGoals', () => {
 
   it('with nothing left over, goals are stalled rather than given a date', () => {
     const plan = planGoals([goal('a', 'high', 100_000, '2027-12-31'), goal('b', 'low', 0)], -5_000, NOW);
-    expect(plan.goals.map((g) => g.status)).toEqual(['stalled', 'done']);
-    expect(plan.goals[0].eta).toBeNull();
+    expect(plan.goals.map((g) => g.status)).toEqual(['done', 'stalled']); // finished goals lead
+    expect(plan.goals[1].eta).toBeNull();
   });
 
   it('an overdue goal still needs its money, counted as due within a month', () => {

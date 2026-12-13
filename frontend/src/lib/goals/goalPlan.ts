@@ -129,7 +129,8 @@ export function planOrder(a: PlanInput, b: PlanInput): number {
  * on the order: that is the point, the order is the plan.
  */
 export function planGoals(inputs: PlanInput[], monthly: number, now: Date = new Date()): GoalPlan {
-    const ordered = [...inputs].sort(planOrder);
+    // Finished goals lead the list; they take nothing from the pace.
+    const ordered = [...inputs].sort((a, b) => Number(a.remaining > 0) - Number(b.remaining > 0) || planOrder(a, b));
     let cumulative = 0;
     let requiredMonthly: number | null = null;
     const goals = ordered.map((g): PlannedGoal => {

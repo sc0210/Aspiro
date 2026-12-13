@@ -149,13 +149,13 @@
       "adjustTitle": "Try a different situation",
       "bindingCash": "Your down payment is the limit",
       "bindingCashFlow": "Your monthly budget is the limit",
-      "bindingCashFlowHint": "Saving more will not raise this number — the mortgage has to fit your monthly income. A raise, or lower fixed spending, is what moves it.",
-      "bindingCashHint": "Keeping a safety buffer after buying is what caps this. Every bit you save lifts it — and by more than you save.",
+      "bindingCashFlowHint": "The mortgage must fit your monthly income, so saving won't move this; a raise or lower fixed costs will.",
+      "bindingCashHint": "The safety buffer you keep after buying caps this; every bit saved lifts it by more.",
       "bindingLiquid": "Cash on hand is the limit",
-      "bindingLiquidHint": "You have the income for a larger loan, but not yet the cash for the down payment. This one is pure time and saving.",
+      "bindingLiquidHint": "Your income supports a bigger loan; the down payment is what's missing, and saving closes it.",
       "binds": "sets the limit",
       "breakdownTitle": "Three limits — the lowest wins",
-      "disclaimer": "Assumes a safety buffer of six months of your own expenses after buying, and that you keep at least a tenth of your income spare each month. Projections hold your spending flat and are an estimate, not advice.",
+      "disclaimer": "Assumes a six-month expense buffer after buying, a tenth of income kept spare, and flat spending. An estimate, not advice.",
       "downPct": "Down payment",
       "fieldAssets": "Financial assets",
       "fieldExpenses": "Monthly spending",
@@ -168,7 +168,7 @@
       "limitCashFlow": "Monthly budget ({{budget}}/mo free for housing)",
       "limitLiquid": "Cash you can actually hand over",
       "monthly": "Monthly housing",
-      "noSurplus": "Your spending currently matches or exceeds your income, so this ceiling will not rise on its own. Freeing up even a small monthly amount starts moving it — and thanks to the down-payment leverage above, it moves faster than you might expect.",
+      "noSurplus": "Spending matches or exceeds income, so this won't rise on its own. Freeing even a small monthly amount starts it moving.",
       "pathTitle": "If you keep going",
       "plateauNote": "This levels off because your income — not your savings — becomes the limit. Tick the box above to see what steady raises would do.",
       "ratePct": "Mortgage rate",
@@ -177,7 +177,7 @@
       "returnPct": "Return on financial assets",
       "subtitleAdjusted": "Showing an adjusted scenario — not your live figures.",
       "subtitleNoData": "Add a few months of transactions to base this on your real habits.",
-      "subtitleReal": "From your own income and spending ({{basis}}-mo average) — not a guess. Assumes you clear your loans first: assets net of debt, no loan payments.",
+      "subtitleReal": "From your last {{basis}} months of income and spending, assuming loans are cleared first.",
       "termYears": "Loan term",
       "title": "What can you afford right now?",
       "todayLabel": "Comfortable price today",
@@ -212,7 +212,7 @@
       "withoutCar": "Without car",
       "yearShort": "y"
     },
-    "pageSubtitle": "When can you buy — and stay financially calm afterwards? Plan it before you decide.",
+    "pageSubtitle": "When can you buy, and stay calm afterwards?",
     "pageTitle": "Buy vs. Rent — House Plan",
     "principles": {
       "subtitle": "A home should raise quality of life — the goal is a calm, spacious future, not just a title deed.",
@@ -261,7 +261,7 @@
       "buyingCostHint": "tax, agent, deed",
       "buyingWins": "Buying wins",
       "by": "by {{amount}}",
-      "disclaimer": "A model, not advice. It assumes steady returns and rents; real markets vary. Net worth is measured as if you sold today (selling costs deducted).",
+      "disclaimer": "A model, not advice: steady returns and rents assumed; net worth as if sold today, after selling costs.",
       "downHint": "of price",
       "downPct": "Down payment",
       "hideAdvanced": "Hide advanced",
@@ -295,7 +295,7 @@
     "unitWan": "×10K",
     "pir": {
       "title": "Price-to-income ratio",
-      "intro": "How many years of your whole household income the home costs. 5–8× is reasonable; past that it becomes a pressure.",
+      "intro": "How many years of household income the home costs. 5–8× is reasonable; more is a strain.",
       "price": "House price",
       "otherIncome": "Partner / family's yearly income",
       "household": "Household income {{total}} a year (yours {{own}}, {{months}}-month average)",
@@ -320,7 +320,7 @@
         "hard": "Hard",
         "veryHard": "Very hard"
       },
-      "standard": "Ministry of the Interior: up to 30% is reasonably affordable, past 50% very hard.",
+      "standard": "Ministry of the Interior: up to 30% is affordable, past 50% too heavy.",
       "grace": "With a {{years}}-year interest-only start: {{first}} a month ({{firstPct}}%), then {{after}} ({{afterPct}}%, {{band}})."
     },
     "race": {
@@ -334,7 +334,7 @@
       "done": "You already hold the cash needed.",
       "years": "At this pace you have it in about {{years}} years (the target is {{future}} by then).",
       "never": "At this pace the target moves away faster than you approach it: save more, or aim for a lower price.",
-      "note": "Saved = your liquid funds net of debt; saving = your own income minus spending, no investment return. A partner’s saving is not counted."
+      "note": "Saved = liquid funds net of debt; saving = your income minus spending, no investment return."
     },
     "map": {
       "title": "House price map",
@@ -363,7 +363,7 @@
       "noSales": "No home sales recorded here in the last year.",
       "sparse": "Only {{n}} sales: a rough guide.",
       "sales": "{{n}} sales",
-      "source": "Median total price (parking included) of {{sales}} home sales, quarters {{quarters}}, through {{through}}; sales between relatives and other special cases left out. Source: 內政部 實價登錄. 新竹市 records no district, so it is one region.",
+      "source": "Median total price (parking included) of {{sales}} home sales, quarters {{quarters}}, through {{through}}. Source: 內政部 實價登錄; 新竹市 is one region.",
       "notScored": "Too few sales to score",
       "showAll": "Show all {{n}}",
       "showLess": "Show fewer"
@@ -385,7 +385,7 @@
       "years": "{{n}} years",
       "targetLow": "Your goal is set to {{target}}; this house needs {{cash}}.",
       "editGoal": "Adjust the goal",
-      "note": "Counts cash reserved for your house fund goal and the holdings it bought, at market value; today's price."
+      "note": "Counts cash reserved for the goal and the holdings it bought, at market value."
     }
   },
   "landing": {
@@ -501,7 +501,7 @@
       "ceiling": "ceiling",
       "crossedAlready": "You are no longer a net borrower",
       "crossover": "Leverage reaches 1× in ~{{y}} years, at age {{age}}",
-      "crossoverHint": "That is the milestone worth tracking — it moves when you save more, and barely moves when the market has a good quarter.",
+      "crossoverHint": "The milestone worth tracking: saving more brings it closer, a good quarter barely moves it.",
       "crossoverShort": "crossover",
       "debtFree": "Loans fully repaid in {{y}} years (age {{age}}) · {{interest}} interest still ahead",
       "discount": "Discount rate on future savings",
@@ -513,13 +513,13 @@
       "noCrossoverHint": "At these savings the debt never stops outweighing your own money. Raise savings or lower the target share.",
       "noDebtLine": "no debt",
       "noLoanYet": "No investment loan yet",
-      "note": "A projection, not a forecast: it assumes a steady return and that you keep saving. Loan repayments already sit in your recorded expenses, so the payment is added back to savings the month the loan clears.",
+      "note": "A projection, not a forecast: steady returns and continued saving; the month a loan clears, its payment returns to savings.",
       "retireAge": "Retirement age",
       "return": "Expected annual return",
       "savingsGrowth": "Annual growth in your savings",
       "share": "Target share of lifetime wealth in stocks",
       "shareHint": "The book's own default is 83%; most people who run this for real sit between 50% and 67%.",
-      "subtitle": "Target leverage falls on its own as savings accumulate. Your job is to follow it down, not to predict the market.",
+      "subtitle": "The more you save, the lower the target leverage. Follow it down; no market calls.",
       "targetLine": "Target",
       "title": "The glidepath"
     },
@@ -540,15 +540,15 @@
       "debt": "Investment debt",
       "exposure": "Portfolio",
       "overCeiling": "{{n}} days above your {{max}}× ceiling in this window.",
-      "equityShare": "No investment debt in this window, so the line is your equity share rather than leverage: the portion of your net assets held as stock. It only becomes leverage above 1×.",
+      "equityShare": "No investment debt in this window, so the line is your stock share of net assets; above 1× it becomes leverage.",
       "downByRepaying": "Leverage fell and so did the debt — this is the strategy working, not the market flattering it.",
       "downByMarket": "Leverage fell while the debt stayed put, so the portfolio rose. Real progress, but it can reverse without you doing anything.",
       "upDespiteRepaying": "Leverage rose even though you repaid — the portfolio fell faster than the loan did.",
       "upByBorrowing": "Leverage rose on flat or growing debt. Check that this was a decision rather than a drift.",
       "flat": "Leverage held steady across this window.",
       "underwater": "{{n}} days with no ratio to report: investment debt exceeded everything you owned, and the line breaks across them.",
-      "empty": "No balance history for this window yet. It is replayed from your recorded transactions and holdings, so it fills in as those accumulate.",
-      "basis": "Both halves are measured, not projected: balances are replayed from your transactions and holdings, and past debt from the payments recorded against each loan — the same payments that set the balance shown today."
+      "empty": "No balance history for this window yet; it fills in as transactions and holdings accumulate.",
+      "basis": "Both halves are measured: balances replayed from transactions and holdings, past debt from the payments recorded on each loan."
     },
     "loans": {
       "addOne": "Add one on the Loans page",
@@ -559,13 +559,13 @@
       "none": "No active loans recorded yet.",
       "thenReturn": "and it will appear here.",
       "title": "Which loans funded the portfolio?",
-      "unconfigured": "None of your loans look like investment debt. Tick the ones that funded the portfolio — every gauge above reads zero until you do."
+      "unconfigured": "None of your loans look like investment debt. Tick the ones that funded the portfolio; the gauges above read zero until you do."
     },
-    "pageSubtitle": "Borrowing young spreads your market exposure across more years. Track the leverage, the spread, and the date you stop being a borrower.",
+    "pageSubtitle": "Borrowing young spreads market exposure across more years. Track the leverage, the spread, and the day you're debt-free.",
     "pageTitle": "Lifecycle Investing",
     "phase": {
       "accumulate": "Phase 1 · Accumulate",
-      "accumulateHint": "Your future savings still dwarf your portfolio, so the target exposure is capped by the leverage ceiling rather than by your own money.",
+      "accumulateHint": "Future savings dwarf the portfolio, so the leverage ceiling caps the target exposure, not your own money.",
       "deleverage": "Phase 2 · Deleveraging",
       "deleverageHint": "Savings have grown enough that the target leverage now falls every year on its own. No market call required.",
       "glide": "Phase 3 · Glide down",
@@ -588,7 +588,7 @@
       "undefinedRatio": "no ratio"
     },
     "principles": {
-      "subtitle": "Leverage is only defensible with guardrails. These are the ones that keep a bad market from becoming a permanent loss.",
+      "subtitle": "Leverage needs guardrails. These keep one bad market from becoming a permanent loss.",
       "title": "Rules of the strategy"
     },
     "home": {
@@ -597,9 +597,9 @@
       "title": "If you bought a home",
       "scenario": "Scenario",
       "underwater": "underwater",
-      "none": "Save a buy-vs-rent scenario on the house plan page (in this browser) to see what the purchase does to your leverage.",
+      "none": "Save a scenario on the house plan page (in this browser) to see what buying does to your leverage.",
       "toHousing": "Open the house plan",
-      "subtitle": "{{name}}: {{amount}} leaves at closing, from Life cash then investments; the Emergency fund stays a reserve. The house is not a financial asset, so net financial assets fall by all of it.",
+      "subtitle": "{{name}}: {{amount}} leaves at closing, from Life cash then investments; the Emergency fund stays. A house isn't a financial asset, so net financial assets fall by all of it.",
       "fromCash": "From Life cash",
       "cashLeft": "{{amount}} left",
       "fromStock": "Investments sold",
@@ -630,11 +630,11 @@
       "forcedSaleBody": "Your free cash flow or your reserves are too thin to carry the payment through a rough patch. Fix this before adding exposure — it matters more than the leverage ratio.",
       "forcedSaleTitle": "Forced-sale risk",
       "months": "{{n}} mo",
-      "note": "Drops apply to the stock exposure only; cash and reserves are assumed intact. Leverage rises after a fall because the debt does not shrink with the market.",
+      "note": "Drops apply to stock exposure only; debt doesn't shrink, so leverage rises after a fall.",
       "runway": "Runway with no income",
-      "runwayBody": "How long your reserves cover living costs plus the payment ({{outgoings}}/mo) with zero income, without selling stock. Aim for 12 months.",
+      "runwayBody": "How long reserves cover costs plus the payment ({{outgoings}}/mo) with zero income and no selling. Aim for 12 months.",
       "runwayNone": "Nothing to fund from reserves.",
-      "subtitle": "The loan payment is due whatever the market does. Being forced to sell holdings to make it is the one failure the strategy cannot recover from.",
+      "subtitle": "The payment is due whatever the market does. Being forced to sell to make it is the one failure the strategy can't recover from.",
       "title": "Can you survive a bad market?",
       "wipedOut": "wiped out",
       "wipeoutPost": "takes your own money to zero. That is simply 1 ÷ leverage — the price of the ratio above.",
@@ -648,13 +648,13 @@
       "cost": "Blended APR",
       "earned": "Portfolio IRR",
       "ifRunToTerm": "if the loans run to term",
-      "negative": "The borrowed {{debt}} is currently costing about {{carry}} a year more than it earns. One bad stretch does not invalidate the strategy, but a persistent negative spread does.",
+      "negative": "The borrowed {{debt}} costs about {{carry}} a year more than it earns. One bad stretch isn't a verdict; a persistent negative spread is.",
       "net": "Spread",
       "onSchedule": "on the contractual schedule",
       "paidLabel": "Interest paid so far",
-      "positive": "The borrowed {{debt}} is earning about {{carry}} a year more than it costs. Expect this to swing hard year to year — the case for leverage rests on long-run averages, never on any single year.",
+      "positive": "The borrowed {{debt}} earns about {{carry}} a year more than it costs. Expect big swings; judge the long-run average.",
       "remainingLabel": "Interest still ahead",
-      "subtitle": "Measured, not assumed: the rate your loans actually charge against the return your holdings actually delivered.",
+      "subtitle": "Measured: the rate your loans charge against the return your holdings delivered.",
       "title": "Is the leverage paying for itself?",
       "unknown": "No annualized return yet — holdings need enough history for an IRR before the spread means anything."
     },
