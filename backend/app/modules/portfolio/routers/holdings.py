@@ -770,7 +770,7 @@ async def update_holding(
             # A goal lot's only when its leg was restated too: its sale gain reads
             # the buy rate as leg TWD over the buys' native total.
             if (quantity_changed or cost_changed) and (holding.goal_id is None or leg_restated):
-                await _sync_buy_records(session, holding.id, Decimal(str(new_qty)), Decimal(str(new_cost)))
+                await _sync_buy_records(session, holding.id, Decimal(str(holding.quantity)), Decimal(str(holding.average_cost)))
 
         await session.commit()
         # Only a value change moves the stored totals; a note or name edit doesn't.
