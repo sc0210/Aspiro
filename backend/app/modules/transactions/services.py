@@ -82,16 +82,16 @@ class TransactionService:
 
     async def _ensure_category_id(self, data: Dict[str, Any]) -> str:
         """Ensure category_id exists, creating category if needed"""
-        logger.info(f"🔍 _ensure_category_id called with data: {data}")
+        logger.debug(f"🔍 _ensure_category_id called with data: {data}")
 
         # If category_id is provided, validate it exists in database
         if "category_id" in data and data["category_id"]:
-            logger.info(f"🔍 Validating category_id: {data['category_id']}")
+            logger.debug(f"🔍 Validating category_id: {data['category_id']}")
             try:
                 # Verify the category actually exists
                 category = await self.category_repo.get_by_id(data["category_id"])
                 if category:
-                    logger.info(f"✅ Valid category_id provided: {data['category_id']}")
+                    logger.debug(f"✅ Valid category_id provided: {data['category_id']}")
                     return data["category_id"]
                 else:
                     logger.warning(
@@ -104,7 +104,7 @@ class TransactionService:
 
         # If category_name is provided, try to find or create category
         if "category_name" in data and data["category_name"]:
-            logger.info(
+            logger.debug(
                 f"🔍 Looking up category by name: {data['category_name']}, type: {data.get('type', 'expense')}"
             )
             category = await self.category_repo.get_by_name(
@@ -112,7 +112,7 @@ class TransactionService:
             )
 
             if category:
-                logger.info(
+                logger.debug(
                     f"✅ Found existing category by name: {data['category_name']} -> ID: {category.id}"
                 )
                 return str(category.id)
@@ -138,7 +138,7 @@ class TransactionService:
                     fallback = await self.category_repo.get_by_name(name, txn_type)
                     if not fallback:
                         raise
-            logger.info("Unknown category_name %r; using %r", data["category_name"], name)
+            logger.debug("Unknown category_name %r; using %r", data["category_name"], name)
             return str(fallback.id)
 
         # If no category info provided, use auto-categorization
@@ -248,7 +248,7 @@ class TransactionService:
             raise
 
         # Log transaction creation
-        logger.info(f"Transaction created: {transaction.id} for user: {user_id}")
+        logger.debug(f"Transaction created: {transaction.id} for user: {user_id}")
 
         return {
             "transaction": transaction,
@@ -288,7 +288,7 @@ class TransactionService:
         """
         from app.modules.transactions.models import TransactionWalletType
 
-        logger.info(
+        logger.debug(
             f"🔄 Creating transfer: {amount} {currency} from {from_wallet} to {to_wallet} for user {user_id}"
         )
 
@@ -330,7 +330,7 @@ class TransactionService:
             transfer_category_expense = await self.category_repo.create(
                 transfer_category_data
             )
-            logger.info(f"Created 'Transfer' (EXPENSE) category")
+            logger.debug(f"Created 'Transfer' (EXPENSE) category")
 
         # Get or create "Transfer" category (INCOME type for credit transactions)
         transfer_category_income = await self.category_repo.get_by_name(
@@ -348,7 +348,7 @@ class TransactionService:
             transfer_category_income = await self.category_repo.create(
                 transfer_category_data
             )
-            logger.info(f"Created 'Transfer' (INCOME) category")
+            logger.debug(f"Created 'Transfer' (INCOME) category")
 
         created_items = []
 
@@ -382,7 +382,7 @@ class TransactionService:
             # delete_transaction).
             source_transaction.transfer_group_id = source_transaction.id
             created_items.append({"type": "transaction", "item": source_transaction})
-            logger.info(f"✅ Flushed source transaction: {source_transaction.id}")
+            logger.debug(f"✅ Flushed source transaction: {source_transaction.id}")
 
             # === Step 2: Credit to destination wallet ===
             # Both legs are transactions now (life/emergency only); the Portfolio
@@ -411,11 +411,11 @@ class TransactionService:
                 dest_transaction_data, user_id
             )
             created_items.append({"type": "transaction", "item": dest_transaction})
-            logger.info(f"✅ Flushed destination transaction: {dest_transaction.id}")
+            logger.debug(f"✅ Flushed destination transaction: {dest_transaction.id}")
 
             # Single commit covers both legs — atomicity guaranteed
             await self.transaction_repo.db.commit()
-            logger.info(f"✅ Transfer committed atomically: {len(created_items)} items")
+            logger.debug(f"✅ Transfer committed atomically: {len(created_items)} items")
 
             return {
                 "success": True,
@@ -538,7 +538,7 @@ class TransactionService:
                 },
             )
             await self.transaction_repo.db.commit()
-            logger.info(f"✅ Transfer {group_id} updated atomically")
+            logger.debug(f"✅ Transfer {group_id} updated atomically")
         except Exception as e:
             logger.error(f"❌ Transfer update failed, rolling back: {str(e)}", exc_info=True)
             await self.transaction_repo.db.rollback()
@@ -603,7 +603,7 @@ class TransactionService:
             if not _stored:
                 _stored.append(await self.transaction_repo.get_by_id(transaction_id, user_id))
             return _stored[0]
-        logger.info(f"🔍 UPDATE TRANSACTION - Incoming data: {data}")
+        logger.debug(f"🔍 UPDATE TRANSACTION - Incoming data: {data}")
 
         # 0 is a split payer's row (paid wholly for the partner); an edit may only
         # resend it, never set it.
@@ -614,7 +614,7 @@ class TransactionService:
 
         # ✅ Ensure category_id is resolved (handles category_name if provided)
         if "category_id" in data or "category_name" in data:
-            logger.info(
+            logger.debug(
                 f"🔍 UPDATE TRANSACTION - Before category resolution: category_id={data.get('category_id')}, category_name={data.get('category_name')}"
             )
             # An edit rarely resends the type; resolve the name against the
@@ -625,7 +625,7 @@ class TransactionService:
                 if stored:
                     lookup = {**data, "type": stored.type}
             category_id = await self._ensure_category_id(lookup)
-            logger.info(
+            logger.debug(
                 f"🔍 UPDATE TRANSACTION - After _ensure_category_id: category_id={category_id}"
             )
 
@@ -634,7 +634,7 @@ class TransactionService:
                 data["reviewed_by_user"] = True
                 data["auto_categorized"] = False
                 data["categorization_confidence"] = None
-                logger.info(f"✅ UPDATE TRANSACTION - Set category_id to {category_id}")
+                logger.debug(f"✅ UPDATE TRANSACTION - Set category_id to {category_id}")
                 # A subcategory is a detail of its category (Beauty under Shopping).
                 # A writer that moves the row to another category without naming a
                 # detail (bulk reassign, the API) must not leave "Dining · Beauty".
@@ -748,7 +748,7 @@ class TransactionService:
                 if cap is not None:
                     data["principal_portion"] = cap
 
-        logger.info(f"🔍 UPDATE TRANSACTION - Final data before repo.update: {data}")
+        logger.debug(f"🔍 UPDATE TRANSACTION - Final data before repo.update: {data}")
         # The row and the loan balance moves it causes are one commit (see create).
         db = self.transaction_repo.db
         try:
@@ -831,7 +831,7 @@ class TransactionService:
             await db.rollback()
             raise
 
-        logger.info(f"Transaction updated: {transaction_id} by user: {user_id}")
+        logger.debug(f"Transaction updated: {transaction_id} by user: {user_id}")
 
         return transaction
 
@@ -955,7 +955,7 @@ class TransactionService:
             raise
 
         if success:
-            logger.info(f"Transaction deleted: {transaction_id} by user: {user_id}")
+            logger.debug(f"Transaction deleted: {transaction_id} by user: {user_id}")
 
         return success
 
@@ -1095,14 +1095,14 @@ class TransactionService:
         if loan.current_balance <= 0 and reduction > 0:
             loan.current_balance = Decimal("0.00")
             loan.status = LoanStatus.PAID_OFF
-            logger.info(f"Loan {loan_id} fully paid off via transaction")
+            logger.debug(f"Loan {loan_id} fully paid off via transaction")
         elif loan.status == LoanStatus.PAID_OFF and reduction < 0:
             # Reversal of a payment that triggered paid-off — re-activate
             loan.status = LoanStatus.ACTIVE
 
         # Flushed, not committed: the caller commits it with the row that moved it.
         await db.flush()
-        logger.info(
+        logger.debug(
             f"Loan {loan_id} balance updated by -{reduction}: new_balance={loan.current_balance}"
         )
 
@@ -1756,7 +1756,7 @@ class RecurringTransactionService:
 
         recurring = await self.recurring_repo.create(recurring_data, user_id)
 
-        logger.info(
+        logger.debug(
             f"Recurring transaction created: {recurring.id} for user: {user_id}"
         )
 
@@ -2018,7 +2018,7 @@ class RecurringTransactionService:
         recurring = await self.recurring_repo.update(recurring_id, user_id, data)
 
         if recurring:
-            logger.info(
+            logger.debug(
                 f"Recurring transaction updated: {recurring_id} by user: {user_id}"
             )
 
@@ -2193,7 +2193,7 @@ class RecurringTransactionService:
         success = await self.recurring_repo.delete(recurring_id, user_id)
 
         if success:
-            logger.info(
+            logger.debug(
                 f"Recurring transaction deleted: {recurring_id} by user: {user_id}"
             )
 

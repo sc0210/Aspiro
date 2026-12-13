@@ -165,7 +165,7 @@ class HistoricalPriceRepository:
             )
             return cached
 
-        logger.info(
+        logger.debug(
             f"📥 Loading price history for {len(symbols)} symbols from DB ({start_date} to {end_date})"
         )
 
@@ -205,7 +205,7 @@ class HistoricalPriceRepository:
             )
 
         total_records = sum(len(v) for v in prices_by_symbol.values())
-        logger.info(
+        logger.debug(
             f"✅ Loaded {total_records} total price records for {len(symbols)} symbols"
         )
 
@@ -351,7 +351,7 @@ class HistoricalPriceRepository:
             await self.session.execute(stmt)
             await self.session.commit()
 
-            logger.info(f"Bulk upserted {len(prepared_data)} historical price records")
+            logger.debug(f"Bulk upserted {len(prepared_data)} historical price records")
 
             # Invalidate ALL cached entries that mention any updated symbol.
             # That is the batch price-history entries the daily-performance

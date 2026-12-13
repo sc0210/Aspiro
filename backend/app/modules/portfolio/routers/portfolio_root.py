@@ -80,13 +80,13 @@ async def get_portfolio(
         )
 
     # Log authentication status for debugging
-    logger.info(
+    logger.debug(
         f"📊 GET /portfolio request - User authenticated: {current_user is not None}, User: {current_user.email if current_user else 'None'}"
     )
 
     if not current_user:
         # Return demo portfolio for non-authenticated users with sorting
-        logger.info("📊 Returning DEMO portfolio (user not authenticated)")
+        logger.debug("📊 Returning DEMO portfolio (user not authenticated)")
         demo_data = DEMO_PORTFOLIO.copy()
 
         # Built from the shared DEMO_HOLDINGS rather than a copy of it.
@@ -113,13 +113,13 @@ async def get_portfolio(
         return PortfolioResponse(**demo_data)
 
     try:
-        logger.info(
+        logger.debug(
             f"📊 Fetching portfolio for authenticated user: {current_user.email}"
         )
         portfolio_service = get_portfolio_service(session)
         portfolio = await portfolio_service.get_default_portfolio(current_user.id)
 
-        logger.info(
+        logger.debug(
             f"📊 Portfolio found: {portfolio is not None}, Holdings: {len(portfolio.holdings) if portfolio and portfolio.holdings else 0}"
         )
 
@@ -206,7 +206,7 @@ async def get_portfolio(
         else:
             portfolio.holdings = [life_wallet_cash]
 
-        logger.info(f"💳 Added life wallet cash holding: {life_wallet_balance} TWD")
+        logger.debug(f"💳 Added life wallet cash holding: {life_wallet_balance} TWD")
 
         # A legacy emergency-wallet PortfolioHolding cash row (pre-#137)
         # already represents this wallet in the list below. The synthetic
@@ -267,11 +267,11 @@ async def get_portfolio(
             # Insert right after life wallet cash so ordering is stable
             portfolio.holdings.insert(1, emergency_wallet_cash)
 
-            logger.info(
+            logger.debug(
                 f"💳 Added emergency wallet cash holding: {emergency_wallet_balance} TWD"
             )
         else:
-            logger.info(
+            logger.debug(
                 "💳 Skipped synthetic emergency wallet cash — real holding "
                 "already represents it and there's no transaction-only delta"
             )
@@ -325,7 +325,7 @@ async def get_portfolio(
                         else:
                             holding["name"] = new_name
 
-                        logger.info(
+                        logger.debug(
                             f"💰 Updated cash holding name: {current_name} -> {new_name} (wallet: {wallet_type_str})"
                         )
 
@@ -346,7 +346,7 @@ async def get_portfolio(
                     ).lower()
                     == wallet.lower()
                 ]
-                logger.info(
+                logger.debug(
                     f"🔍 Filtered by wallet type '{wallet}': {len(filtered_holdings)} holdings"
                 )
 
@@ -522,7 +522,7 @@ async def get_portfolio(
             # Totals are now in TWD — update the currency so the frontend formats correctly
             portfolio.currency = "TWD"
 
-            logger.info(
+            logger.debug(
                 f"📊 Filtered portfolio totals (TWD): Value={filtered_total_value}, "
                 f"Cost={filtered_total_cost}, G/L={filtered_total_gain_loss} "
                 f"({filtered_total_gain_loss_percentage:.2f}%), Holdings={len(filtered_holdings)}"
@@ -630,7 +630,7 @@ async def get_portfolio(
                 for h in portfolio.holdings
                 if h.sparkline_data and len(h.sparkline_data) > 0
             )
-            logger.info(
+            logger.debug(
                 f"📊 Final portfolio has {holdings_with_sparkline}/{len(portfolio.holdings)} holdings with sparkline data"
             )
 
