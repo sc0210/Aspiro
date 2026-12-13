@@ -235,14 +235,21 @@ class SplitService:
             row.amount_usd = amount * (row.exchange_rate or Decimal("1"))
         await self.session.flush()
 
-    async def _detach_rows(self, split: PeerSplit) -> None:
+    async def _detach_rows(self, split: PeerSplit, *, keep_payer_zero: bool = False) -> None:
         """A closed split's surviving rows become ordinary expenses: unlinked, so
         a linked row always means an open split (the row's lock and the list's
-        Split badge both rely on that)."""
+        Split badge both rely on that).
+
+        keep_payer_zero: the split stays open (partner removed, balance still
+        owed), so a payer's 0 row stays linked; cancelling it later can then
+        bring it back to the whole bill. Unlinked, the payment would be lost."""
         for share in split.shares:
             row = await self._row_for(share)
-            if row is not None:
-                row.peer_split_share_id = None
+            if row is None:
+                continue
+            if keep_payer_zero and share.user_id == split.payer_id and row.amount == 0:
+                continue
+            row.peer_split_share_id = None
         await self.session.flush()
 
     async def _notify(self, user_id: UUID, title: str, message: str, action: str,
@@ -520,7 +527,7 @@ class SplitService:
                     creator_share = next(s for s in split.shares if s.user_id == split.created_by)
                     await self._set_row_amount(creator_share, Decimal("0"))
                 split.status = SplitStatus.DECLINED.value
-            await self._detach_rows(split)
+            await self._detach_rows(split, keep_payer_zero=split.status == SplitStatus.ACTIVE.value)
             await self._drop_open_amendment(split)
         # Repeating bills with them post on as ordinary expenses from now on.
         for rule in (await self.session.execute(select(RecurringTransaction).where(

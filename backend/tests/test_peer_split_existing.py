@@ -240,8 +240,9 @@ async def test_a_zero_share_row_reads_through_the_api_schema(async_session, coup
     assert TransactionResponse.model_validate(row, from_attributes=True).amount == Decimal("0")
 
 
-async def test_removing_the_partner_keeps_the_zero_row_as_the_record(async_session, couple):
-    """Unlinked like any closed split's row: the expense, its receipt and notes stay."""
+async def test_removing_the_partner_keeps_the_zero_row_until_the_split_closes(async_session, couple):
+    """Bob still owes the whole bill, so Alice's 0 row stays with the open split;
+    cancelling it then brings back the whole bill rather than losing the payment."""
     c = couple
     txn_id = await _expense(async_session, c)
     sid = uuid.UUID((await c["svc"].split_transaction(
@@ -249,8 +250,14 @@ async def test_removing_the_partner_keeps_the_zero_row_as_the_record(async_sessi
     await c["svc"].respond(c["bob"].id, sid, "accept", None, "life")
     await PeerService(async_session).remove_connection(c["conn"].id, c["alice"].id)
     row = await _row(async_session, txn_id)
-    assert (row.is_deleted, row.amount, row.peer_split_share_id) == (False, Decimal("0"), None)
+    assert (row.is_deleted, row.amount) == (False, Decimal("0"))
+    assert row.peer_split_share_id is not None
     assert await _rows(async_session, c["bob"]) == [Decimal("1000")]
+
+    await c["svc"].cancel(c["alice"].id, sid)
+    row = await _row(async_session, txn_id)
+    assert (row.amount, row.peer_split_share_id) == (Decimal("1000"), None)
+    assert await _rows(async_session, c["bob"]) == [Decimal("1000")]  # his own expense now
 
 
 async def test_a_zero_row_takes_edits_that_resend_its_amount_but_not_a_new_zero(async_session, couple):
