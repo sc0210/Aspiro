@@ -37,6 +37,7 @@ from app.modules.transactions.models import (
     TransactionType,
     TransactionWalletType,
     TransactionStatus,
+    loan_principal,
 )
 from app.utils.datetime_helpers import business_today
 
@@ -208,6 +209,22 @@ def _enrich(loan: DebtAccount, last_payment: Optional[date] = None) -> DebtAccou
         total_interest_remaining=total_int,
         next_payment_date=next_pay,
         last_payment_date=last_payment,
+    )
+
+
+def _payment_record(txn: Transaction) -> LoanPaymentRecord:
+    """One row of the payment history; a payment with no stored split gets one."""
+    principal = loan_principal(txn)
+    interest = txn.interest_portion
+    return LoanPaymentRecord(
+        transaction_id=txn.id,
+        loan_id=txn.loan_id,
+        payment_date=txn.transaction_date,
+        total_amount=txn.amount,
+        principal_portion=principal,
+        interest_portion=txn.amount - principal if interest is None else interest,
+        notes=txn.notes,
+        created_at=txn.created_at,
     )
 
 
@@ -389,19 +406,7 @@ class LoanService:
 
         transactions = await self._txns.list_payments(loan_id, user_id)
 
-        return [
-            LoanPaymentRecord(
-                transaction_id=txn.id,
-                loan_id=txn.loan_id,
-                payment_date=txn.transaction_date,
-                total_amount=txn.amount,
-                principal_portion=txn.principal_portion,
-                interest_portion=txn.interest_portion,
-                notes=txn.notes,
-                created_at=txn.created_at,
-            )
-            for txn in transactions
-        ]
+        return [_payment_record(txn) for txn in transactions]
 
     async def update_payment(
         self,
@@ -417,16 +422,18 @@ class LoanService:
         if not txn:
             raise ValueError("Payment not found")
 
-        old_principal = txn.principal_portion or Decimal("0.00")
+        old_principal = loan_principal(txn)
+        new_principal = data.principal_portion
+        if new_principal is None:
+            new_principal = txn.principal_portion
+        if new_principal is None:  # no split stored: the whole payment comes off
+            new_principal = data.total_amount if data.total_amount is not None else txn.amount
 
         # Same rule as record_payment: the clamp below would cut an overpayment
         # short, and undoing it later would then restore more than was taken off.
-        if (
-            data.principal_portion is not None
-            and data.principal_portion - old_principal > loan.current_balance
-        ):
+        if new_principal - old_principal > loan.current_balance:
             raise ValueError(
-                f"principal_portion ({data.principal_portion}) exceeds "
+                f"principal_portion ({new_principal}) exceeds "
                 f"current_balance ({loan.current_balance + old_principal})"
             )
 
@@ -441,8 +448,6 @@ class LoanService:
             txn.transaction_date = data.payment_date
         if "notes" in data.model_fields_set:  # null clears the note
             txn.notes = data.notes
-
-        new_principal = txn.principal_portion or Decimal("0.00")
 
         # Adjust balance: if principal increased, balance decreases (and vice-versa)
         delta = new_principal - old_principal
@@ -469,16 +474,7 @@ class LoanService:
             f"delta_principal={delta} new_balance={loan.current_balance}"
         )
 
-        return LoanPaymentRecord(
-            transaction_id=txn.id,
-            loan_id=txn.loan_id,
-            payment_date=txn.transaction_date,
-            total_amount=txn.amount,
-            principal_portion=txn.principal_portion,
-            interest_portion=txn.interest_portion,
-            notes=txn.notes,
-            created_at=txn.created_at,
-        )
+        return _payment_record(txn)
 
     async def delete_payment(
         self,
@@ -494,7 +490,7 @@ class LoanService:
             raise ValueError("Payment not found")
 
         # Restore the principal that this payment reduced
-        principal = txn.principal_portion or txn.amount
+        principal = loan_principal(txn)
         loan.current_balance = min(
             loan.principal_amount,
             (loan.current_balance + principal).quantize(Decimal("0.01"), ROUND_HALF_UP),
