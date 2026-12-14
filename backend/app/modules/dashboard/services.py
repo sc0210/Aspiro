@@ -13,7 +13,7 @@ from app.modules.transactions.repositories import (
     TransactionRepository,
     TransactionCategoryRepository,
 )
-from app.modules.transactions.models import TransactionType
+from app.modules.transactions.models import TransactionType, loan_principal
 from app.utils.datetime_helpers import business_day_of
 from app.utils.fx_sql import to_twd
 from app.modules.portfolio.repositories import PortfolioRepository
@@ -1307,7 +1307,7 @@ class DashboardService:
                             else pt.transaction_date.date()
                         )
                         if pt_date <= _cur:
-                            principal_paid += pt.principal_portion or Decimal("0")
+                            principal_paid += loan_principal(pt)
                             payment_idx += 1
                         else:
                             break

@@ -58,6 +58,11 @@ async def test_loan_balance_falls_by_principal_paid(authenticated_client, test_u
         wallet_type=TransactionWalletType.LIFE, category_id=test_category.id,
         transaction_date=today - timedelta(days=2), description="pay", loan_id=loan.id,
         principal_portion=Decimal("4000")))
+    # Linked on the transactions page: no split stored, the whole 1,000 came off.
+    async_session.add(Transaction(
+        id=uuid4(), user_id=test_user.id, amount=Decimal("1000"), type=TransactionType.EXPENSE,
+        wallet_type=TransactionWalletType.LIFE, category_id=test_category.id,
+        transaction_date=today - timedelta(days=1), description="pay", loan_id=loan.id))
     await async_session.commit()
 
     points = await _trend(authenticated_client)
@@ -66,5 +71,5 @@ async def test_loan_balance_falls_by_principal_paid(authenticated_client, test_u
     assert by_date[(today - timedelta(days=10)).isoformat()]["debtBalance"] == pytest.approx(100000)
     assert by_date[(today - timedelta(days=3)).isoformat()]["debtBalance"] == pytest.approx(100000)
     assert by_date[(today - timedelta(days=2)).isoformat()]["debtBalance"] == pytest.approx(96000)
-    assert points[-1]["debtBalance"] == pytest.approx(96000)
-    assert points[-1]["debtByLoan"] == {str(loan.id): pytest.approx(96000)}
+    assert points[-1]["debtBalance"] == pytest.approx(95000)
+    assert points[-1]["debtByLoan"] == {str(loan.id): pytest.approx(95000)}
