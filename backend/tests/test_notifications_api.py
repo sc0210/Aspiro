@@ -8,6 +8,7 @@ import pytest
 from app.modules.notifications.models import (
     Notification, NotificationPriority, NotificationStatus, NotificationType,
 )
+from app.modules.notifications.services import create_notification
 
 pytestmark = [pytest.mark.asyncio, pytest.mark.database]
 
@@ -64,6 +65,14 @@ async def test_list_is_newest_first_across_pages(authenticated_client, async_ses
     second = [n["title"] for n in data_of(authenticated_client.get(f"{BASE}/?page=2"))]
     assert first + second == [f"n{i}" for i in reversed(range(25))]
     assert len(first) == 20
+
+
+async def test_a_notification_with_a_link_is_actionable(async_session, test_user):
+    # The bell opens action_url only when is_actionable is set.
+    common = dict(user_id=test_user.id, type=NotificationType.PAYMENT_DUE, title="t", message="m")
+    linked = await create_notification(async_session, action_url="/loans", **common)
+    plain = await create_notification(async_session, **common)
+    assert linked.is_actionable is True and plain.is_actionable is False
 
 
 async def test_read_at_alone_marks_read(authenticated_client, async_session, test_user):

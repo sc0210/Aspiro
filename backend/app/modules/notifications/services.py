@@ -133,6 +133,8 @@ async def create_notification(
         data=data or {},
         channels=[NotificationChannel.IN_APP],
         action_url=action_url,
+        # The bell follows action_url only on actionable notifications.
+        is_actionable=bool(action_url),
         related_entity_type=related_entity_type,
         related_entity_id=related_entity_id,
     )

@@ -342,6 +342,7 @@ class GoalService:
                     priority=_NPri.HIGH,
                     title="🎯 Goal reached!",
                     message=f"You completed your goal “{goal.title}”!",
+                    action_url="/goals",
                     related_entity_type="goal",
                     related_entity_id=goal.id,
                 )

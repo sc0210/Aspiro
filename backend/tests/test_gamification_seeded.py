@@ -177,6 +177,7 @@ class TestAwarding:
             await async_session.execute(select(Notification).where(Notification.user_id == world.id))
         ).scalars().all()
         assert len(notes) == len(awarded)
+        assert all(n.action_url == "/achievements" and n.is_actionable for n in notes)
 
         assert await service.sweep_achievements(world.id) == []
 
