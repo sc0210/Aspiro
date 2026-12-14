@@ -18,6 +18,7 @@ import { transactionService } from '@/services/transactionService';
 import { Modal } from '@/components/ui/Modal';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { unguardCell } from '@/utils/csvCell';
+import { downloadCsv } from '@/utils/downloadCsv';
 import { parseCsvNumber, parseCsvRows } from '@/utils/csvParse';
 import { businessToday } from '@/lib/portfolio/businessDate';
 import { toDateInputValue } from '@/utils/formatters';
@@ -137,15 +138,7 @@ export function TransactionImportExportModal({ transactions, onClose, onImport }
       ...templateRows.map(row => row.join(','))
     ].join('\n');
 
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const link = document.createElement('a');
-    const url = URL.createObjectURL(blob);
-    link.setAttribute('href', url);
-    link.setAttribute('download', 'transactions_template.csv');
-    link.style.visibility = 'hidden';
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    downloadCsv(csvContent, 'transactions_template.csv');
 
     toast.success(t('transactions:toast.csvTemplateDownloaded'));
   };

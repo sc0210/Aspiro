@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AdjustmentsHorizontalIcon, ArrowDownTrayIcon, MagnifyingGlassIcon } from '@heroicons/react/24/outline';
 import type { SplitOut, SplitStatus } from '@/shared/types';
+import { downloadCsv } from '@/utils/downloadCsv';
 import { CSV_HEADER, EMPTY_FILTER, type PartnerLabels, NO_CATEGORY, filterOptions, isFiltered, monthLabel as formatMonth, splitsCsv, type SplitFilter } from './sharedSpendingStats';
 
 const STATUSES: SplitStatus[] = ['proposed', 'active', 'declined', 'voided'];
@@ -38,18 +39,10 @@ export default function SharedBillsFilter({ splits, shown, filter, onChange, par
       me: t('savings.splits.export.me', 'Me'), partner: t('savings.splits.export.partner', 'Partner'),
       status: (s) => t(`savings.splits.status.${s}`, s), category: categoryLabel,
     });
-    // The BOM lets Excel read the file as UTF-8, so Chinese descriptions survive.
-    const url = URL.createObjectURL(new Blob(['﻿', csv], { type: 'text/csv;charset=utf-8' }));
-    const link = document.createElement('a');
-    link.href = url;
     // A partner's name is theirs to choose: keep letters and digits (Chinese too), short.
     const partnerName = options.partners.find((p) => p.connectionId === filter.partner)?.name
       ?.replace(/[^\p{L}\p{N}_-]+/gu, '_').slice(0, 30);
-    link.download = `shared-bills${partnerName ? `-${partnerName}` : ''}${filter.month ? `-${filter.month}` : ''}.csv`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
+    downloadCsv(csv, `shared-bills${partnerName ? `-${partnerName}` : ''}${filter.month ? `-${filter.month}` : ''}.csv`);
   };
 
   return (

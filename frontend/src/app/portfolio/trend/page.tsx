@@ -51,6 +51,7 @@ import { dailyPerformanceKey, DAILY_PERFORMANCE_DAYS_MAX } from '@/lib/queryKeys
 import { usePortfolioSnapshot } from '@/hooks/portfolio/usePortfolioSnapshot';
 import { allTimeReturnPercent, bestAndWorstDay, filterTrendByPreset, type TrendPreset } from '@/lib/portfolio/trendRange';
 import { csvCell } from '@/utils/csvCell';
+import { downloadCsv } from '@/utils/downloadCsv';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -1028,19 +1029,13 @@ export default function TrendPage() {
             r.weight.toFixed(2),
         ]);
         const csv = [headers, ...rows].map((r) => r.map(csvCell).join(',')).join('\n');
-        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
         const label =
             typeof preset === 'number'
                 ? `${preset}d`
                 : preset === 'custom'
                     ? `custom`
                     : preset;
-        a.download = `holdings-trend-${label}-${new Date().toISOString().split('T')[0]}.csv`;
-        a.click();
-        URL.revokeObjectURL(url);
+        downloadCsv(csv, `holdings-trend-${label}-${new Date().toISOString().split('T')[0]}.csv`);
         toast.success(t('portfolio:toast.csvExported'), { id: 'export-trend' });
     }, [holdingRows, preset, t]);
 
