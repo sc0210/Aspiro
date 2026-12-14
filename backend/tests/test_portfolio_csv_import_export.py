@@ -599,3 +599,11 @@ async def test_export_xlsx_reimport_preserves_leading_zeros():
     assert by_symbol["0050"]["purchaseDate"] == "2025-01-15"
     assert by_symbol["006208"]["exchange"] == "TWSE"
     assert by_symbol["VT"]["exchange"] == "US"
+
+
+@pytest.mark.asyncio
+async def test_csv_download_starts_with_a_bom(authenticated_client):
+    """The Type column is Chinese (買入), which Excel garbles in a CSV without one."""
+    r = authenticated_client.get("/api/v1/portfolio/export", params={"format": "csv"})
+    assert r.status_code == 200, r.text[:200]
+    assert r.content.startswith(b'\xef\xbb\xbf"Date","Type"')
