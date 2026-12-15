@@ -98,12 +98,12 @@ EXPENSE_KEYWORDS: dict[str, tuple[str, ...]] = {
         "麥當勞", "肯德基", "摩斯", "星巴克", "路易莎", "85度c", "50嵐", "清心",
         "7-11", "711", "全家", "萊爾富", "ok超商", "超商", "便利商店",
         "foodpanda", "ubereats", "uber eats", "breakfast", "lunch", "dinner", "brunch",
-        "coffee", "cafe", "tea", "restaurant", "snack", "meal",
+        "coffee", "cafe", "cafeteria", "tea", "restaurant", "steak", "steakhouse", "snack", "meal", "lunchbox",
     ),
     "Groceries": ("全聯", "家樂福", "好市多", "costco", "超市", "菜市場", "買菜", "水果", "小黃瓜", "grocery", "supermarket"),  # 小黃瓜 outranks taxi 小黃
     "Transportation": (
         "捷運", "公車", "客運", "計程車", "小黃", "高鐵", "台鐵", "火車", "加油", "油錢", "中油", "停車",
-        "悠遊卡", "一卡通", "etc", "uber", "taxi", "mrt", "bus", "train", "parking", "gas", "fuel",
+        "悠遊卡", "一卡通", "etc", "uber", "taxi", "mrt", "bus", "train", "parking", "gas", "gasoline", "fuel",
         # Longer than Shopping's "保養" (skincare), so a car service wins over beauty.
         "汽車保養", "機車保養", "車保養", "保養廠", "修車", "換機油", "租車", "car rental",
     ),
@@ -113,7 +113,7 @@ EXPENSE_KEYWORDS: dict[str, tuple[str, ...]] = {
     "Healthcare": ("看醫生", "掛號", "診所", "醫院", "藥局", "藥", "牙醫", "健保", "doctor", "clinic", "hospital", "pharmacy", "dentist"),
     "Utilities": ("電費", "水費", "瓦斯", "電話費", "手機費", "網路費", "第四台", "電信", "遠傳", "台灣大哥大", "electricity", "water bill", "internet", "phone bill"),
     "Housing": ("房租", "租金", "管理費", "rent"),
-    "Education": ("課程", "學費", "補習", "書", "udemy", "course", "tuition", "book"),
+    "Education": ("課程", "學費", "補習", "書", "udemy", "course", "tuition", "book", "textbook", "bookstore"),
     "Gift": ("禮物", "紅包", "禮金", "gift"),
     "Insurance": ("保險", "保費", "壽險", "醫療險", "車險", "強制險", "保單", "insurance"),
     "Travel": ("機票", "住宿", "飯店", "旅館", "民宿", "訂房", "flight", "hotel", "airbnb"),
@@ -140,7 +140,7 @@ SUBCATEGORY_KEYWORDS: dict[str, dict[str, tuple[str, ...]]] = {
         # Before Public Transit: a tie (小黃 vs 火車) is a taxi ride to the station.
         "Taxi": ("計程車", "小黃", "uber", "taxi"),
         "Public Transit": ("捷運", "公車", "客運", "高鐵", "台鐵", "火車", "悠遊卡", "一卡通", "mrt", "bus", "train"),
-        "Fuel": ("加油", "油錢", "中油", "gas", "fuel"),
+        "Fuel": ("加油", "油錢", "中油", "gas", "gasoline", "fuel"),
         "Car Maintenance": ("保養", "修車", "換機油", "維修"),
         "Parking": ("停車", "parking"),
         "Car Rental": ("租車", "car rental"),
@@ -164,10 +164,10 @@ for _category, _details in SUBCATEGORY_KEYWORDS.items():
 
 def _contains(text: str, word: str) -> bool:
     """`word` in `text`; an English word not inside a longer English word ("bus" is not
-    in "business"). Chinese may touch it: \b would miss "uber" in "uber竹北", since
-    Chinese characters count as word characters."""
+    in "business"), though its plural counts ("buses"). Chinese and digits may touch it
+    ("uber竹北", "bus307"), where \\b would miss it: both count as word characters."""
     if word.isascii() and word.isalpha():
-        return re.search(rf"(?<![a-z0-9]){re.escape(word)}(?![a-z0-9])", text) is not None
+        return re.search(rf"(?<![a-z]){re.escape(word)}(?:e?s)?(?![a-z])", text) is not None
     return word in text
 
 
@@ -178,7 +178,7 @@ def guess_category_name(description: str, is_income: bool) -> str:
     best: tuple[int, str] | None = None
     for category, words in table.items():
         for word in words:
-            if word in text and (best is None or len(word) > best[0]):
+            if _contains(text, word) and (best is None or len(word) > best[0]):
                 best = (len(word), category)
     return best[1] if best else FALLBACK_CATEGORY
 
