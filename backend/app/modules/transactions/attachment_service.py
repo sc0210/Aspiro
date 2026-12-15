@@ -449,7 +449,9 @@ class ImportExportService:
         if len(content) > max_bytes:
             raise HTTPException(status_code=413, detail="File too large")
         try:
-            rows = list(csv.DictReader(StringIO(content.decode('utf-8'))))
+            # -sig: Excel's "CSV UTF-8" and our own export start with a BOM, which
+            # would otherwise become part of the first header ("\ufeffDate").
+            rows = list(csv.DictReader(StringIO(content.decode('utf-8-sig'))))
         except UnicodeDecodeError:
             raise HTTPException(status_code=400, detail="CSV must be UTF-8")
         if len(rows) > MAX_IMPORT_ROWS:

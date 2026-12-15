@@ -22,6 +22,7 @@ import SplitExpenseModal from './SplitExpenseModal';
 import { SortableDayGrid } from './SortableDayGrid';
 import { apiDate, applyDayOrder } from './dayOrder';
 import { csvCell } from '@/utils/csvCell';
+import { downloadCsv } from '@/utils/downloadCsv';
 
 const ALL_CATEGORIES = [
   { value: 'Dining', emoji: '🍽️' },
@@ -269,16 +270,7 @@ export function TransactionList({ transactions, isLoading, isFetching, isSearchi
       ...csvRows,
     ].map(row => row.map(csvCell).join(',')).join('\n');
 
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const link = document.createElement('a');
-    const url = URL.createObjectURL(blob);
-    link.setAttribute('href', url);
-    link.setAttribute('download', `transactions_${new Date().toISOString().split('T')[0]}.csv`);
-    link.style.visibility = 'hidden';
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+    downloadCsv(csvContent, `transactions_${new Date().toISOString().split('T')[0]}.csv`);
 
     toast.success(t('transactions:toast.exported', { count: selectedTransactions.length }));
   };

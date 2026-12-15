@@ -63,8 +63,11 @@ def seeded(client):
     return client
 
 
+BOM = "\ufeff".encode("utf-8")
+
+
 def rows_of(csv_text):
-    return list(csv.DictReader(io.StringIO(csv_text)))
+    return list(csv.DictReader(io.StringIO(csv_text.removeprefix("\ufeff"))))
 
 
 class TestExport:
@@ -107,8 +110,17 @@ class TestExport:
         assert len(rows_of(seeded.get(f"{BASE}/export/csv").text)) == 3
 
     def test_empty_ledger_exports_only_the_header(self, client: TestClient):
-        assert client.get(f"{BASE}/export/csv").text.strip().startswith("Date,Type,Amount")
+        assert client.get(f"{BASE}/export/csv").content.startswith(BOM + b"Date,Type,Amount")
         assert rows_of(client.get(f"{BASE}/export/csv").text) == []
+
+    @pytest.mark.parametrize("path", [f"{BASE}/export?format=csv", f"{BASE}/export/csv"])
+    def test_chinese_text_survives_excel(self, client: TestClient, path):
+        """Without a BOM, Excel reads a CSV in the system code page and garbles it."""
+        row = "Date,Type,Amount,Currency,Description,Category\n2026-07-08,expense,120,TWD,牛肉麵,Shopping\n"
+        assert client.post(f"{BASE}/upload-import", files={"file": ("a.csv", row, "text/csv")}).json()["imported"] == 1
+        content = client.get(path).content
+        assert content.startswith(BOM) and content.count(BOM) == 1
+        assert rows_of(content.decode("utf-8"))[0]["Description"] == "牛肉麵"
 
     def test_pdf_is_not_implemented(self, client: TestClient):
         assert client.get(f"{BASE}/export", params={"format": "pdf"}).status_code == 501
@@ -116,6 +128,13 @@ class TestExport:
 
 
 class TestImportEndpoints:
+    def test_a_file_saved_by_excel_as_csv_utf8_imports(self, client: TestClient):
+        """Excel starts the file with a BOM, which used to stick to the first
+        header: no "Date" column was found and every row failed."""
+        r = client.post(f"{BASE}/upload-import",
+                        files={"file": ("excel.csv", BOM + SEED.encode("utf-8"), "text/csv")})
+        assert r.status_code == 200 and (r.json()["imported"], r.json()["failed"]) == (3, 0), r.text
+
     @pytest.mark.parametrize("path", [f"{BASE}/upload-import"])
     def test_only_csv_files_are_accepted(self, client: TestClient, path):
         r = client.post(path, files={"file": ("x.xlsx", b"PK", "application/octet-stream")})

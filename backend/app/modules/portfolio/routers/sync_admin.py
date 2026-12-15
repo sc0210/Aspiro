@@ -222,8 +222,9 @@ async def export_portfolio(
                 date_to=_parse(date_to),
             )
             filename = f"portfolio_{from_label}_{to_label}.csv"
+            # utf-8-sig: without a BOM, Excel garbles the Chinese Type column
             return StreamingResponse(
-                iter([csv_data]),
+                iter([csv_data.encode("utf-8-sig")]),
                 media_type="text/csv",
                 headers={"Content-Disposition": f"attachment; filename={filename}"},
             )

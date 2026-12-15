@@ -9,6 +9,7 @@ import '@testing-library/jest-dom';
 import i18next from 'i18next';
 import { I18nextProvider, initReactI18next } from 'react-i18next';
 import { TransactionImportExportModal } from '@/components/transactions/TransactionImportExportModal';
+import { downloadCsv } from '@/utils/downloadCsv';
 import txEn from '@/locales/en/transactions.json';
 import commonEn from '@/locales/en/common.json';
 
@@ -16,6 +17,8 @@ jest.mock('react-hot-toast', () => {
   const toast = Object.assign(jest.fn(), { success: jest.fn(), error: jest.fn() });
   return { __esModule: true, default: toast };
 });
+
+jest.mock('@/utils/downloadCsv', () => ({ downloadCsv: jest.fn() }));
 
 const i18n = i18next.createInstance();
 i18n.use(initReactI18next).init({
@@ -69,5 +72,17 @@ describe('TransactionImportExportModal imported values', () => {
       /Import 2 Transactions/,
     );
     expect(rows.map((r: { tags: string[] }) => r.tags)).toEqual([['work', 'meals'], ['trip', 'kyoto']]);
+  });
+});
+
+describe('TransactionImportExportModal template', () => {
+  it('downloads through downloadCsv, so its Chinese examples open in Excel', () => {
+    render(
+      <I18nextProvider i18n={i18n}>
+        <TransactionImportExportModal transactions={[]} onClose={jest.fn()} onImport={jest.fn()} />
+      </I18nextProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: txEn.importExport.downloadTemplate }));
+    expect(downloadCsv).toHaveBeenCalledWith(expect.stringContaining('午餐'), 'transactions_template.csv');
   });
 });

@@ -1198,8 +1198,9 @@ async def export_transactions(
             )
             filename = f"transactions{date_suffix}.csv"
             # RFC 6266: filename must be double-quoted to prevent header injection
+            # utf-8-sig: without a BOM, Excel garbles Chinese text
             return StreamingResponse(
-                iter([csv_content]),
+                iter([csv_content.encode("utf-8-sig")]),
                 media_type="text/csv",
                 headers={"Content-Disposition": f'attachment; filename="{filename}"'},
             )
@@ -1255,8 +1256,9 @@ async def export_transactions_csv(
         filename = f"transactions{date_suffix}.csv"
 
         # RFC 6266: filename must be double-quoted to prevent header injection
+        # utf-8-sig: without a BOM, Excel garbles Chinese text
         return StreamingResponse(
-            iter([csv_content]),
+            iter([csv_content.encode("utf-8-sig")]),
             media_type="text/csv",
             headers={"Content-Disposition": f'attachment; filename="{filename}"'},
         )
