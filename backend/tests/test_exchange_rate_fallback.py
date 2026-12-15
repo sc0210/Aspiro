@@ -85,24 +85,67 @@ async def test_a_live_rate_missing_the_pair_also_falls_back_honestly():
     svc._save_to_db_cache.assert_not_awaited()
 
 
+def _client_answering(*bodies):
+    """An httpx.AsyncClient stand-in whose GETs answer with these bodies in turn."""
+    responses = []
+    for body in bodies:
+        response = AsyncMock()
+        response.raise_for_status = lambda: None
+        response.json = lambda body=body: body
+        responses.append(response)
+    client = AsyncMock()
+    client.__aenter__.return_value.get = AsyncMock(side_effect=responses)
+    return client, client.__aenter__.return_value.get
+
+
+@pytest.mark.fx_fetch
 @pytest.mark.asyncio
-async def test_no_api_key_means_no_live_rates_not_the_table():
+async def test_without_a_key_the_open_feed_supplies_the_rates():
     svc = ExchangeRateService()
     svc.api_key = None
+    client, get = _client_answering({"result": "success", "rates": {"TWD": 31.9}})
 
-    assert await svc._fetch_rates("USD") is None
+    with patch("app.utils.exchange_rate_service.httpx.AsyncClient", return_value=client):
+        assert await svc._fetch_rates("USD") == {"TWD": 31.9}
+    assert get.await_args.args[0] == "https://open.er-api.com/v6/latest/USD"
 
 
+@pytest.mark.fx_fetch
 @pytest.mark.asyncio
-async def test_an_api_error_means_no_live_rates_not_the_table():
+async def test_a_refused_key_falls_back_to_the_open_feed():
+    svc = ExchangeRateService()
+    svc.api_key = "your-api-key"
+    client, get = _client_answering(
+        {"result": "error", "error-type": "invalid-key"},
+        {"result": "success", "rates": {"TWD": 31.9}},
+    )
+
+    with patch("app.utils.exchange_rate_service.httpx.AsyncClient", return_value=client):
+        assert await svc._fetch_rates("USD") == {"TWD": 31.9}
+    assert get.await_count == 2
+
+
+@pytest.mark.fx_fetch
+@pytest.mark.asyncio
+async def test_a_working_key_is_used_alone():
     svc = ExchangeRateService()
     svc.api_key = "test-key"
+    client, get = _client_answering({"result": "success", "conversion_rates": {"TWD": 31.8}})
 
-    response = AsyncMock()
-    response.raise_for_status = lambda: None
-    response.json = lambda: {"result": "error", "error-type": "quota-reached"}
-    client = AsyncMock()
-    client.__aenter__.return_value.get = AsyncMock(return_value=response)
+    with patch("app.utils.exchange_rate_service.httpx.AsyncClient", return_value=client):
+        assert await svc._fetch_rates("USD") == {"TWD": 31.8}
+    assert get.await_count == 1
+
+
+@pytest.mark.fx_fetch
+@pytest.mark.asyncio
+async def test_when_both_sources_fail_there_are_no_live_rates_not_the_table():
+    svc = ExchangeRateService()
+    svc.api_key = "test-key"
+    client, _ = _client_answering(
+        {"result": "error", "error-type": "quota-reached"},
+        {"result": "error", "error-type": "unsupported-code"},
+    )
 
     with patch("app.utils.exchange_rate_service.httpx.AsyncClient", return_value=client):
         assert await svc._fetch_rates("USD") is None

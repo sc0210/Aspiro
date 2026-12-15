@@ -796,7 +796,8 @@
     "closed": "Closed",
     "closedSince": "Closed · last close {{day}}",
     "fxLive": "live",
-    "fxEstimate": "estimate"
+    "fxEstimate": "estimate",
+    "fxCredit": "Rates by Exchange Rate API"
   },
   "openHolding": "Open {{symbol}}",
   "sellHolding": "Sell {{symbol}}",

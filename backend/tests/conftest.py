@@ -71,6 +71,21 @@ def _clear_historical_price_cache():
 
 
 @pytest.fixture(autouse=True)
+def _offline_exchange_rates(request, monkeypatch):
+    """No test reaches ExchangeRate-API: without a key the service now calls its
+    open feed, so a live rate would leak into whatever the test asserts. Tests of
+    the fetch itself mark themselves fx_fetch and stub httpx instead."""
+    if request.node.get_closest_marker("fx_fetch"):
+        return
+    from app.utils.exchange_rate_service import ExchangeRateService
+
+    async def _offline(self, url, base_currency):
+        return None
+
+    monkeypatch.setattr(ExchangeRateService, "_fetch_from", _offline)
+
+
+@pytest.fixture(autouse=True)
 def _disable_auth_rate_limit():
     """Disable the in-route auth throttle (``rate_limit_check``) for every test.
 

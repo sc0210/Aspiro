@@ -67,6 +67,19 @@ export function MarketStatusStrip({ holdings, className }: { holdings: Portfolio
           <span>· {r.live ? t('portfolio:marketStatus.fxLive', 'live') : t('portfolio:marketStatus.fxEstimate', 'estimate')}</span>
         </li>
       ))}
+      {fx.some((r) => r.live) && (
+        // The open rate feed's terms ask for this credit where its rates show.
+        <li>
+          <a
+            href="https://www.exchangerate-api.com"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-gray-500 dark:text-gray-400 underline-offset-2 hover:underline focus-visible:underline"
+          >
+            {t('portfolio:marketStatus.fxCredit', 'Rates by Exchange Rate API')}
+          </a>
+        </li>
+      )}
     </ul>
   );
 }

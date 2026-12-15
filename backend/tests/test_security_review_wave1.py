@@ -244,6 +244,7 @@ async def test_only_an_admin_can_rewrite_the_shared_rates(authenticated_client, 
     assert authenticated_client.post("/api/v1/portfolio/exchange-rates/refresh").status_code == 200
 
 
+@pytest.mark.fx_fetch
 async def test_a_failed_rate_fetch_does_not_log_the_api_key(monkeypatch, app_log):
     from app.utils import exchange_rate_service as ers
 
@@ -261,6 +262,7 @@ async def test_a_failed_rate_fetch_does_not_log_the_api_key(monkeypatch, app_log
     assert not [m for m in app_log.messages if service.api_key in m]
 
 
+@pytest.mark.fx_fetch
 async def test_a_rate_fetch_timeout_is_a_warning_without_the_api_key(monkeypatch, app_log):
     """A slow upstream is routine: an ERROR here pages someone for nothing."""
     from app.utils import exchange_rate_service as ers
