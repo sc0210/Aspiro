@@ -25,7 +25,7 @@ class NotificationRepository(BaseRepository[Notification]):
     async def list_for_user(
         self, user_id, filters=None, skip: int = 0, limit: int = 50
     ) -> Tuple[List[Notification], int]:
-        """List notifications for a user with optional filters.
+        """List notifications for a user, newest first, with optional filters.
 
         Returns (items, total_count).
         Uses selectinload to prefetch related `user` to avoid N+1 when accessing user fields.
@@ -61,7 +61,14 @@ class NotificationRepository(BaseRepository[Notification]):
         # Count before adding loading options so the subquery stays clean
         total_stmt = select(func.count()).select_from(stmt.subquery())
 
-        stmt = stmt.options(selectinload(Notification.user)).offset(skip).limit(limit)
+        # Newest first: the bell reads only the first page. The id breaks ties
+        # between rows written in one transaction, so pages never overlap.
+        stmt = (
+            stmt.options(selectinload(Notification.user))
+            .order_by(Notification.created_at.desc(), Notification.id)
+            .offset(skip)
+            .limit(limit)
+        )
 
         result = await self.db.execute(stmt)
         items = result.scalars().unique().all()

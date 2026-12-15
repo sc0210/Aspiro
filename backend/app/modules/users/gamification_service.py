@@ -409,6 +409,7 @@ class GamificationService:
                             type=_NType.ACHIEVEMENT_UNLOCKED,
                             title=f"{metadata.get('icon', '🏆')} Achievement unlocked!",
                             message=f"You earned “{metadata.get('title', achievement_type.value)}” (+{points} XP)",
+                            action_url="/achievements",
                             related_entity_type="achievement",
                             related_entity_id=achievement.id,
                             data={"achievement_type": achievement_type.value, "points": points},

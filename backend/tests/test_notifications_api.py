@@ -1,13 +1,14 @@
 """/notifications HTTP surface: auth, scoping, route order, stats, preferences, bulk actions."""
 
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
 from app.modules.notifications.models import (
     Notification, NotificationPriority, NotificationStatus, NotificationType,
 )
+from app.modules.notifications.services import create_notification
 
 pytestmark = [pytest.mark.asyncio, pytest.mark.database]
 
@@ -47,6 +48,31 @@ async def test_list_get_and_mark_one_read(authenticated_client, async_session, t
     assert updated["status"] == "read"
     assert authenticated_client.patch(f"{BASE}/{theirs.id}", json={"status": "read"}).status_code == 404
     assert authenticated_client.patch(f"{BASE}/{mine.id}", json={"status": "dismissed"}).status_code == 400
+
+
+async def test_list_is_newest_first_across_pages(authenticated_client, async_session, test_user):
+    # The bell loads one page. Unordered, it got the oldest rows, so past 20
+    # notifications a new one never showed.
+    start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    for i in range(25):
+        n = note(test_user.id, title=f"n{i}")
+        n.created_at = start + timedelta(days=i)
+        async_session.add(n)
+        await async_session.flush()  # one at a time: inserted oldest first
+    await async_session.commit()
+
+    first = [n["title"] for n in data_of(authenticated_client.get(f"{BASE}/"))]
+    second = [n["title"] for n in data_of(authenticated_client.get(f"{BASE}/?page=2"))]
+    assert first + second == [f"n{i}" for i in reversed(range(25))]
+    assert len(first) == 20
+
+
+async def test_a_notification_with_a_link_is_actionable(async_session, test_user):
+    # The bell opens action_url only when is_actionable is set.
+    common = dict(user_id=test_user.id, type=NotificationType.PAYMENT_DUE, title="t", message="m")
+    linked = await create_notification(async_session, action_url="/loans", **common)
+    plain = await create_notification(async_session, **common)
+    assert linked.is_actionable is True and plain.is_actionable is False
 
 
 async def test_read_at_alone_marks_read(authenticated_client, async_session, test_user):

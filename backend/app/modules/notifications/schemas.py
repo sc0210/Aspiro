@@ -162,15 +162,3 @@ class NotificationFilterParams(BaseModel):
     date_to: Optional[datetime] = None
     related_entity_type: Optional[str] = None
     search: Optional[str] = None
-
-
-class NotificationSortParams(BaseModel):
-    """Query parameters for sorting notifications"""
-
-    sort_by: str = Field(
-        default="created_at", pattern="^(created_at|priority|type|status|title)$"
-    )
-    sort_order: str = Field(default="desc", pattern="^(asc|desc)$")
-
-
-# ===== Utility Schemas =====

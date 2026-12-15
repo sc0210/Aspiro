@@ -20,6 +20,7 @@ from uuid import uuid4
 
 import pytest
 import pytest_asyncio
+from sqlalchemy import select
 
 from app.modules.goals.models import GoalCategory, GoalPriority, GoalStatus
 from app.modules.goals.schemas import (
@@ -29,6 +30,7 @@ from app.modules.goals.schemas import (
     GoalUpdate,
 )
 from app.modules.goals.service import GoalService
+from app.modules.notifications.models import Notification
 from app.modules.transactions.models import Transaction, TransactionType, TransactionWalletType
 
 
@@ -189,6 +191,20 @@ async def test_update_goal_changes_fields(service, test_user):
     assert updated is not None
     assert updated.title == "Renamed"
     assert updated.priority is GoalPriority.LOW
+
+
+@pytest.mark.asyncio
+async def test_goal_reached_by_an_edit_notifies_with_a_link(service, test_user, async_session):
+    goal = await service.create_goal(test_user.id, _goal_payload())
+    await service.add_contribution(
+        goal.id, test_user.id, GoalContributionCreate(amount=Decimal("600.00"))
+    )
+    await service.update_goal(goal.id, test_user.id, GoalUpdate(target_amount=Decimal("500.00")))
+
+    (note,) = (await async_session.execute(
+        select(Notification).where(Notification.related_entity_type == "goal")
+    )).scalars().all()
+    assert note.action_url == "/goals" and note.is_actionable is True
 
 
 @pytest.mark.asyncio

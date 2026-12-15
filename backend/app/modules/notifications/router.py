@@ -15,7 +15,6 @@ from .schemas import (
     NotificationResponse,
     NotificationListResponse,
     NotificationFilterParams,
-    NotificationSortParams,
     NotificationPreferencesUpdateRequest,
     NotificationPreferencesResponse,
 )
@@ -37,12 +36,11 @@ router = APIRouter()
 @router.get("/", response_model=ApiResponse[List[NotificationListResponse]])
 async def get_notifications(
     filters: NotificationFilterParams = Depends(),
-    sort: NotificationSortParams = Depends(),
     pagination: PaginationParams = Depends(),
     db: AsyncSession = Depends(get_db),
     current_user: Optional[object] = Depends(get_optional_current_user),
 ):
-    """Get user's notifications with filtering and pagination"""
+    """Get user's notifications, newest first, with filtering and pagination"""
     if not current_user:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required"
