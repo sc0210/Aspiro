@@ -789,7 +789,8 @@
     "closed": "已收盤",
     "closedSince": "已收盤 · 最近收盤 {{day}}",
     "fxLive": "即時",
-    "fxEstimate": "估計值"
+    "fxEstimate": "估計值",
+    "fxCredit": "匯率來源：Exchange Rate API"
   },
   "openHolding": "開啟 {{symbol}}",
   "sellHolding": "賣出 {{symbol}}",

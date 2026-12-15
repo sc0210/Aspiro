@@ -107,6 +107,8 @@ class ExchangeRateService:
     """
 
     BASE_URL = "https://v6.exchangerate-api.com/v6"
+    # Keyless; its terms ask for a credit link where the rates show (MarketStatusStrip).
+    OPEN_URL = "https://open.er-api.com/v6/latest"
     DB_CACHE_DAYS = 1
 
     def __init__(self, db_session: Optional[AsyncSession] = None):
@@ -225,20 +227,26 @@ class ExchangeRateService:
         None, not the approximate table: a caller has to be able to tell a live
         rate from an estimate. get_exchange_rate falls back itself — to the last
         recorded rate first — and get_multiple_rates' callers label theirs.
-        """
-        if not self.api_key:
-            logger.warning("EXCHANGE_RATES_API_KEY not configured; no live rates")
-            return None
 
+        The keyed API first when a key is set; its keyless open feed (the same
+        rates, refreshed daily) when there is none or the key is refused.
+        """
+        if self.api_key:
+            rates = await self._fetch_from(f"{self.BASE_URL}/{self.api_key}/latest/{base_currency}", base_currency)
+            if rates:
+                return rates
+        return await self._fetch_from(f"{self.OPEN_URL}/{base_currency}", base_currency)
+
+    async def _fetch_from(self, url: str, base_currency: str) -> Optional[Dict[str, float]]:
         try:
-            url = f"{self.BASE_URL}/{self.api_key}/latest/{base_currency}"
             async with httpx.AsyncClient(timeout=10.0) as client:
                 response = await client.get(url)
                 response.raise_for_status()
                 data = response.json()
 
                 if data.get("result") == "success":
-                    rates = data.get("conversion_rates", {})
+                    # The keyed API names the field conversion_rates, the open feed rates.
+                    rates = data.get("conversion_rates") or data.get("rates") or {}
                     logger.info(
                         f"Fetched exchange rates for {base_currency} from API"
                     )

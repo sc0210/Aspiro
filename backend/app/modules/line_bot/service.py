@@ -3303,8 +3303,10 @@ def _flex_rate(base: str, rates: dict[str, float], source: str = "live") -> dict
             "backgroundColor": "#F0F0F0",
             "paddingAll": "8px",
             "contents": [
-                {"type": "text", "text": "Rates update hourly", "size": "xxs",
-                 "color": "#aaaaaa", "align": "center"},
+                # The open rate feed's terms ask for this credit where its rates show.
+                {"type": "text", "text": "Rates by Exchange Rate API", "size": "xxs",
+                 "color": "#aaaaaa", "align": "center",
+                 "action": {"type": "uri", "label": "Source", "uri": "https://www.exchangerate-api.com"}},
             ],
         },
     }
