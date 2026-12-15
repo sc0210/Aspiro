@@ -503,6 +503,16 @@ class Transaction(BaseModel):
     )
 
 
+def loan_principal(txn: Transaction) -> Decimal:
+    """What a loan payment took off the loan's balance.
+
+    A payment linked from the transactions page stores no split, and its whole amount
+    came off. A stored 0 is an interest-only payment: it took nothing off, so never
+    test this column for truth.
+    """
+    return txn.amount if txn.principal_portion is None else txn.principal_portion
+
+
 class TransactionImportBatch(BaseModel):
     """Batch import tracking for bulk transaction imports"""
 

@@ -223,3 +223,80 @@ def test_loans_carry_their_latest_payment_date(authenticated_client):
     assert _loan(client, loan_id)["last_payment_date"] == "2026-03-10"
     listed = client.get(f"{BASE}/").json()["data"]
     assert [l["last_payment_date"] for l in listed if l["id"] == loan_id] == ["2026-03-10"]
+
+
+# ── A payment that takes nothing off, and one that never said what it took off ──
+
+def _interest_only(client, loan_id, interest="50"):
+    r = _pay(client, loan_id, "0", interest=interest)
+    assert r.status_code == 201, r.text
+    return r.json()["data"]["transaction_id"]
+
+
+def _link_expense(client, loan_id, category, amount="300"):
+    """Pay from the transactions page: linked to the loan, no principal given."""
+    r = client.post("/api/v1/transactions/", json={
+        "type": "expense", "amount": amount, "currency": "TWD", "description": "pay",
+        "transaction_date": "2026-02-15", "category_id": str(category.id), "loan_id": loan_id,
+    })
+    assert r.status_code in (200, 201), r.text
+    return next(p for p in _payments(client, loan_id) if p["total_amount"] == f"{amount}.00")
+
+
+def _balance(client, loan_id):
+    return Decimal(str(_assert_invariant(client, loan_id)["current_balance"]))
+
+
+@pytest.mark.parametrize("door", ["loan page", "transactions page"])
+def test_deleting_an_interest_only_payment_leaves_the_debt_alone(authenticated_client, door):
+    """Principal 0 was read as "not given", so the whole payment went back on the debt."""
+    client = authenticated_client
+    loan_id = _create_loan(client)
+    _pay(client, loan_id, "400")
+    payment = _interest_only(client, loan_id)
+    assert _balance(client, loan_id) == 600
+
+    url = f"{BASE}/{loan_id}/payments/{payment}" if door == "loan page" else f"/api/v1/transactions/{payment}"
+    assert client.delete(url).status_code in (200, 204)
+    assert _balance(client, loan_id) == 600
+
+
+def test_editing_an_interest_only_payment_on_transactions_leaves_the_debt_alone(authenticated_client):
+    client = authenticated_client
+    loan_id = _create_loan(client)
+    payment = _interest_only(client, loan_id)
+
+    r = client.put(f"/api/v1/transactions/{payment}", json={"amount": "80"})
+    assert r.status_code == 200, r.text
+    assert _balance(client, loan_id) == 1000
+
+    # It needs no room on the loan, so it stays editable once the loan is paid off.
+    _pay(client, loan_id, "1000")
+    r = client.put(f"/api/v1/transactions/{payment}", json={"amount": "90"})
+    assert r.status_code == 200, r.text
+    assert _balance(client, loan_id) == 0
+    assert _loan(client, loan_id)["status"] == "paid_off"
+
+
+def test_a_payment_linked_on_transactions_is_listed_and_editable(authenticated_client, test_category):
+    """It stores no split: the whole amount came off, and that is what the history says."""
+    client = authenticated_client
+    loan_id = _create_loan(client)
+    payment = _link_expense(client, loan_id, test_category)
+    assert (payment["principal_portion"], Decimal(payment["interest_portion"])) == ("300.00", 0)
+    assert _balance(client, loan_id) == 700
+
+    url = f"{BASE}/{loan_id}/payments/{payment['transaction_id']}"
+    r = client.put(url, json={"notes": "March"})
+    assert r.status_code == 200, r.text
+    assert _balance(client, loan_id) == 700
+
+    # Raising the amount alone raises what came off, within what is owed.
+    assert client.put(url, json={"total_amount": "1100"}).status_code == 400
+    assert _balance(client, loan_id) == 700
+    assert client.put(url, json={"total_amount": "500"}).status_code == 200
+    assert _balance(client, loan_id) == 500
+
+    r = client.put(url, json={"total_amount": "500", "principal_portion": "450", "interest_portion": "50"})
+    assert r.status_code == 200, r.text
+    assert _balance(client, loan_id) == 550

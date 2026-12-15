@@ -26,6 +26,7 @@ from .models import (
     PaymentMethod,
     TransactionStatus,
     RecurringFrequency,
+    loan_principal,
 )
 from .schemas import (
     TransactionCreate,
@@ -719,7 +720,7 @@ class TransactionService:
         old_loan_id = str(existing.loan_id) if existing and existing.loan_id else None
         old_is_expense = bool(existing and existing.type == TransactionType.EXPENSE)
         old_reduction = (
-            Decimal(str(existing.principal_portion or existing.amount))
+            Decimal(str(loan_principal(existing)))
             if existing
             else Decimal("0")
         )
@@ -729,13 +730,14 @@ class TransactionService:
             next_type = data.get("type", existing.type)
             next_amount = Decimal(str(data.get("amount", existing.amount)))
             next_reduction = next_amount
-            if existing.principal_portion:
+            if existing.principal_portion is not None:
                 # The principal part of a payment can never be more than the payment:
                 # lowering a capped 3,200 payment to 2,000 takes 2,000 off, not 3,000.
                 next_reduction = min(Decimal(str(existing.principal_portion)), next_amount)
                 if next_reduction != existing.principal_portion:
                     data["principal_portion"] = next_reduction
-            if next_loan_id and next_type == TransactionType.EXPENSE:
+            # An interest-only payment takes nothing off, so it needs no room on the loan.
+            if next_loan_id and next_type == TransactionType.EXPENSE and next_reduction > 0:
                 # This row's current payment is already off the balance; it comes
                 # back before the new one goes on.
                 same_payment = old_loan_id == str(next_loan_id) and old_is_expense
@@ -816,7 +818,7 @@ class TransactionService:
                 if loan_relevant:
                     new_loan_id = str(transaction.loan_id) if transaction.loan_id else None
                     new_is_expense = transaction.type == TransactionType.EXPENSE
-                    new_reduction = Decimal(str(transaction.principal_portion or transaction.amount))
+                    new_reduction = Decimal(str(loan_principal(transaction)))
                     if (
                         old_loan_id != new_loan_id
                         or old_reduction != new_reduction
@@ -933,7 +935,7 @@ class TransactionService:
                     and existing.loan_id
                     and existing.type == TransactionType.EXPENSE
                 ):
-                    restore = existing.principal_portion or existing.amount
+                    restore = loan_principal(existing)
                     await self._apply_loan_payment(
                         str(existing.loan_id), -Decimal(str(restore)), user_id
                     )
