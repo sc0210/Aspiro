@@ -10,6 +10,7 @@ import '@testing-library/jest-dom';
 import i18next from 'i18next';
 import { I18nextProvider, initReactI18next } from 'react-i18next';
 import { TransactionImportExportModal } from '@/components/transactions/TransactionImportExportModal';
+import toast from 'react-hot-toast';
 import txEn from '@/locales/en/transactions.json';
 import commonEn from '@/locales/en/common.json';
 import type { Transaction } from '@/shared/types';
@@ -36,8 +37,8 @@ const CSV = [
 
 const existing = [{ id: 'old-1', date: '2026-01-01', amount: 99, category: 'Food', type: 'expense' }] as unknown as Transaction[];
 
-const reachConfirm = async () => {
-  const onImport = jest.fn().mockResolvedValue(undefined);
+const reachConfirm = async (outcome = { imported: 1, failed: [] as Array<{ index: number; message?: string }> }) => {
+  const onImport = jest.fn().mockResolvedValue(outcome);
   const onClose = jest.fn();
   render(
     <I18nextProvider i18n={i18n}>
@@ -54,6 +55,7 @@ const reachConfirm = async () => {
 
 describe('TransactionImportExportModal replace confirm', () => {
   beforeEach(() => {
+    jest.clearAllMocks();
     jest.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
       cb(0);
       return 0;
@@ -80,5 +82,20 @@ describe('TransactionImportExportModal replace confirm', () => {
 
     await waitFor(() => expect(onImport).toHaveBeenCalledTimes(1));
     expect(onImport.mock.calls[0][1]).toBe('replace');
+  });
+
+  it('names a refused row instead of reporting success, and retries it without deleting again', async () => {
+    const { onImport, onClose } = await reachConfirm({ imported: 0, failed: [{ index: 0, message: 'bad currency' }] });
+    fireEvent.click(screen.getByRole('button', { name: txEn.importExport.replaceConfirm.confirm }));
+
+    expect(await screen.findByText(/2026-10-01 Lunch: bad currency/)).toBeInTheDocument();
+    expect(toast.error).toHaveBeenCalledWith('Imported 0 of 1 transactions — 1 failed');
+    expect(toast.success).not.toHaveBeenCalledWith(expect.stringMatching(/^(Imported|Replaced)/));
+    expect(onClose).not.toHaveBeenCalled();
+
+    onImport.mockResolvedValue({ imported: 1, failed: [] });
+    fireEvent.click(await screen.findByRole('button', { name: /Import 1 Transaction\b/ }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(onImport.mock.calls[1][1]).toBe('append');
   });
 });

@@ -30,7 +30,7 @@ it('appends every row in batches of ten and refreshes the list', async () => {
   svc.createTransaction.mockResolvedValue({} as never);
   const { result, refetch } = setup();
 
-  await act(() => result.current.handleBulkImport(Array.from({ length: 23 }, (_, i) => row(i)), 'append'));
+  const outcome = await act(() => result.current.handleBulkImport(Array.from({ length: 23 }, (_, i) => row(i)), 'append'));
 
   expect(svc.createTransaction).toHaveBeenCalledTimes(23);
   expect(svc.createTransaction).toHaveBeenCalledWith(expect.objectContaining({ description: 'r0', amount: 0 }));
@@ -39,7 +39,7 @@ it('appends every row in batches of ten and refreshes the list', async () => {
   ]);
   expect(svc.deleteTransaction).not.toHaveBeenCalled();
   expect(refetch).toHaveBeenCalledWith({ queryKey: ['transactions'] });
-  expect(toastMock.success).toHaveBeenCalledWith('Successfully imported 23 transactions!');
+  expect(outcome).toEqual({ imported: 23, failed: [] });
 });
 
 it('replace mode deletes the existing rows first, carrying on past a failed delete', async () => {
@@ -58,25 +58,22 @@ it('replace mode still imports when the existing rows cannot be loaded', async (
   svc.createTransaction.mockResolvedValue({} as never);
   const { result } = setup(() => Promise.reject(new Error('offline')));
 
-  await act(() => result.current.handleBulkImport([row(0)], 'replace'));
+  const outcome = await act(() => result.current.handleBulkImport([row(0)], 'replace'));
 
   expect(svc.deleteTransaction).not.toHaveBeenCalled();
-  expect(toastMock.success).toHaveBeenCalled();
+  expect(outcome).toEqual({ imported: 1, failed: [] });
 });
 
-it('counts failed rows and reports them together', async () => {
+it('returns which rows failed, and why', async () => {
   svc.createTransaction
     .mockResolvedValueOnce({} as never)
     .mockRejectedValueOnce(new Error('bad category'))
     .mockRejectedValueOnce({});
   const { result } = setup();
 
-  await act(() => result.current.handleBulkImport([row(0), row(1), row(2)], 'append'));
+  const outcome = await act(() => result.current.handleBulkImport([row(0), row(1), row(2)], 'append'));
 
-  expect(toastMock.error).toHaveBeenCalledWith(
-    'Imported 1 transactions with 2 errors. Check console for details.',
-    { duration: 5000 },
-  );
+  expect(outcome).toEqual({ imported: 1, failed: [{ index: 1, message: 'bad category' }, { index: 2, message: undefined }] });
   expect(toastMock.dismiss).toHaveBeenCalledWith('bulk-import');
 });
 
