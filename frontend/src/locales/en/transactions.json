@@ -254,7 +254,7 @@
       "note": "Changes here update the transaction record. To update the portfolio holding, visit the Portfolio page.",
       "noteHolding": "Saving updates the holding and this Life Wallet entry together.",
       "noteLot": "This buy shares its holding with other entries, so its amount and date are changed on Portfolio. Tags can be changed here.",
-      "noteUnlinked": "This older entry isn't linked to a holding. Saving also updates a holding of this symbol bought that day, if there is one; check it on Portfolio."
+      "noteUnlinked": "This older entry isn't linked to a holding, so saving changes only this entry. Change a holding on Portfolio."
     },
     "today": "Today",
     "yesterday": "Yesterday",
