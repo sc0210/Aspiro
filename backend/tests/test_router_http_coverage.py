@@ -96,6 +96,28 @@ async def test_report_endpoints_answer_for_an_empty_account(authenticated_client
     _ok(authenticated_client.get(f"{API}{path}"))
 
 
+# An unreadable date used to fall back to the default quietly: date_to=2026-11-31
+# answered 200 for a window running to today, and a bad date_from beside a good
+# date_to blamed the order of the two.
+@pytest.mark.parametrize("query", [
+    "date_from=2026-11-01&date_to=2026-11-31",
+    "date_from=2026-02-30&date_to=2026-02-28",
+    "date_from=last-month",
+])
+async def test_report_dates_that_are_not_dates_are_422(authenticated_client, seed_categories, query):
+    response = authenticated_client.get(f"{API}/reports/goals?{query}")
+    assert response.status_code == 422, response.text[:300]
+    assert "not a valid date" in response.text
+
+
+@pytest.mark.parametrize("query", [
+    "date_from=2026-11-01&date_to=2026-11-30",
+    "date_from=2026-11-01T00:00:00Z&date_to=2026-11-30T23:59:59%2B08:00",
+])
+async def test_report_dates_read_as_days(authenticated_client, seed_categories, query):
+    _ok(authenticated_client.get(f"{API}/reports/goals?{query}"))
+
+
 # ── Gamification ──────────────────────────────────────────────────────────────
 
 @pytest.mark.parametrize(("method", "path"), [
