@@ -246,6 +246,17 @@ class AttachmentService:
     )
     # 1,234 / 1234.50 / $1,234
     _MONEY = re.compile(r"(?<![\d.])(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{1,2}))?(?![\d])")
+    # Numbers that are never the total but share its line: an e-invoice prints
+    # "隨機碼 1234 總計 75", others a tax id. Cash handed over and change count
+    # only once a figure came before them: "總計(現金) 75" is the total.
+    _NOT_TOTAL = re.compile(
+        r"(?:隨機碼|統一編號|統編|賣方|買方)[^\d一-鿿]{0,5}\d+"
+        r"|(?<=[\d元])\s*(?:現金|找零).*"
+    )
+    # Tesseract can put spaces between Chinese characters ("總 計").
+    _CJK_GAP = re.compile(r"(?<=[一-鿿])[ \t\u3000]+(?=[一-鿿])")
+    # Headings an invoice prints where the shop name would be.
+    _INVOICE_HEADINGS = ("電子發票", "統一發票", "證明聯", "交易明細")
 
     def _parse_receipt_text(self, text: str) -> Dict[str, Any]:
         """Pull amount / merchant / date out of raw OCR text.
@@ -258,6 +269,7 @@ class AttachmentService:
         if not text or not text.strip():
             return self._empty_receipt("No text could be read from this file")
 
+        text = self._CJK_GAP.sub("", text)
         lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
         amount = self._find_total(lines)
         txn_date = self._find_date(text)
@@ -303,27 +315,39 @@ class AttachmentService:
         return out
 
     def _find_total(self, lines: List[str]) -> Optional[float]:
-        """The largest number on a line that names a total.
+        """The largest number after the label on a line that names a total.
 
         Largest because receipts routinely print subtotal, tax and total in one
         block; the payable figure is the biggest of them. Lines that name no
         total are ignored entirely rather than mined for the largest number on
         the receipt — that would happily return a barcode or a phone number.
+        The same goes for what precedes the label, and for _NOT_TOTAL.
         """
         candidates: List[float] = []
         for line in lines:
             lowered = line.lower()
-            if any(k in lowered for k in self._TOTAL_KEYWORDS):
-                candidates.extend(v for v in self._money_on(line) if v > 0)
+            starts = [lowered.find(k) for k in self._TOTAL_KEYWORDS if k in lowered]
+            if starts:
+                after_label = self._NOT_TOTAL.sub(" ", lowered[min(starts):])
+                candidates.extend(v for v in self._money_on(after_label) if v > 0)
         return max(candidates) if candidates else None
 
     def _find_date(self, text: str) -> Optional[str]:
-        """First plausible date, normalised to ISO. Handles ROC years."""
+        """First plausible date, normalised to ISO. Handles ROC years and 年月日."""
         # 2026-08-15 / 2026/8/15
         m = re.search(r"(20\d{2})[/\-.](\d{1,2})[/\-.](\d{1,2})", text)
         if m:
             y, mo, d = (int(g) for g in m.groups())
             return self._iso(y, mo, d)
+
+        # 2026年8月15日 / 115年8月15日. All three markers are required, so an
+        # e-invoice's two-month period (115年07-08月) is not read as a day.
+        m = re.search(
+            r"(?<!\d)(20\d{2}|1\d{2})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日", text
+        )
+        if m:
+            y, mo, d = (int(g) for g in m.groups())
+            return self._iso(y if y >= 2000 else y + 1911, mo, d)
 
         # Republic-of-China year: 115/08/15 -> 2026-08-15. Bounded to 100-199
         # so it cannot swallow a 3-digit item code.
@@ -349,6 +373,8 @@ class AttachmentService:
         """
         for line in lines[:5]:
             if len(line) < 2 or len(line) > 40:
+                continue
+            if any(h in line for h in self._INVOICE_HEADINGS):
                 continue
             # Skip lines that are mostly digits/punctuation (dates, tax ids,
             # phone numbers, barcodes).
