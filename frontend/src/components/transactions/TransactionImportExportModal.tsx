@@ -22,6 +22,8 @@ import { downloadCsv } from '@/utils/downloadCsv';
 import { parseCsvNumber, parseCsvRows } from '@/utils/csvParse';
 import { businessToday } from '@/lib/portfolio/businessDate';
 import { toDateInputValue } from '@/utils/formatters';
+import { toBackendPaymentMethod } from '@/utils/paymentMethods';
+import type { TransactionImportResult } from '@/hooks/transactions/useTransactionImport';
 
 interface Transaction {
   id?: string;
@@ -39,7 +41,7 @@ interface Transaction {
 interface TransactionImportExportModalProps {
   transactions: Transaction[];
   onClose: () => void;
-  onImport: (transactions: Omit<Transaction, 'id'>[], mode: 'append' | 'replace') => Promise<void>;
+  onImport: (transactions: Omit<Transaction, 'id'>[], mode: 'append' | 'replace') => Promise<TransactionImportResult>;
 }
 
 type DatePreset = 'last30' | 'last90' | 'thisYear' | 'lastYear' | 'custom' | 'all';
@@ -183,7 +185,8 @@ export function TransactionImportExportModal({ transactions, onClose, onImport }
             break;
           case 'payment method':
           case 'paymentmethod':
-            row.paymentMethod = value || undefined;
+            // "信用卡" or "Credit Card" → credit_card; the server refuses a row with any other text.
+            row.paymentMethod = toBackendPaymentMethod(value);
             break;
           case 'tags':
             // The template separates tags with ";", our own export with ",".
@@ -240,7 +243,8 @@ export function TransactionImportExportModal({ transactions, onClose, onImport }
         return;
       }
 
-      valid.push(row);
+      // Optional in the file, but the server needs one.
+      valid.push({ ...row, description: row.description || row.subcategory || row.category });
     });
 
     return { valid, errors };
@@ -321,7 +325,22 @@ export function TransactionImportExportModal({ transactions, onClose, onImport }
   const runImport = async () => {
     try {
       setIsImporting(true);
-      await onImport(importPreview as unknown as Omit<Transaction, 'id'>[], importMode);
+      const { imported, failed } = await onImport(importPreview as unknown as Omit<Transaction, 'id'>[], importMode);
+
+      if (failed.length > 0) {
+        // Keep only the refused rows, so importing again neither repeats the saved
+        // ones nor (in replace mode) deletes them.
+        setImportErrors(failed.map(({ index, message }) => t('transactions:importExport.rowErrors.saveFailed', {
+          date: importPreview[index].date,
+          description: importPreview[index].description,
+          message: message || t('transactions:importExport.toast.unknownError'),
+        })));
+        setImportPreview(failed.map(({ index }) => importPreview[index]));
+        setDuplicateIndices(new Set());
+        setImportMode('append');
+        toast.error(t('transactions:importExport.toast.partialImport', { done: imported, total: importPreview.length, failed: failed.length }));
+        return;
+      }
 
       if (importMode === 'replace') {
         toast.success(t('transactions:importExport.toast.replaced', { count: importPreview.length }));

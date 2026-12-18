@@ -6,6 +6,12 @@ import { transactionService } from '@/services/transactionService';
 import { log } from '@/utils/logger';
 import toast from 'react-hot-toast';
 
+export interface TransactionImportResult {
+  imported: number;
+  /** Rows the server refused: `index` is the row's place in the list passed in. */
+  failed: Array<{ index: number; message?: string }>;
+}
+
 /**
  * Manages import/export modal visibility and the bulk import logic.
  *
@@ -19,10 +25,8 @@ export function useTransactionImport(
   const queryClient = useQueryClient();
   const [showImportExport, setShowImportExport] = useState(false);
 
-  const handleBulkImport = async (transactions: Record<string, unknown>[], mode: 'append' | 'replace') => {
-    let successCount = 0;
-    let errorCount = 0;
-    const errors: Array<{ date: string; error: string }> = [];
+  const handleBulkImport = async (transactions: Record<string, unknown>[], mode: 'append' | 'replace'): Promise<TransactionImportResult> => {
+    const failed: TransactionImportResult['failed'] = [];
 
     // If replace mode, delete all existing transactions first
     if (mode === 'replace') {
@@ -69,13 +73,9 @@ export function useTransactionImport(
       );
 
       results.forEach((result, j) => {
-        if (result.status === 'fulfilled') {
-          successCount++;
-        } else {
-          errorCount++;
-          const error = result.reason;
-          errors.push({ date: batch[j].date as string, error: error?.message || 'Unknown error' });
-          log.error(`Failed to import transaction for ${batch[j].date as string}`, error, 'TransactionsPage');
+        if (result.status === 'rejected') {
+          failed.push({ index: i + j, message: result.reason?.message });
+          log.error(`Failed to import transaction for ${batch[j].date as string}`, result.reason, 'TransactionsPage');
         }
       });
     }
@@ -85,15 +85,8 @@ export function useTransactionImport(
 
     toast.dismiss('bulk-import');
 
-    if (errorCount === 0) {
-      toast.success(`Successfully imported ${successCount} transactions!`);
-    } else {
-      toast.error(
-        `Imported ${successCount} transactions with ${errorCount} errors. Check console for details.`,
-        { duration: 5000 },
-      );
-      log.error('Import errors', errors, 'TransactionsPage');
-    }
+    // The modal tells the user how it went; it has the rows on screen.
+    return { imported: transactions.length - failed.length, failed };
   };
 
   return { showImportExport, setShowImportExport, handleBulkImport };

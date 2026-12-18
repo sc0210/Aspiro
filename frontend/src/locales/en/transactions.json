@@ -382,7 +382,8 @@
       "typeRequired": "Row {{row}}: Type is required",
       "typeInvalid": "Row {{row}}: Type must be \"income\", \"expense\", or \"transfer\"",
       "amountInvalid": "Row {{row}}: Amount must be a positive number",
-      "categoryRequired": "Row {{row}}: Category is required"
+      "categoryRequired": "Row {{row}}: Category is required",
+      "saveFailed": "{{date}} {{description}}: {{message}}"
     },
     "toast": {
       "exported": "Transactions exported to CSV",
@@ -398,6 +399,7 @@
       "replaced_other": "Replaced all transactions with {{count}} new transactions",
       "imported_one": "Imported {{count}} transaction",
       "imported_other": "Imported {{count}} transactions",
+      "partialImport": "Imported {{done}} of {{total}} transactions — {{failed}} failed",
       "importFailed": "Import failed: {{message}}",
       "unknownError": "Unknown error"
     }

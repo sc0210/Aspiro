@@ -31,7 +31,7 @@ i18n.use(initReactI18next).init({
 });
 
 const importFile = async (lines: string[], button: RegExp, errorShown?: RegExp) => {
-  const onImport = jest.fn().mockResolvedValue(undefined);
+  const onImport = jest.fn().mockResolvedValue({ imported: 1, failed: [] });
   render(
     <I18nextProvider i18n={i18n}>
       <TransactionImportExportModal transactions={[]} onClose={jest.fn()} onImport={onImport} />
@@ -73,6 +73,19 @@ describe('TransactionImportExportModal imported values', () => {
     );
     expect(rows.map((r: { tags: string[] }) => r.tags)).toEqual([['work', 'meals'], ['trip', 'kyoto']]);
   });
+
+  it('turns payment methods into the values the server accepts, and drops one it has no name for', async () => {
+    const rows = await importFile(
+      [HEADER, ...['信用卡', 'Cash', 'line_pay', 'IOU'].map((pm) => `2026-10-01,expense,80,TWD,Food,Lunch,${pm},`)],
+      /Import 4 Transactions/,
+    );
+    expect(rows.map((r: { paymentMethod?: string }) => r.paymentMethod)).toEqual(['credit_card', 'cash', 'line_pay', undefined]);
+  });
+
+  it('describes a row that has no description by its category', async () => {
+    const rows = await importFile([HEADER, '2026-10-01,expense,80,TWD,Food,,Cash,'], /Import 1 Transaction\b/);
+    expect(rows[0].description).toBe('Food');
+  });
 });
 
 describe('TransactionImportExportModal template', () => {
@@ -84,5 +97,19 @@ describe('TransactionImportExportModal template', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: txEn.importExport.downloadTemplate }));
     expect(downloadCsv).toHaveBeenCalledWith(expect.stringContaining('午餐'), 'transactions_template.csv');
+  });
+
+  it('can be imported as downloaded: every payment method in it is one the server knows', async () => {
+    const { unmount } = render(
+      <I18nextProvider i18n={i18n}>
+        <TransactionImportExportModal transactions={[]} onClose={jest.fn()} onImport={jest.fn()} />
+      </I18nextProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: txEn.importExport.downloadTemplate }));
+    const template = (downloadCsv as jest.Mock).mock.calls.at(-1)[0] as string;
+    unmount();
+
+    const rows = await importFile(template.split('\n'), /Import 4 Transactions/);
+    expect(rows.map((r: { paymentMethod?: string }) => r.paymentMethod)).toEqual(['credit_card', 'bank_transfer', 'cash', 'credit_card']);
   });
 });
