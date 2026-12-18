@@ -92,6 +92,25 @@ describe('ApiClient', () => {
       expect(mockGetSession).toHaveBeenCalledTimes(1);
     });
 
+    it('skips getSession for a token the SessionProvider already primed', async () => {
+      apiClient.primeSessionToken('primed-tok', 3600_000);
+
+      await apiClient.get('/a');
+
+      expect(mockGetSession).not.toHaveBeenCalled();
+      expect(mockFetch.mock.calls[0][1].headers['Authorization']).toBe('Bearer primed-tok');
+    });
+
+    it('looks the session up again once a primed token is due to refresh', async () => {
+      apiClient.primeSessionToken('stale-tok', 0);
+      mockGetSession.mockResolvedValue({ accessToken: 'fresh-tok', accessTokenExpiresIn: 3600_000 });
+
+      await apiClient.get('/a');
+
+      expect(mockGetSession).toHaveBeenCalledTimes(1);
+      expect(mockFetch.mock.calls[0][1].headers['Authorization']).toBe('Bearer fresh-tok');
+    });
+
     it('uses session token over internal accessToken', async () => {
       mockGetSession.mockResolvedValue({ accessToken: 'session-tok', accessTokenExpiresIn: 3600_000 });
       apiClient.setAccessToken('internal-tok');

@@ -31,6 +31,7 @@ export function ApiClientProvider({ children }: { children: React.ReactNode }) {
 
     if (session?.accessToken) {
       apiClient.setAccessToken(session.accessToken as string);
+      apiClient.primeSessionToken(session.accessToken as string, session.accessTokenExpiresIn);
       setTokenReady(true);
       logger.debug('Access token set from session', {
         hasToken: !!session.accessToken,

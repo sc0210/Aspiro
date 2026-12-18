@@ -142,6 +142,15 @@ class ApiClient {
   }
 
   /**
+   * Cache a session the SessionProvider already fetched, so a page's first queries
+   * skip their own /api/auth/session round-trip (~0.6 s through the tunnel).
+   */
+  primeSessionToken(token: string, expiresInMs?: number) {
+    this._cachedSessionToken = token;
+    this._cachedSessionExpiry = Date.now() + (expiresInMs ?? 2 * 60 * 1000);
+  }
+
+  /**
    * Clear access token and invalidate the session cache.
    */
   clearAccessToken() {
