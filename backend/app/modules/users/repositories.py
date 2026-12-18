@@ -47,7 +47,13 @@ class UserRepository:
             # Hash password if provided
             if 'password' in user_data:
                 user_data['hashed_password'] = security_utils.hash_password(user_data.pop('password'))
-            
+
+            # Stored as get_user_by_email looks it up. Registration lowercased
+            # first; the Google callback did not, so a mixed-case Google email was
+            # never found again and each later sign-in failed re-registering it.
+            if user_data.get('email'):
+                user_data['email'] = user_data['email'].lower()
+
             # Generate referral code
             user_data['referral_code'] = security_utils.generate_secure_token(8)
             
