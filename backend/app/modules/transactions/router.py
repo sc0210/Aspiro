@@ -66,165 +66,9 @@ from .schemas import (
 )
 from .models import TransactionType, TransactionWalletType
 from app.common.schemas import ApiResponse
-import re as _re
 from app.utils.datetime_helpers import business_today
 
 router = APIRouter(tags=["transactions"])
-
-
-# ---------------------------------------------------------------------------
-# Portfolio ↔ Transaction sync helpers
-# ---------------------------------------------------------------------------
-
-def _parse_buy_description(description: str):
-    """Parse 'Buy SYMBOL ×QTY @ PRICE CURRENCY' → (symbol, qty, price, currency) or None."""
-    if not description:
-        return None
-    m = _re.match(r'^Buy\s+(\S+)\s+×([0-9.]+)\s+@\s+([0-9,.]+)\s+(\S+)', description.strip())
-    if not m:
-        return None
-    try:
-        return m.group(1), float(m.group(2)), float(m.group(3).replace(',', '')), m.group(4)
-    except (ValueError, IndexError):
-        return None
-
-
-async def _sync_portfolio_on_delete(transaction_obj) -> None:
-    """Soft-delete the matching PortfolioHolding when an investment purchase is deleted."""
-    if transaction_obj is None:
-        return
-    desc = getattr(transaction_obj, 'description', None) or ''
-    cat_obj = getattr(transaction_obj, 'category_obj', None)
-    cat_name = (getattr(cat_obj, 'name', '') or '').lower() if cat_obj else ''
-    if cat_name not in ('investment purchase', 'investment') and not desc.startswith('Buy '):
-        return
-    parsed = _parse_buy_description(desc)
-    if not parsed:
-        return
-    symbol, _qty, _price, _currency = parsed
-    tx_date = getattr(transaction_obj, 'transaction_date', None)
-    user_id = getattr(transaction_obj, 'user_id', None)
-    if not tx_date or not user_id:
-        return
-    try:
-        from sqlalchemy import and_, func, select as _sa_select
-        from app.modules.portfolio.models import PortfolioHolding
-        from app.core.database import get_db
-        from datetime import datetime, timezone
-        purchase_date_val = tx_date.date() if hasattr(tx_date, 'date') else tx_date
-        async for db in get_db():
-            try:
-                stmt = _sa_select(PortfolioHolding).where(
-                    and_(
-                        PortfolioHolding.user_id == user_id,
-                        PortfolioHolding.symbol == symbol.upper(),
-                        PortfolioHolding.is_active == True,
-                        func.date(PortfolioHolding.purchase_date) == purchase_date_val,
-                    )
-                ).limit(1)
-                result = await db.execute(stmt)
-                holding = result.scalar_one_or_none()
-                if holding:
-                    holding.is_active = False
-                    holding.updated_at = datetime.now(timezone.utc)
-                    await db.commit()
-                    from app.modules.portfolio.services import get_portfolio_service
-                    await get_portfolio_service(db).refresh_totals(holding.portfolio_id, holding.user_id)
-                    import logging as _logging
-                    _logging.getLogger(__name__).info(
-                        f"Portfolio sync: deactivated holding {holding.id} ({symbol}) on transaction delete"
-                    )
-            except Exception as inner_e:
-                import logging as _logging
-                _logging.getLogger(__name__).warning(f"Portfolio sync (delete) inner: {inner_e}")
-            break
-    except Exception as e:
-        import logging as _logging
-        _logging.getLogger(__name__).warning(f"Portfolio sync (delete) failed: {e}")
-
-
-async def _sync_portfolio_on_update(old_transaction_obj, new_transaction_obj) -> None:
-    """Update the matching PortfolioHolding when an investment purchase transaction is edited."""
-    if old_transaction_obj is None:
-        return
-    # A linked row's holding is known exactly, and only the holding may change its
-    # money (TransactionService.update_transaction refuses otherwise), so the
-    # symbol-and-date guess below must not touch it: on a lot of several buys it
-    # wrote this one buy's quantity onto the whole lot.
-    if getattr(old_transaction_obj, 'holding_id', None) is not None:
-        return
-    old_desc = getattr(old_transaction_obj, 'description', None) or ''
-    cat_obj = getattr(old_transaction_obj, 'category_obj', None)
-    cat_name = (getattr(cat_obj, 'name', '') or '').lower() if cat_obj else ''
-    if cat_name not in ('investment purchase', 'investment') and not old_desc.startswith('Buy '):
-        return
-    old_parsed = _parse_buy_description(old_desc)
-    if not old_parsed:
-        return
-    old_symbol = old_parsed[0]
-    new_desc = getattr(new_transaction_obj, 'description', None) or old_desc
-    new_parsed = _parse_buy_description(new_desc)
-    if not new_parsed:
-        return
-    new_symbol, new_qty, new_price, _new_currency = new_parsed
-    if old_symbol.upper() != new_symbol.upper():
-        return
-    old_tx_date = getattr(old_transaction_obj, 'transaction_date', None)
-    user_id = getattr(old_transaction_obj, 'user_id', None)
-    if not old_tx_date or not user_id:
-        return
-    new_tx_date = getattr(new_transaction_obj, 'transaction_date', None)
-    try:
-        from sqlalchemy import and_, func, select as _sa_select
-        from app.modules.portfolio.models import PortfolioHolding
-        from app.core.database import get_db
-        from datetime import datetime, timezone
-        from decimal import Decimal
-        purchase_date_val = old_tx_date.date() if hasattr(old_tx_date, 'date') else old_tx_date
-        async for db in get_db():
-            try:
-                stmt = _sa_select(PortfolioHolding).where(
-                    and_(
-                        PortfolioHolding.user_id == user_id,
-                        PortfolioHolding.symbol == new_symbol.upper(),
-                        PortfolioHolding.is_active == True,
-                        func.date(PortfolioHolding.purchase_date) == purchase_date_val,
-                    )
-                ).limit(1)
-                result = await db.execute(stmt)
-                holding = result.scalar_one_or_none()
-                if holding:
-                    holding.quantity = Decimal(str(new_qty))
-                    holding.average_cost = Decimal(str(new_price))
-                    holding.total_cost = holding.quantity * holding.average_cost
-                    holding.total_value = holding.quantity * holding.current_price
-                    holding.gain_loss = holding.total_value - holding.total_cost
-                    holding.gain_loss_percentage = (
-                        (holding.gain_loss / holding.total_cost) * Decimal('100')
-                        if holding.total_cost > 0 else Decimal('0')
-                    )
-                    if new_tx_date:
-                        new_date_dt = (
-                            new_tx_date if isinstance(new_tx_date, datetime)
-                            else datetime.combine(new_tx_date, datetime.min.time()).replace(tzinfo=timezone.utc)
-                        )
-                        holding.purchase_date = new_date_dt
-                    holding.updated_at = datetime.now(timezone.utc)
-                    await db.commit()
-                    from app.modules.portfolio.services import get_portfolio_service
-                    await get_portfolio_service(db).refresh_totals(holding.portfolio_id, holding.user_id)
-                    import logging as _logging
-                    _logging.getLogger(__name__).info(
-                        f"Portfolio sync: updated holding {holding.id} ({new_symbol}) "
-                        f"qty={new_qty} avg_cost={new_price}"
-                    )
-            except Exception as inner_e:
-                import logging as _logging
-                _logging.getLogger(__name__).warning(f"Portfolio sync (update) inner: {inner_e}")
-            break
-    except Exception as e:
-        import logging as _logging
-        _logging.getLogger(__name__).warning(f"Portfolio sync (update) failed: {e}")
 
 
 # Transaction CRUD endpoints
@@ -1366,19 +1210,6 @@ async def update_transaction(
 ):
     """Update a transaction (supports both demo and authenticated modes)"""
     try:
-        # Get old transaction data before update for the portfolio sync below
-        old_transaction_data = None
-        if current_user:
-            try:
-                old_transaction_data = await transaction_service.get_transaction(
-                    transaction_id, current_user.id
-                )
-            except Exception as _pre_fetch_err:
-                import logging as _log
-                _log.getLogger(__name__).debug(
-                    "Pre-update transaction fetch failed (non-fatal): %s", _pre_fetch_err
-                )
-
         if current_user is None:
             # Demo mode - use demo service
             transaction = await demo_transaction_service.update_transaction(
@@ -1389,11 +1220,6 @@ async def update_transaction(
             transaction = await transaction_service.update_transaction(
                 transaction_id, current_user.id, transaction_data
             )
-
-
-            # Sync portfolio holding if this was an investment purchase
-            if transaction and old_transaction_data:
-                await _sync_portfolio_on_update(old_transaction_data, transaction)
 
         if not transaction:
             raise HTTPException(status_code=404, detail="Transaction not found")
@@ -1416,19 +1242,6 @@ async def delete_transaction(
     transaction_id: str = Path(..., description="Transaction ID"),
 ):
     """Delete a transaction (supports both demo and authenticated modes)"""
-    # Get transaction data before deletion for the portfolio sync below
-    transaction_data = None
-    if current_user:
-        try:
-            transaction_data = await transaction_service.get_transaction(
-                transaction_id, current_user.id
-            )
-        except Exception as _pre_delete_err:
-            import logging as _log
-            _log.getLogger(__name__).debug(
-                "Pre-delete transaction fetch failed (non-fatal): %s", _pre_delete_err
-            )
-
     if current_user is None:
         # Demo mode - use demo service
         success = await demo_transaction_service.delete_transaction(transaction_id)
@@ -1437,11 +1250,6 @@ async def delete_transaction(
         success = await transaction_service.delete_transaction(
             transaction_id, current_user.id
         )
-
-
-        # Sync portfolio holding if this was an investment purchase
-        if success and transaction_data:
-            await _sync_portfolio_on_delete(transaction_data)
 
     if not success:
         raise HTTPException(status_code=404, detail="Transaction not found")
