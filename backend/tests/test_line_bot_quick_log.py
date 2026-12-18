@@ -80,6 +80,19 @@ def test_ignores_chat(text):
         ("飯店", False, "Travel"),       # longest keyword wins over "飯"
         ("steam", False, "Entertainment"),  # not "tea"
         ("business lunch", False, "Dining"),  # not "bus"
+        # An English keyword only as a whole word, with no better match to outrank it.
+        ("business cards", False, "Others"),  # not "bus"
+        ("ketchup", False, "Others"),         # not "etc"
+        ("training shoes", False, "Shopping"),  # not "train"
+        ("parent gift", False, "Gift"),       # not "rent"
+        ("facebook ads", False, "Others"),    # not "book"
+        # Plurals, and words that touch a digit or Chinese, still match.
+        ("buses", False, "Transportation"),
+        ("movies", False, "Entertainment"),
+        ("bus307", False, "Transportation"),
+        ("uber竹北", False, "Transportation"),
+        ("gasoline", False, "Transportation"),
+        ("textbook", False, "Education"),
         ("薪水", True, "Salary"),
         ("年終", True, "Bonus"),
         ("美甲", False, "Shopping"),     # beauty is a detail under Shopping, not its own category
@@ -125,6 +138,9 @@ def test_guesses_category(description, is_income, expected):
         ("計程車", "Transportation", "Taxi"),
         ("小黃去火車站", "Transportation", "Taxi"),  # a tie goes to Taxi
         ("加油", "Transportation", "Fuel"),
+        ("gasoline", "Transportation", "Fuel"),
+        ("flights", "Travel", "Flights"),
+        ("bus307", "Transportation", "Public Transit"),
         ("中油", "Transportation", "Fuel"),
         ("剪頭髮", "Shopping", "Beauty"),
         ("AI工具-Claude", "Shopping", "Subscriptions"),
