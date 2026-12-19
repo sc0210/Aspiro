@@ -27,7 +27,7 @@ def data_of(r, code=200):
 
 
 @pytest.mark.parametrize("method,path", [
-    ("get", "/"), ("get", f"/{uuid.uuid4()}"), ("post", "/mark-all-read"),
+    ("get", "/"), ("get", "/00000000-0000-4000-8000-000000000001"), ("post", "/mark-all-read"),
     ("get", "/preferences"),
 ])
 async def test_anonymous_callers_are_refused(client, method, path):

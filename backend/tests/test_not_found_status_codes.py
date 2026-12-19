@@ -22,8 +22,8 @@ async def admin_client(authenticated_client, async_session, test_user):
 
 
 @pytest.mark.parametrize("path,body", [
-    (f"/api/v1/transactions/{uuid.uuid4()}", {"description": "x"}),
-    (f"/api/v1/transactions/recurring/{uuid.uuid4()}", {"description": "x"}),
+    ("/api/v1/transactions/00000000-0000-4000-8000-000000000001", {"description": "x"}),
+    ("/api/v1/transactions/recurring/00000000-0000-4000-8000-000000000001", {"description": "x"}),
 ])
 async def test_updating_a_missing_row_is_404(authenticated_client, path, body):
     r = authenticated_client.put(path, json=body)

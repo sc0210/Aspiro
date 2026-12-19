@@ -5,7 +5,7 @@ Supports Asian payment methods, multi-currency, and comprehensive transaction tr
 
 from datetime import datetime, date
 from decimal import Decimal
-from typing import Optional, List, Dict, Any
+from typing import TYPE_CHECKING, Optional, List, Dict, Any
 from sqlalchemy import (
     String,
     Text,
@@ -28,6 +28,10 @@ import enum
 import uuid
 
 from app.database.base import BaseModel
+
+if TYPE_CHECKING:  # names used only in Mapped["..."] annotations
+    from app.modules.loans.models import DebtAccount
+    from app.modules.users.models import User
 
 
 class TransactionType(str, enum.Enum):

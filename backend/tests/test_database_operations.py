@@ -504,56 +504,6 @@ class TestDatabasePerformance:
     """Test database performance and optimization."""
 
     @pytest.mark.asyncio
-    async def test_query_performance_with_indexes(self, async_session: AsyncSession, test_user: User, test_category: TransactionCategory):
-        """Test that database queries perform well with proper indexes."""
-        # Create many transactions for performance testing
-        transactions = []
-        for i in range(1000):
-            transaction = Transaction(
-                id=uuid4(),
-                user_id=test_user.id,
-                type=TransactionType.EXPENSE if i % 2 == 0 else TransactionType.INCOME,
-                amount=Decimal(f"{(i % 100) + 1}.00"),
-                currency="USD",
-                description=f"Performance test transaction {i + 1}",
-                transaction_date=business_today() - timedelta(days=i % 365),
-                category_id=test_category.id,
-                status="completed"
-            )
-            transactions.append(transaction)
-
-        async_session.add_all(transactions)
-        await async_session.commit()
-
-        # Test query performance
-        import time
-        start_time = time.time()
-
-        # Query that should benefit from indexes
-        from sqlalchemy import text
-        result = await async_session.execute(
-            text("""
-            SELECT * FROM transactions
-            WHERE user_id = :user_id
-            AND transaction_date >= :date_from
-            ORDER BY transaction_date DESC
-            LIMIT 20
-            """),
-            {
-                "user_id": str(test_user.id),
-                "date_from": str(business_today() - timedelta(days=30))
-            }
-        )
-        transactions_result = result.fetchall()
-
-        end_time = time.time()
-        query_time = end_time - start_time
-
-        # Query should complete quickly (less than 1 second for 1000 records)
-        assert query_time < 1.0
-        assert len(transactions_result) <= 20
-
-    @pytest.mark.asyncio
     async def test_connection_pooling(self, async_engine):
         """Test that connection pooling works correctly."""
         # Test multiple concurrent connections

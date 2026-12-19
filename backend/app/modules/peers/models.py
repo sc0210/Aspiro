@@ -14,7 +14,7 @@ import enum
 import uuid
 from datetime import date
 from decimal import Decimal
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
 
 from sqlalchemy import (
     Boolean,
@@ -31,6 +31,9 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from ...database.base import BaseModel
+
+if TYPE_CHECKING:  # names used only in Mapped["..."] annotations
+    from app.modules.users.models import User
 
 
 class PeerStatus(str, enum.Enum):

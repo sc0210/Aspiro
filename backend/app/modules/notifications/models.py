@@ -14,11 +14,14 @@ def _utc_aware(dt: datetime) -> datetime:
     if dt.tzinfo is None:
         return dt.replace(tzinfo=timezone.utc)
     return dt
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
 from sqlalchemy import String, Text, DateTime, Boolean, ForeignKey, Index, Enum as SQLEnum
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.dialects.postgresql import UUID
 from ...database.base import BaseModel, JSONType
+
+if TYPE_CHECKING:  # names used only in Mapped["..."] annotations
+    from app.modules.users.models import User
 import enum
 
 
