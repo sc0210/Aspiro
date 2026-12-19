@@ -71,6 +71,8 @@ export function paceVsLastMonth(spent: number, lastMonthToDate: number): number 
  * between the previous due date and this one, so a late payment for last cycle
  * does not count for this one. A due date already passed unpaid is not
  * chased: someone who never records loan payments would see every loan overdue.
+ * The payment-due reminder (backend loans/reminders.py) skips a paid loan by
+ * the same rule; change both together.
  */
 export function loanDue(dueDay: number, lastPayment: string | null | undefined, today = new Date()) {
     const y = today.getFullYear();
