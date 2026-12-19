@@ -33,7 +33,10 @@ export function usePortfolio() {
     },
     enabled: isAuthenticated || isDemoMode,
     staleTime: isDemoMode ? 1000 * 60 * 60 : 1000 * 60 * 5,
-    refetchOnMount: 'always',
+    // Fresh on each visit, but not once per component: 'always' refetched /portfolio
+    // for every consumer mounting on one page (the dashboard fetched it twice).
+    // ('always', not true: true would wait out the 5-minute staleTime.)
+    refetchOnMount: (query) => (Date.now() - query.state.dataUpdatedAt > 30_000 ? 'always' : false),
     refetchOnWindowFocus: !isDemoMode,
   });
 
