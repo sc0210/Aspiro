@@ -541,6 +541,11 @@ class TransactionRepository:
             updated_transaction = result.scalar_one_or_none()
             if updated_transaction:
                 await self.db.refresh(updated_transaction, ["category_obj"])
+                if updated_transaction.category_obj is not None:
+                    # TransactionResponse serializes the category's subcategories
+                    # too; left unloaded, reading them lazily there fails outside
+                    # the async context.
+                    await self.db.refresh(updated_transaction.category_obj, ["subcategories"])
 
             return updated_transaction
         except Exception as e:

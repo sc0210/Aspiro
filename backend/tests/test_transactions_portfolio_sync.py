@@ -1,187 +1,112 @@
-"""Editing/deleting a 'Buy …' expense must follow through to its holding."""
+"""Editing or deleting a ledger row never reaches into a portfolio holding.
+
+The holding is the only owner of its own figures (portfolio routers): a linked
+buy leg changes or goes only through its holding, which takes the position
+lock, refuses a lot already partly sold and withdraws every linked leg.
+
+The transactions router used to guess a holding from an unlinked row that read
+"Buy SYMBOL ×QTY @ PRICE CUR" (same symbol, same purchase day) and then, in a
+session of its own, deactivate that holding on delete, or write the one buy's
+quantity and price onto it on any edit, a notes change included.
+
+Harm when broken: deleting a stray or re-imported "Buy" row makes a real lot
+vanish while its own cash leg stays spent, and editing one shrinks a lot of
+several buys to that single buy's quantity.
+"""
 
 from datetime import date, datetime, timezone
 from decimal import Decimal
-from types import SimpleNamespace
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import patch
 from uuid import uuid4
 
+import httpx
 import pytest
+import pytest_asyncio
+from sqlalchemy import select
 
-from app.modules.transactions.router import (
-    _parse_buy_description,
-    _sync_portfolio_on_delete,
-    _sync_portfolio_on_update,
-)
+from app.modules.portfolio.models import HoldingWalletType, Portfolio, PortfolioHolding
+from app.modules.transactions.models import Transaction, TransactionType, TransactionWalletType
 
-pytestmark = pytest.mark.unit
+pytestmark = [pytest.mark.asyncio, pytest.mark.api]
 
 D = Decimal
-UID = uuid4()
-DESC = "Buy 0050 ×10 @ 150.5 TWD"
+BUY_DAY = datetime(2026, 3, 5, tzinfo=timezone.utc)
 
 
-def txn(desc=DESC, cat=None, when=datetime(2026, 3, 5, tzinfo=timezone.utc), user=UID):
-    return SimpleNamespace(
-        description=desc, transaction_date=when, user_id=user,
-        category_obj=SimpleNamespace(name=cat) if cat else None)
+@pytest_asyncio.fixture
+async def lot_and_stray_row(async_session, test_user, test_category):
+    """A 30-unit 0050 lot bought on BUY_DAY, and an unlinked expense that reads
+    like one of its buys (a legacy or re-imported row): ids only."""
+    portfolio = Portfolio(id=uuid4(), user_id=test_user.id, name="P", currency="TWD", is_active=True)
+    async_session.add(portfolio)
+    await async_session.flush()
+    holding = PortfolioHolding(
+        id=uuid4(), portfolio_id=portfolio.id, user_id=test_user.id, symbol="0050",
+        name="Yuanta Taiwan 50", type="etf", exchange="TWSE", currency="TWD", market="TW",
+        wallet_type=HoldingWalletType.PORTFOLIO, quantity=D("30"), average_cost=D("140"),
+        current_price=D("150"), total_cost=D("4200"), total_value=D("4500"),
+        gain_loss=D("300"), gain_loss_percentage=D("7.14"), is_active=True,
+        purchase_date=BUY_DAY,
+    )
+    row = Transaction(
+        id=uuid4(), user_id=test_user.id, type=TransactionType.EXPENSE,
+        wallet_type=TransactionWalletType.LIFE, amount=D("1500"), currency="TWD",
+        description="Buy 0050 ×10 @ 150.00 TWD", transaction_date=date(2026, 3, 5),
+        category_id=test_category.id,
+    )
+    async_session.add_all([holding, row])
+    await async_session.commit()
+    return holding.id, row.id
 
 
-def holding():
-    return SimpleNamespace(
-        id=uuid4(), is_active=True, updated_at=None, quantity=D("1"), average_cost=D("1"),
-        current_price=D("200"), total_cost=D("1"), total_value=D("1"), gain_loss=D("0"),
-        gain_loss_percentage=D("0"), purchase_date=None)
+@pytest_asyncio.fixture
+async def api(async_session, test_user, override_get_async_session):
+    from app.core.database import get_async_session, get_db
+    from app.main import app
+    from app.modules.users.dependencies import get_current_active_user, get_optional_current_user
+
+    app.dependency_overrides[get_current_active_user] = lambda: test_user
+    app.dependency_overrides[get_optional_current_user] = lambda: test_user
+    app.dependency_overrides[get_async_session] = override_get_async_session
+    app.dependency_overrides[get_db] = override_get_async_session
+
+    async def same_session():
+        yield async_session
+
+    # Anything that opens its own session reaches this test's database, so a
+    # write to the holding from outside the request would show up here.
+    with patch("app.core.database.get_db", same_session):
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as c:
+            yield c
+    app.dependency_overrides.clear()
 
 
-def fake_db(found=None, execute_exc=None):
-    db = MagicMock()
-    result = MagicMock()
-    result.scalar_one_or_none.return_value = found
-    db.execute = AsyncMock(side_effect=execute_exc) if execute_exc else AsyncMock(return_value=result)
-    db.commit = AsyncMock()
-
-    async def gen():
-        yield db
-    return db, patch("app.core.database.get_db", side_effect=gen)
+async def _holding(async_session, holding_id):
+    async_session.expire_all()
+    return (await async_session.execute(
+        select(PortfolioHolding).where(PortfolioHolding.id == holding_id)
+    )).scalar_one()
 
 
-class TestParseBuyDescription:
-    @pytest.mark.parametrize("desc,expected", [
-        (DESC, ("0050", 10.0, 150.5, "TWD")),
-        ("Buy VT ×2.5 @ 1,234.50 USD (note)", ("VT", 2.5, 1234.5, "USD")),
-        ("  Buy BTC-USD ×0.1 @ 60000 USD  ", ("BTC-USD", 0.1, 60000.0, "USD")),
-    ])
-    def test_parses(self, desc, expected):
-        assert _parse_buy_description(desc) == expected
+async def test_editing_the_row_leaves_the_lot_alone(api, async_session, lot_and_stray_row):
+    holding_id, row_id = lot_and_stray_row
 
-    @pytest.mark.parametrize("desc", ["", None, "Sell 0050 ×1 @ 1 TWD", "Buy 0050", "Buy 0050 x10 @ 1 TWD"])
-    def test_rejects(self, desc):
-        assert _parse_buy_description(desc) is None
+    r = await api.put(f"/api/v1/transactions/{row_id}", json={"notes": "moved to the right category"})
 
-    def test_malformed_number_is_none_not_error(self):
-        assert _parse_buy_description("Buy A ×1.2.3 @ 5 TWD") is None
+    assert r.status_code == 200, r.text
+    holding = await _holding(async_session, holding_id)
+    assert (holding.quantity, holding.average_cost) == (D("30"), D("140"))
+    assert holding.is_active is True
 
 
-@pytest.mark.asyncio
-class TestOnDelete:
-    async def test_deactivates_the_matching_holding(self):
-        h = holding()
-        db, p = fake_db(h)
-        with p:
-            await _sync_portfolio_on_delete(txn())
-        assert h.is_active is False and h.updated_at is not None
-        db.commit.assert_awaited_once()
+async def test_deleting_the_row_leaves_the_lot_alone(api, async_session, lot_and_stray_row):
+    holding_id, row_id = lot_and_stray_row
 
-    async def test_category_alone_is_not_enough_the_text_must_still_parse(self):
-        h = holding()
-        _, p = fake_db(h)
-        with p as get_db:
-            await _sync_portfolio_on_delete(txn(desc="Index fund top-up", cat="Investment Purchase"))
-        get_db.assert_not_called()
-        assert h.is_active is True
+    r = await api.delete(f"/api/v1/transactions/{row_id}")
 
-    async def test_no_match_commits_nothing(self):
-        db, p = fake_db(None)
-        with p:
-            await _sync_portfolio_on_delete(txn())
-        db.commit.assert_not_awaited()
-
-    @pytest.mark.parametrize("t", [
-        None,
-        txn(desc="Lunch"),
-        txn(desc="Lunch", cat="Food"),
-        txn(desc="Buy nonsense"),
-        txn(when=None),
-        txn(user=None),
-    ])
-    async def test_ineligible_transactions_never_open_a_session(self, t):
-        db, p = fake_db(holding())
-        with p as get_db:
-            await _sync_portfolio_on_delete(t)
-        get_db.assert_not_called()
-
-    async def test_date_only_values_are_accepted(self):
-        h = holding()
-        _, p = fake_db(h)
-        with p:
-            await _sync_portfolio_on_delete(txn(when=date(2026, 3, 5)))
-        assert h.is_active is False
-
-    async def test_database_errors_are_swallowed(self):
-        _, p = fake_db(execute_exc=RuntimeError("boom"))
-        with p:
-            await _sync_portfolio_on_delete(txn())  # must not raise
-
-    async def test_session_acquisition_errors_are_swallowed(self):
-        with patch("app.core.database.get_db", side_effect=RuntimeError("no pool")):
-            await _sync_portfolio_on_delete(txn())
-
-
-@pytest.mark.asyncio
-class TestOnUpdate:
-    async def test_recomputes_cost_value_and_gain(self):
-        h = holding()
-        db, p = fake_db(h)
-        new = txn("Buy 0050 ×20 @ 100 TWD", when=datetime(2026, 4, 1, tzinfo=timezone.utc))
-        with p:
-            await _sync_portfolio_on_update(txn(), new)
-        assert (h.quantity, h.average_cost) == (D("20"), D("100"))
-        assert h.total_cost == D("2000") and h.total_value == D("4000")
-        assert h.gain_loss == D("2000") and h.gain_loss_percentage == D("100")
-        assert h.purchase_date == datetime(2026, 4, 1, tzinfo=timezone.utc)
-        db.commit.assert_awaited_once()
-
-    async def test_date_only_new_date_becomes_utc_midnight(self):
-        h = holding()
-        _, p = fake_db(h)
-        with p:
-            await _sync_portfolio_on_update(txn(), txn("Buy 0050 ×1 @ 1 TWD", when=date(2026, 4, 1)))
-        assert h.purchase_date == datetime(2026, 4, 1, tzinfo=timezone.utc)
-
-    async def test_missing_new_date_keeps_purchase_date(self):
-        h = holding()
-        _, p = fake_db(h)
-        with p:
-            await _sync_portfolio_on_update(txn(), txn("Buy 0050 ×1 @ 1 TWD", when=None))
-        assert h.purchase_date is None
-
-    async def test_zero_cost_gives_zero_percent_not_division_error(self):
-        h = holding()
-        _, p = fake_db(h)
-        with p:
-            await _sync_portfolio_on_update(txn(), txn("Buy 0050 ×1 @ 0 TWD"))
-        assert h.gain_loss_percentage == D("0")
-
-    async def test_new_description_falls_back_to_old(self):
-        h = holding()
-        _, p = fake_db(h)
-        with p:
-            await _sync_portfolio_on_update(txn(), SimpleNamespace(description=None, transaction_date=None))
-        assert h.quantity == D("10")
-
-    @pytest.mark.parametrize("old,new", [
-        (None, txn()),
-        (txn(desc="Lunch"), txn()),
-        (txn(desc="Buy nonsense"), txn()),
-        (txn(), txn("Buy nonsense")),
-        (txn(), txn("Buy VT ×1 @ 1 USD")),   # symbol changed: not this helper's job
-        (txn(when=None), txn()),
-        (txn(user=None), txn()),
-    ])
-    async def test_ineligible_edits_never_open_a_session(self, old, new):
-        _, p = fake_db(holding())
-        with p as get_db:
-            await _sync_portfolio_on_update(old, new)
-        get_db.assert_not_called()
-
-    async def test_no_match_and_errors_are_quiet(self):
-        db, p = fake_db(None)
-        with p:
-            await _sync_portfolio_on_update(txn(), txn())
-        db.commit.assert_not_awaited()
-        _, p = fake_db(execute_exc=RuntimeError("boom"))
-        with p:
-            await _sync_portfolio_on_update(txn(), txn())
-        with patch("app.core.database.get_db", side_effect=RuntimeError("x")):
-            await _sync_portfolio_on_update(txn(), txn())
+    assert r.status_code == 204, r.text
+    holding = await _holding(async_session, holding_id)
+    assert holding.is_active is True
+    assert holding.quantity == D("30")
+    row = (await async_session.execute(select(Transaction).where(Transaction.id == row_id))).scalar_one()
+    assert row.is_deleted is True

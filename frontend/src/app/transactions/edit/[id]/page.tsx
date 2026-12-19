@@ -903,7 +903,7 @@ export default function EditTransactionPage() {
                       ? t('transactions:form.investEdit.noteHolding', 'Saving updates the holding and this Life Wallet entry together.')
                       : investLink === 'lot'
                         ? t('transactions:form.investEdit.noteLot', 'This buy shares its holding with other entries, so its amount and date are changed on Portfolio. Tags can be changed here.')
-                        : t('transactions:form.investEdit.noteUnlinked', "This older entry isn't linked to a holding. Saving also updates a holding of this symbol bought that day, if there is one; check it on Portfolio.")}
+                        : t('transactions:form.investEdit.noteUnlinked', "This older entry isn't linked to a holding, so saving changes only this entry. Change a holding on Portfolio.")}
                     {investLink !== 'holding' && (
                       <>
                         {' '}
