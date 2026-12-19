@@ -76,7 +76,7 @@ export function TransactionList({ transactions, isLoading, isFetching, isSearchi
   const updateTransactionMutation = useUpdateTransaction();
   const bulkDeleteCancelRef = useRef(false);
   const wasSearchingRef = useRef(isSearching);
-  const { t } = useTranslation(['transactions']);
+  const { t, i18n } = useTranslation(['transactions']);
   const { isValueVisible } = usePrivacy();
   // mutateAsync is stable across renders; the object useMutation returns is not.
   const { mutateAsync: saveDayOrder } = useSetDayOrder();
@@ -116,7 +116,7 @@ export function TransactionList({ transactions, isLoading, isFetching, isSearchi
   const formatDate = (date: Date) => {
     const now = new Date();
     const diffInDays = Math.floor((now.getTime() - date.getTime()) / (1000 * 60 * 60 * 24));
-    const absoluteDate = date.toLocaleDateString(undefined, {
+    const absoluteDate = date.toLocaleDateString(i18n.language, {
       month: 'short',
       day: 'numeric',
       year: date.getFullYear() !== now.getFullYear() ? 'numeric' : undefined,
@@ -520,7 +520,7 @@ export function TransactionList({ transactions, isLoading, isFetching, isSearchi
                   <h2 className="text-sm font-bold text-gray-900 dark:text-white group-hover:text-primary-700 dark:group-hover:text-primary-300 transition-colors">
                     {formatDate(date)}
                     <span className="hidden sm:inline ml-2.5 text-xs font-medium text-gray-500 dark:text-gray-400 group-hover:text-gray-600 dark:group-hover:text-gray-300">
-                      {date.toLocaleDateString(undefined, { weekday: 'long' })}
+                      {date.toLocaleDateString(i18n.language, { weekday: 'long' })}
                     </span>
                     <span className="hidden sm:inline ml-2 px-2 py-0.5 text-xs font-semibold text-gray-600 dark:text-gray-400 bg-gray-100 dark:bg-gray-700 rounded-full group-hover:bg-primary-100 dark:group-hover:bg-primary-900/30 transition-all">
                       {t('transactions:list.transactionCount', { count: transactionCount })}

@@ -35,6 +35,7 @@ jest.mock('react-hot-toast', () => {
 jest.mock('react-i18next', () => ({
     initReactI18next: { type: '3rdParty', init: jest.fn() },
     useTranslation: () => ({
+        i18n: { language: 'en' },
         t: (key: string, opts?: Record<string, unknown>) =>
             typeof opts?.defaultValue === 'string' ? (opts.defaultValue as string) : key,
     }),

@@ -218,9 +218,9 @@ export function PayoffPlanner({ loans }: Props) {
                     <ResponsiveContainer width="100%" height="100%">
                         <LineChart data={rows} margin={{ top: 4, right: 8, bottom: 0, left: 0 }}>
                             <CartesianGrid strokeDasharray="3 3" stroke="currentColor" className="text-gray-200 dark:text-gray-700" />
-                            <XAxis dataKey="m" type="number" allowDecimals={false} domain={[0, 'dataMax']} ticks={yearTicks} tickFormatter={(m: number) => (yearTicks ? `${m / 12}y` : `${m}m`)}
+                            <XAxis dataKey="m" type="number" allowDecimals={false} domain={[0, 'dataMax']} ticks={yearTicks} tickFormatter={(m: number) => (yearTicks ? t('planner.years', { count: m / 12 }) : t('planner.months', { count: m }))}
                                 tick={{ fontSize: 11 }} stroke="#9ca3af" />
-                            <YAxis width={isValueVisible ? 64 : 8} tick={isValueVisible ? { fontSize: 11 } : false} stroke="#9ca3af"
+                            <YAxis width={isValueVisible ? 80 : 8} tick={isValueVisible ? { fontSize: 11 } : false} stroke="#9ca3af"
                                 tickFormatter={(v: number) => formatCurrency(v, currency, { precision: 0, compact: true })} />
                             <Tooltip
                                 formatter={(v: number, key: string) => [fmt(v), key === 'plan' ? t('planner.plan') : t('planner.minimums')]}

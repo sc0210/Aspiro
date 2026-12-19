@@ -16,8 +16,8 @@ interface Props {
 
 const fmt = (value: number, currency = 'TWD') => formatCurrency(value, currency, { precision: 0 });
 
-function fmtDate(dateStr: string) {
-  return new Date(dateStr).toLocaleDateString(undefined, {
+function fmtDate(dateStr: string, locale: string) {
+  return new Date(dateStr).toLocaleDateString(locale, {
     year: 'numeric',
     month: 'short',
     day: 'numeric',
@@ -28,7 +28,7 @@ export function LoanPaymentHistory({ loanId, currency }: Props) {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<LoanPaymentRecord | null>(null);
   const [deleting, setDeleting] = useState<LoanPaymentRecord | null>(null);
-  const { t } = useTranslation('loans');
+  const { t, i18n } = useTranslation('loans');
   const { payments, isLoading } = usePaymentHistory(open ? loanId : null);
   const deletePayment = useDeletePayment();
 
@@ -64,7 +64,7 @@ export function LoanPaymentHistory({ loanId, currency }: Props) {
                   {payments.map(p => (
                     <tr key={p.transaction_id} className="bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700/30 transition-colors">
                       <td className="px-3 py-2 text-gray-700 dark:text-gray-300 whitespace-nowrap">
-                        {fmtDate(p.payment_date)}
+                        {fmtDate(p.payment_date, i18n.language)}
                       </td>
                       <td className="px-3 py-2 text-right text-gray-900 dark:text-white font-medium whitespace-nowrap">
                         {fmt(Number(p.total_amount), currency)}

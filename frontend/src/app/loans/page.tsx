@@ -39,16 +39,16 @@ function fmt(value: number, currency = 'TWD') {
   return formatCurrency(value, currency, { precision: 0 });
 }
 
-function fmtDate(dateStr: string | null) {
+function fmtDate(dateStr: string | null, locale: string) {
   if (!dateStr) return null;
-  return new Date(dateStr).toLocaleDateString(undefined, {
+  return new Date(dateStr).toLocaleDateString(locale, {
     month: 'short',
     day: 'numeric',
   });
 }
 
 function DesktopLoansPage() {
-  const { t } = useTranslation('loans');
+  const { t, i18n } = useTranslation('loans');
   const { loans, summary, isLoading, isError, refetch } = useLoans();
   const deleteLoan = useDeleteLoan();
 
@@ -140,7 +140,7 @@ function DesktopLoansPage() {
               </p>
               {summary.next_payment_date && (
                 <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                  {t('summary.on', { date: fmtDate(summary.next_payment_date) })}
+                  {t('summary.on', { date: fmtDate(summary.next_payment_date, i18n.language) })}
                 </p>
               )}
             </Card>

@@ -136,7 +136,7 @@ function TransactionRowBase({
                       wallet.color
                     )}>
                       <span>{wallet.icon}</span>
-                      <span>{wallet.label}</span>
+                      <span>{t(wallet.labelKey)}</span>
                     </span>
                   </>
                   {/* Payment method — visible on all sizes */}

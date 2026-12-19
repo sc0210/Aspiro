@@ -21,6 +21,7 @@ import { formatCurrency, formatCompactChange, formatMoney } from '@/utils/format
 import { cn } from '@/utils/cn';
 import { useMemo } from 'react';
 import { Card } from '@/components/ui/Card';
+import { QueryErrorCard } from '@/components/ui/QueryErrorCard';
 
 const PERIOD_LABELS: Record<string, string> = {
   '7d': '7D', '14d': '14D', 'month': 'MTD', '30d': '30D', '90d': '90D',
@@ -246,7 +247,7 @@ export function PortfolioOverview({ portfolio, dateRange }: PortfolioOverviewPro
   const isLoggedIn = !!session?.accessToken;
 
   // ── Daily performance (365d, shared with portfolio page cache) ──────────────
-  const { data: allTrendData, isLoading: trendLoading } = useQuery({
+  const { data: allTrendData, isLoading: trendLoading, isError: trendFailed, refetch: refetchTrend } = useQuery({
     queryKey: dailyPerformanceKey(session?.user?.email, DAILY_PERFORMANCE_DAYS_DEFAULT),
     // Throws on failure so the data notice sees it; readers below treat undefined as no data.
     queryFn: fetchDailyPerformance,
@@ -433,6 +434,10 @@ export function PortfolioOverview({ portfolio, dateRange }: PortfolioOverviewPro
                         <div className="w-12 h-12 rounded-full bg-gray-200 dark:bg-gray-700" />
                         <div className="h-3 w-32 bg-gray-200 dark:bg-gray-700 rounded" />
                       </div>
+                    </div>
+                  ) : trendFailed && !allTrendData ? (
+                    <div className="flex items-center justify-center h-full">
+                      <QueryErrorCard onRetry={() => { void refetchTrend(); }} className="border-0 shadow-none" />
                     </div>
                   ) : hasEnoughTrend ? (
                     <AssetTrendChart

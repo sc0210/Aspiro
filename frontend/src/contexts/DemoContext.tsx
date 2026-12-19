@@ -162,10 +162,11 @@ const generateRecentDemoTransactions = (): Transaction[] => {
 // The generated set is all ordinary income and spending, so every figure that
 // excludes wallet transfers looked identical to one that ignored them. The pair
 // makes the difference visible in the one mode used to preview authed pages.
+// Newest first like the API: demo pages are sliced client-side, so the appended pair fell to the last page.
 const DEMO_TRANSACTIONS: Transaction[] = [
   ...generateRecentDemoTransactions(),
   ...demoTransferPair,
-];
+].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
 /**
  * A date `months` from today (negative = in the past). Demo goals were pinned to

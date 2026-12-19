@@ -120,7 +120,7 @@ describe('RecentTransactions', () => {
       mockLanguage = 'zh-TW';
       mockT = (key: string, fallback?: string) => {
         if (key === 'common:time.today') return '今天';
-        return fallback ?? key;
+        return typeof fallback === 'string' ? fallback : key;
       };
       mockTransactions = [makeTransaction({ date: new Date().toISOString() })];
       render(<RecentTransactions />);
@@ -131,7 +131,7 @@ describe('RecentTransactions', () => {
       mockLanguage = 'zh-TW';
       mockT = (key: string, fallback?: string) => {
         if (key === 'common:time.yesterday') return '昨天';
-        return fallback ?? key;
+        return typeof fallback === 'string' ? fallback : key;
       };
       const yesterday = new Date();
       yesterday.setDate(yesterday.getDate() - 1);

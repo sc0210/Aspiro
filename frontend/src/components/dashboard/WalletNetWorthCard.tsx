@@ -22,6 +22,7 @@ import type { WalletTrendDataPoint } from '@/hooks/useWalletTrends';
 import { cn } from '@/utils/cn';
 import { netWorthOf } from '@/lib/dashboard/periodChange';
 import { Card } from '@/components/ui/Card';
+import { QueryErrorCard } from '@/components/ui/QueryErrorCard';
 import { niceAxis } from '@/utils/niceAxis';
 import type { LifeCash } from '@/hooks/useGoals';
 import { SERIES } from '@/lib/charts/palette';
@@ -45,6 +46,9 @@ interface WalletNetWorthCardProps {
     isPeriodSwitching?: boolean;
     /** Life cash set aside for goals; the Life row shows what is still free. */
     lifeCash?: LifeCash | null;
+    trendsLoading?: boolean;
+    trendsFailed?: boolean;
+    onRetryTrends?: () => void;
 }
 
 /**
@@ -104,15 +108,16 @@ interface TooltipProps {
     isValueVisible: boolean;
     walletDefs: Array<{ key: typeof WALLET_DEF_CONFIGS[number]['key']; label: string }>;
     t: (key: string, fallback: string) => string;
+    locale: string;
 }
 
-const CustomTooltip = memo(function CustomTooltip({ active, payload, isValueVisible, walletDefs, t }: TooltipProps) {
+const CustomTooltip = memo(function CustomTooltip({ active, payload, isValueVisible, walletDefs, t, locale }: TooltipProps) {
     if (!active || !payload?.length) return null;
     const d = payload[0].payload;
     return (
         <div className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 rounded-xl shadow-lg p-3 min-w-[180px]">
             <p className="text-xs font-bold text-gray-900 dark:text-white mb-2 pb-1.5 border-b border-gray-100 dark:border-gray-700">
-                {new Date(d.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric', weekday: 'short' })}
+                {new Date(d.date).toLocaleDateString(locale, { month: 'short', day: 'numeric', weekday: 'short' })}
             </p>
             <div className="space-y-1.5">
                 <div className="flex justify-between gap-3 text-xs">
@@ -163,6 +168,9 @@ export function WalletNetWorthCard({
     loading = false,
     isPeriodSwitching = false,
     lifeCash,
+    trendsLoading = false,
+    trendsFailed = false,
+    onRetryTrends,
 }: WalletNetWorthCardProps) {
     const { t, i18n } = useTranslation('dashboard');
     const { t: tg } = useTranslation('goals');
@@ -459,7 +467,7 @@ export function WalletNetWorthCard({
                                     <CartesianGrid strokeDasharray="3 3" stroke="currentColor" className="text-gray-200 dark:text-gray-700 opacity-50" vertical={false} />
                                     <XAxis dataKey="displayDate" tick={{ fill: 'currentColor', fontSize: 12, fontWeight: 500 }} className="text-gray-500 dark:text-gray-400" tickLine={false} interval="preserveStartEnd" />
                                     <YAxis tick={{ fill: 'currentColor', fontSize: 12, fontWeight: 500 }} className="text-gray-500 dark:text-gray-400" tickLine={false} tickFormatter={(v) => isValueVisible ? yTick(v) : '•••'} width={84} tickMargin={4} domain={animatedDomain} ticks={axisSettled ? yAxis.ticks : undefined} />
-                                    <Tooltip content={<CustomTooltip isValueVisible={isValueVisible} walletDefs={WALLET_DEFS} t={t} />} cursor={{ stroke: SERIES.sky, strokeWidth: 1.5, strokeDasharray: '5 5' }} />
+                                    <Tooltip content={<CustomTooltip isValueVisible={isValueVisible} walletDefs={WALLET_DEFS} t={t} locale={i18n.language} />} cursor={{ stroke: SERIES.sky, strokeWidth: 1.5, strokeDasharray: '5 5' }} />
                                     {lineVisibility.totalAsset && (
                                         <Area type="monotone" dataKey="totalAsset" stroke={CHART_COLORS.total} strokeWidth={2.5} fill="none" fillOpacity={1} dot={false} activeDot={{ r: 4, fill: SERIES.indigo, stroke: 'white', strokeWidth: 2 }} name="Total Assets" />
                                     )}
@@ -480,6 +488,12 @@ export function WalletNetWorthCard({
                                     )}
                                 </AreaChart>
                             </ResponsiveContainer>
+                        ) : trendsLoading ? (
+                            <div aria-hidden="true" className="h-full rounded-xl bg-gray-100 dark:bg-gray-700/40 animate-pulse" />
+                        ) : trendsFailed && onRetryTrends ? (
+                            <div className="flex items-center justify-center h-full">
+                                <QueryErrorCard onRetry={onRetryTrends} className="border-0 shadow-none" />
+                            </div>
                         ) : (
                             <div className="flex items-center justify-center h-full text-gray-500 dark:text-gray-400 text-sm">
                                 {t('wallet.noTrendData', 'No trend data')}

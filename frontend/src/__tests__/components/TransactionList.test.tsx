@@ -27,6 +27,7 @@ jest.mock('react-i18next', () => ({
   // undefined module! Please check the object you are passing to i18next.use()".
   initReactI18next: { type: '3rdParty', init: jest.fn() },
   useTranslation: () => ({
+    i18n: { language: 'en' },
     t: (key: string, opts?: Record<string, unknown>) => {
       const map: Record<string, string> = {
         'transactions:list.selectedCount': `${opts?.count} transaction selected`,
