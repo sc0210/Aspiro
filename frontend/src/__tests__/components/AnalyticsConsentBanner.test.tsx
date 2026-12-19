@@ -80,11 +80,11 @@ describe('AnalyticsConsentBanner — mobile UX fixes', () => {
     expect(dismissBtn.className).toContain('min-h-[44px]');
   });
 
-  it('banner wrapper has pb-[calc(3.5rem+env(safe-area-inset-bottom,0px))] class for safe-area inset', () => {
+  it('banner wrapper has pb-[var(--tab-bar-clearance)] class for safe-area inset', () => {
     renderAndShowBanner();
     // The outermost fixed wrapper carries the safe-area padding class
     const wrapper = document.querySelector(
-      '.pb-\\[calc\\(3\\.5rem\\+env\\(safe-area-inset-bottom\\,0px\\)\\)\\]'
+      '.pb-\\[var\\(--tab-bar-clearance\\)\\]'
     );
     expect(wrapper).toBeInTheDocument();
   });

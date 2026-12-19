@@ -546,7 +546,12 @@ body {
   }
 }
 
-/* Liquid Glass (prototype). Surfaces content scrolls beneath: translucent fill,
+/* What the floating tab bar takes from the bottom of a phone screen: its 3.5rem,
+   the 0.5rem it floats above the edge and a 0.5rem gap. Everything pinned above
+   the bar (submit rows, banners) reads this instead of repeating the sum. */
+:root { --tab-bar-clearance: calc(4.5rem + env(safe-area-inset-bottom, 0px)); }
+
+/* Liquid Glass. Surfaces content scrolls beneath: translucent fill,
    blur + saturation, a lit top edge and a soft drop shadow. Solid whenever the
    user asks for less transparency or more contrast, or the browser cannot blur. */
 @layer components {

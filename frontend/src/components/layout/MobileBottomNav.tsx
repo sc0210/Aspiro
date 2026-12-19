@@ -143,8 +143,9 @@ function MoreSheet({ open, onClose, isDemoMode, onExitDemo }: MoreSheetProps) {
         className={cn(
           'md:hidden fixed bottom-0 left-0 right-0 z-50',
           'glass rounded-t-[1.75rem]',
-          'transform transition-transform duration-300 ease-out',
-          open ? 'translate-y-0' : 'translate-y-full'
+          // visibility flips after the slide: closed, its blur and shadow are not drawn.
+          'transform transition-[transform,visibility] duration-300 ease-out',
+          open ? 'visible translate-y-0' : 'invisible translate-y-full'
         )}
       >
         {/* Drag handle */}
