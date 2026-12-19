@@ -403,12 +403,15 @@ jobs:
   # production dependencies. Runs on every push, not just dependency changes, since
   # advisories land against unchanged lockfiles, which is also why a new advisory
   # can turn an unrelated PR red: fix or pin the package, don't skip the job.
-  # A gate since 2026-12-19, when both audits came back clean (npm: one moderate,
-  # below --audit-level=high).
+  # A gate on pull requests since 2026-12-19, when both audits came back clean
+  # (npm: one moderate, below --audit-level=high). On main it only reports:
+  # production deploys once main's CI passes, and an advisory published overnight
+  # must not hold back an unrelated fix.
   dependency-audit:
     name: Dependency audit
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    continue-on-error: ${{ github.event_name == 'push' }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
