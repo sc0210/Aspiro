@@ -39,6 +39,18 @@ it('fetches once when a second consumer mounts right after the first', async () 
   expect(getPortfolio).toHaveBeenCalledTimes(1);
 });
 
+it('refetches on mount after a change elsewhere invalidated it, however recent', async () => {
+  const { client, wrapper } = setup();
+  const first = renderHook(() => usePortfolio(), { wrapper });
+  await waitFor(() => expect(first.result.current.portfolio).toBeDefined());
+  first.unmount();
+  await client.invalidateQueries({ queryKey: [QUERY_KEYS.PORTFOLIO] });
+
+  renderHook(() => usePortfolio(), { wrapper });
+
+  await waitFor(() => expect(getPortfolio).toHaveBeenCalledTimes(2));
+});
+
 it('refetches on mount once the cached portfolio has aged', async () => {
   const { client, wrapper } = setup();
   client.setQueryData([QUERY_KEYS.PORTFOLIO, 'u1'], { success: true, data: { holdings: [] } }, {
