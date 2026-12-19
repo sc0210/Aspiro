@@ -36,7 +36,7 @@ union all select 'alembic_version=' || version_num, null from alembic_version
 
 die() { echo "ERROR: $*" >&2; exit 1; }
 
-docker ps --format '{{.Names}}' | grep -qx "$CONTAINER" \
+grep -qx "$CONTAINER" <<<"$(docker ps --format '{{.Names}}')" \
   || die "container '$CONTAINER' is not running."
 
 psql_c() {

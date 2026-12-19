@@ -98,10 +98,10 @@ class TestAuthGuards:
 
     ENDPOINTS = [
         ("GET",    "/api/v1/admin/pending-users"),
-        ("POST",   f"/api/v1/admin/approve-user/{uuid.uuid4()}"),
-        ("POST",   f"/api/v1/admin/reject-user/{uuid.uuid4()}"),
-        ("DELETE", f"/api/v1/admin/users/{uuid.uuid4()}"),
-        ("PATCH",  f"/api/v1/admin/users/{uuid.uuid4()}/toggle-active"),
+        ("POST",   "/api/v1/admin/approve-user/00000000-0000-4000-8000-000000000001"),
+        ("POST",   "/api/v1/admin/reject-user/00000000-0000-4000-8000-000000000001"),
+        ("DELETE", "/api/v1/admin/users/00000000-0000-4000-8000-000000000001"),
+        ("PATCH",  "/api/v1/admin/users/00000000-0000-4000-8000-000000000001/toggle-active"),
         ("GET",    "/api/v1/admin/users"),
         ("POST",   "/api/v1/admin/bulk-approve"),
         ("POST",   "/api/v1/admin/bulk-delete"),

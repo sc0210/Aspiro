@@ -13,7 +13,7 @@ import enum
 import uuid
 from datetime import datetime
 from decimal import Decimal
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
 
 from sqlalchemy import (
     Boolean,
@@ -31,6 +31,9 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.sql import func
 
 from app.database.base import BaseModel
+
+if TYPE_CHECKING:  # names used only in Mapped["..."] annotations
+    from app.modules.users.models import User
 
 
 class LineGroup(BaseModel):

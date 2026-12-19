@@ -23,7 +23,6 @@ from ...core.database import get_db
 from ...common.schemas import ApiResponse, PaginationMeta, PaginationParams
 from ..users.dependencies import get_optional_current_user
 from .services import get_notifications_service
-from typing import Optional
 
 router = APIRouter()
 

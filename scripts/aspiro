@@ -300,7 +300,7 @@ cmd_setup() {
 # --- update --------------------------------------------------------------------------
 
 aspiro_has_migrate_service() {
-  compose --profile migrate config --services 2>/dev/null | grep -qx migrate
+  grep -qx migrate <<<"$(compose --profile migrate config --services 2>/dev/null)"
 }
 
 aspiro_restore_previous() {  # put aspiro-<svc>:previous back and recreate onto it
@@ -413,7 +413,7 @@ aspiro_prune() {
   fi
   # --keep-storage is deprecated in newer buildx in favour of --max-used-space.
   local cap=--keep-storage
-  docker builder prune --help 2>/dev/null | grep -q -- --max-used-space && cap=--max-used-space
+  grep -q -- --max-used-space <<<"$(docker builder prune --help 2>/dev/null)" && cap=--max-used-space
   docker builder prune -f "$cap" 3GB >/dev/null || warn "docker builder prune failed"
 }
 

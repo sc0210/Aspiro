@@ -39,7 +39,8 @@ first:
 # backend
 cd backend
 pip install -r requirements.txt -r requirements-dev.txt
-python -m pytest -m "not integration"
+ruff check --isolated app --select E9,F63,F7,F82,F811
+python -m pytest -n auto -m "not integration"
 
 # frontend
 cd frontend
@@ -50,11 +51,14 @@ npm run build
 
 # self-host scripts (scripts/, docker-compose*, caddy/)
 bash scripts/aspiro_test.sh
+shellcheck -S warning scripts/*.sh scripts/aspiro scripts/preview scripts/ci/*.sh
 ```
 
 CI also builds the Docker images and smoke-tests them against a real Postgres, and checks that
 an empty database migrates cleanly to the models. You rarely need those locally; read the logs
-if they fail on your PR.
+if they fail on your PR. A dependency audit (`pip-audit`, `npm audit --omit=dev
+--audit-level=high`) also gates every PR, so a newly published advisory can fail one that
+touched nothing related: fix or pin the package.
 
 `python -m pytest` (not bare `pytest`) puts `backend/` on the import path. The backend suite
 runs on in-memory SQLite and needs no services.

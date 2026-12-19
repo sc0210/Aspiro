@@ -20,10 +20,7 @@ from ...core.exceptions import (
     BusinessLogicException,
     NotFoundException,
 )
-from ...common.constants import (
-    PerformanceMetrics,
-    PortfolioSettings,
-)
+from ...common.constants import PortfolioSettings
 from .repositories import (
     PortfolioRepository,
     HoldingRepository,

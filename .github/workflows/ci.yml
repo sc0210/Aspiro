@@ -114,6 +114,7 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.frontend == 'true') }}
     runs-on: ubuntu-latest
+    timeout-minutes: 25   # a hung build or test otherwise holds the runner for 6 h
     defaults:
       run:
         working-directory: frontend
@@ -184,6 +185,7 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.backend == 'true') }}
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: backend
@@ -198,6 +200,15 @@ jobs:
             backend/requirements-dev.txt
             backend/requirements-finlab.txt
       - run: pip install -r requirements.txt -r requirements-dev.txt
+      # Only the pyflakes errors that mean broken code: a name that does not exist
+      # (a call to a deleted helper hides behind `except Exception` until it runs),
+      # syntax errors, and an import shadowed before use. --isolated so a local
+      # ruff config cannot change what CI checks. tests/ skip F811: pytest
+      # fixtures arrive as same-named parameters, which it misreads as shadowing.
+      - name: ruff (undefined names, syntax errors)
+        run: |
+          ruff check --isolated app --select E9,F63,F7,F82,F811
+          ruff check --isolated tests scripts --select E9,F63,F7,F82
       # Runs on an in-memory SQLite DB (see tests/conftest.py) — no external
       # services needed.
       #
@@ -208,13 +219,17 @@ jobs:
       #
       # addopts is cleared (it carries -v and HTML/XML reports meant for local
       # runs); the coverage floor is passed here instead. It is a ratchet: the
-      # measured level rounded down (81.3% on 2026-10-24, LINE bot omitted). Raise it as tests
-      # land; never lower it to get a PR green.
+      # measured level less a point of headroom (89.0% on 2026-12-19, LINE bot omitted; was 81).
+      # Raise it as tests land; never lower it to get a PR green.
       # `python -m pytest` (not the bare `pytest` console script) so the
       # backend/ working dir lands on sys.path — conftest.py imports `app`.
+      # -n auto: one xdist worker per runner core. Every test builds its own
+      # in-memory database, so they run in parallel; the serial run took ~11 min.
+      # Parametrize values must be the same on every collection (no uuid4() in
+      # a parametrize list), or xdist refuses to start.
       - run: >-
-          python -m pytest -m "not integration" -o "addopts=" -p no:cacheprovider -q
-          --cov=app --cov-report=term:skip-covered --cov-fail-under=81
+          python -m pytest -n auto -m "not integration" -o "addopts=" -p no:cacheprovider -q
+          --cov=app --cov-report=term:skip-covered --cov-fail-under=88
         env:
           DATABASE_URL: "sqlite+aiosqlite:///:memory:"
           SECRET_KEY: "ci-test-secret-key-0123456789abcdef0123456789"
@@ -369,6 +384,7 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.scripts == 'true') }}
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
       - name: aspiro CLI (install, update, backup)
@@ -380,18 +396,22 @@ jobs:
       # Self-hosters run these on their own servers, so hold them to shellcheck too.
       # (shellcheck ships on ubuntu-latest; -S warning so a runner-image upgrade that
       # adds info-level notes cannot turn CI red.)
-      - name: shellcheck (aspiro CLI, migrate.sh)
-        run: shellcheck -S warning scripts/aspiro scripts/aspiro_test.sh backend/scripts/migrate.sh
+      - name: shellcheck (every shell script)
+        run: shellcheck -S warning scripts/*.sh scripts/aspiro scripts/preview scripts/ci/*.sh backend/scripts/migrate.sh
 
   # Known vulnerabilities in what ships: backend requirements and the frontend's
   # production dependencies. Runs on every push, not just dependency changes, since
-  # advisories land against unchanged lockfiles. Non-blocking (continue-on-error)
-  # until the current findings are triaged; then drop that line to make it a gate.
+  # advisories land against unchanged lockfiles, which is also why a new advisory
+  # can turn an unrelated PR red: fix or pin the package, don't skip the job.
+  # A gate on pull requests since 2026-12-19, when both audits came back clean
+  # (npm: one moderate, below --audit-level=high). On main it only reports:
+  # production deploys once main's CI passes, and an advisory published overnight
+  # must not hold back an unrelated fix.
   dependency-audit:
-    name: Dependency audit (advisory)
+    name: Dependency audit
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    continue-on-error: true
+    continue-on-error: ${{ github.event_name == 'push' }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7

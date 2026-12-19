@@ -11,7 +11,7 @@ import uuid
 import enum
 from datetime import datetime, date
 from decimal import Decimal
-from typing import Optional, List
+from typing import TYPE_CHECKING, Optional, List
 
 from sqlalchemy import (
     String,
@@ -31,6 +31,9 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.dialects.postgresql import UUID
 
 from app.database.base import BaseModel
+
+if TYPE_CHECKING:  # names used only in Mapped["..."] annotations
+    from app.modules.transactions.models import Transaction
 
 
 class LoanAccountType(str, enum.Enum):

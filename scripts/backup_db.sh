@@ -65,15 +65,15 @@ mkdir -p "$BACKUP_DIR"
 if [ -n "$IF_STALE_HOURS" ]; then
   # `find -mmin` rather than parsing filenames: it answers "is there a dump
   # newer than N hours" without assuming the naming scheme.
-  if find "$BACKUP_DIR" -maxdepth 1 -name '*.sql.gz' \
-       -mmin "-$(( IF_STALE_HOURS * 60 ))" -print -quit | grep -q .; then
+  if [ -n "$(find "$BACKUP_DIR" -maxdepth 1 -name '*.sql.gz' \
+       -mmin "-$(( IF_STALE_HOURS * 60 ))" -print -quit)" ]; then
     log "A backup from the last ${IF_STALE_HOURS}h already exists; nothing to do."
     exit 0
   fi
   log "No backup in the last ${IF_STALE_HOURS}h — running one now."
 fi
 
-if ! docker ps --format '{{.Names}}' | grep -q "^${CONTAINER}$"; then
+if ! grep -qx "$CONTAINER" <<<"$(docker ps --format '{{.Names}}')"; then
   echo "ERROR: Container '$CONTAINER' is not running." >&2
   exit 1
 fi
