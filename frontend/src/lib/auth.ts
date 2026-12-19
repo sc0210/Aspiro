@@ -105,13 +105,25 @@ function decodeJwtPayload(token: string): Record<string, unknown> | null {
  */
 const REFRESH_MARGIN_MS = 60_000;
 
-/** The token with a usable backend access token, refreshing it if it has expired. */
+function hasLiveAccessToken(token: JWT): boolean {
+  return !!token.accessTokenExpires && Date.now() < token.accessTokenExpires - REFRESH_MARGIN_MS;
+}
+
+/**
+ * The token with a usable backend access token, refreshing it if it has expired.
+ *
+ * Only a refusal (a 4xx other than 429) ends the session. An outage (no answer,
+ * a 5xx while the backend restarts, a 429 from the refresh limit every user
+ * shares behind this server) leaves the token as it was: still expired, so the
+ * next request tries again. Marking it then signed everyone whose token lapsed
+ * during a deploy out for good, since a marked token is never refreshed.
+ */
 async function withLiveAccessToken(token: JWT, signal?: AbortSignal): Promise<JWT> {
   if (token.error === 'RefreshAccessTokenError') {
     return token;
   }
 
-  if (token.accessTokenExpires && Date.now() < token.accessTokenExpires - REFRESH_MARGIN_MS) {
+  if (hasLiveAccessToken(token)) {
     return token;
   }
 
@@ -134,11 +146,13 @@ async function withLiveAccessToken(token: JWT, signal?: AbortSignal): Promise<JW
           refreshToken: data.refresh_token || token.refreshToken,
           accessTokenExpires: Date.now() + 15 * 60 * 1000,
         };
-      } else {
-        return { ...token, error: 'RefreshAccessTokenError' };
       }
-    } catch {
+      if (response.status >= 500 || response.status === 429) {
+        return token;
+      }
       return { ...token, error: 'RefreshAccessTokenError' };
+    } catch {
+      return token;
     }
   }
 
@@ -467,7 +481,7 @@ export const authOptions: NextAuthOptions = {
       if (!token?.refreshToken) return;
       // Bounded, so a hung backend cannot hold up clearing the cookie.
       const live = await withLiveAccessToken(token, AbortSignal.timeout(3000));
-      if (live.error) return;
+      if (live.error || !hasLiveAccessToken(live)) return;
       try {
         await fetch(`${getServerApiUrl()}/auth/logout`, {
           signal: AbortSignal.timeout(3000),
