@@ -55,11 +55,15 @@ class TestCreateAndFetch:
         assert await repo.get_user_by_referral_code(u.referral_code) is None
         assert await repo.get_user_by_referral_code("nope") is None
 
-    @pytest.mark.xfail(strict=True, raises=AssertionError,
-                       reason="create_user stores the email as given but get_user_by_email lowercases the query")
     async def test_mixed_case_email_can_be_found_again(self, repo):
-        await repo.create_user(data("Mixed@Example.com"))
-        assert await repo.get_user_by_email("Mixed@Example.com") is not None
+        u = await repo.create_user(data("Mixed@Example.com"))
+        assert u.email == "mixed@example.com"
+        assert (await repo.get_user_by_email("Mixed@Example.com")).id == u.id
+
+    async def test_mixed_case_duplicate_is_refused(self, repo):
+        await repo.create_user(data("dup2@example.com"))
+        with pytest.raises(ValueError, match="already registered"):
+            await repo.create_user(data("Dup2@Example.com"))
 
 
 class TestUpdates:

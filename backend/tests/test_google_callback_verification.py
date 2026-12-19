@@ -187,3 +187,32 @@ class TestCallbackLinkFailureSeeded:
             result = await UserService(async_session).google_oauth_callback(_callback())
 
         assert result.access_token and result.user.email == VICTIM
+
+
+class TestMixedCaseGoogleEmailSeeded:
+    @pytest.mark.asyncio
+    async def test_a_second_sign_in_finds_the_account_instead_of_registering_again(self, async_session):
+        # Google can report an address with capitals. It was stored as given and
+        # looked up lowercased, so the next sign-in never found it, tried to
+        # register it again, hit the unique google_id and answered 500: the
+        # account could not sign in at all, approved or not.
+        from sqlalchemy import func, select
+
+        from app.modules.users.models import User
+        from app.modules.users.services import UserService
+
+        email = "Mixed.Case@Example.com"
+        identity = {"sub": "google-sub-1", "email": email}
+        svc = UserService(async_session)
+        with patch("app.modules.users.services.google_oauth.verify_token_identity", AsyncMock(return_value=identity)):
+            with pytest.raises(HTTPException) as first:
+                await svc.google_oauth_callback(_callback(email=email))
+            with pytest.raises(HTTPException) as second:
+                await svc.google_oauth_callback(_callback(email=email))
+
+        assert first.value.status_code == second.value.status_code == 403
+        assert "has been registered" in first.value.detail
+        assert "has been registered" not in second.value.detail  # found, still pending
+        count = await async_session.scalar(select(func.count()).select_from(User))
+        assert count == 1
+        assert await async_session.scalar(select(User.email)) == email.lower()
