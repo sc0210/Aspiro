@@ -6,15 +6,18 @@ hook), so it runs from the daily scheduler / a cron entrypoint rather than a
 request handler.
 
 Idempotent: a loan already reminded for a given due date is skipped, so the job
-can safely run every day without spamming the same reminder.
+can safely run every day without spamming the same reminder. A loan already paid
+for this cycle is skipped too, by the rule the dashboard uses (``loanDue`` in
+``frontend/src/lib/dashboard/today.ts``).
 """
 
 import logging
+from calendar import monthrange
 from datetime import date, timedelta
 from decimal import Decimal
 from typing import Optional
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.loans.models import DebtAccount, LoanStatus
@@ -25,6 +28,7 @@ from app.modules.notifications.models import (
     NotificationPriority,
 )
 from app.modules.notifications.services import create_notification
+from app.modules.transactions.models import Transaction, TransactionType
 from app.utils.datetime_helpers import business_today
 
 logger = logging.getLogger(__name__)
@@ -39,6 +43,35 @@ def _format_amount(amount: Decimal, currency: str) -> str:
         return f"{currency} {amount:,.0f}"
     except (ValueError, TypeError):
         return f"{currency} {amount}"
+
+
+def _paid_this_cycle(due_day: int, due: date, last_payment: Optional[date]) -> bool:
+    """Whether the latest payment counts for the cycle ending on ``due``.
+
+    It does when it falls after the midpoint between the previous due date and
+    this one, so a late payment for last cycle does not count for this one.
+    """
+    if last_payment is None:
+        return False
+    year, month = (due.year - 1, 12) if due.month == 1 else (due.year, due.month - 1)
+    previous = date(year, month, min(due_day, monthrange(year, month)[1]))
+    return last_payment > previous + timedelta(days=(due - previous).days // 2)
+
+
+async def _last_payment_dates(session: AsyncSession, loan_ids: list) -> dict:
+    """The date of each loan's latest recorded payment, for loans that have one."""
+    if not loan_ids:
+        return {}
+    rows = await session.execute(
+        select(Transaction.loan_id, func.max(Transaction.transaction_date))
+        .where(
+            Transaction.loan_id.in_(loan_ids),
+            Transaction.type == TransactionType.EXPENSE,
+            Transaction.is_deleted == False,  # noqa: E712
+        )
+        .group_by(Transaction.loan_id)
+    )
+    return dict(rows.all())
 
 
 async def generate_payment_due_reminders(
@@ -65,6 +98,8 @@ async def generate_payment_due_reminders(
         )
     ).scalars().all()
 
+    last_payments = await _last_payment_dates(session, [loan.id for loan in loans])
+
     created = 0
     for loan in loans:
         # _next_payment_date(today=X) is strictly after X; asking from yesterday
@@ -72,6 +107,8 @@ async def generate_payment_due_reminders(
         due = _next_payment_date(loan.payment_due_day, today=today - timedelta(days=1))
         days_until = (due - today).days
         if days_until < 0 or days_until > days_ahead:
+            continue
+        if _paid_this_cycle(loan.payment_due_day, due, last_payments.get(loan.id)):
             continue
 
         due_iso = due.isoformat()

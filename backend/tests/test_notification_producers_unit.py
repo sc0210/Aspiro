@@ -8,7 +8,12 @@ import pytest
 from sqlalchemy import select
 
 from app.modules.loans.models import DebtAccount, LoanAccountType, LoanStatus
-from app.modules.loans.reminders import DEFAULT_DAYS_AHEAD, _format_amount, generate_payment_due_reminders
+from app.modules.loans.reminders import (
+    DEFAULT_DAYS_AHEAD,
+    _format_amount,
+    _paid_this_cycle,
+    generate_payment_due_reminders,
+)
 from app.modules.notifications.models import Notification, NotificationPriority, NotificationType
 from app.modules.transactions.models import Transaction, TransactionType, TransactionWalletType
 from app.modules.transactions.spending_alerts import generate_spending_alerts
@@ -87,6 +92,51 @@ class TestPaymentDue:
         await async_session.commit()
         await generate_payment_due_reminders(async_session, reference_date=TODAY)
         assert await generate_payment_due_reminders(async_session, reference_date=date(2026, 11, 15)) == 1
+
+
+    @staticmethod
+    def _payment(user, category, account, when, deleted=False):
+        return Transaction(
+            id=uuid4(), user_id=user.id, amount=Decimal("12500"), type=TransactionType.EXPENSE,
+            wallet_type=TransactionWalletType.LIFE, category_id=category.id, transaction_date=when,
+            description="payment", loan_id=account.id, is_deleted=deleted)
+
+    async def test_paid_early_this_cycle_is_not_reminded(self, async_session, test_user, test_category):
+        account = loan(test_user, due_day=17)
+        async_session.add(account)
+        async_session.add(self._payment(test_user, test_category, account, date(2026, 10, 10)))
+        await async_session.commit()
+        assert await generate_payment_due_reminders(async_session, reference_date=TODAY) == 0
+
+    async def test_last_cycles_payment_still_reminds(self, async_session, test_user, test_category):
+        account = loan(test_user, due_day=17)
+        async_session.add(account)
+        async_session.add(self._payment(test_user, test_category, account, date(2026, 9, 25)))  # September's, paid late
+        await async_session.commit()
+        assert await generate_payment_due_reminders(async_session, reference_date=TODAY) == 1
+
+    async def test_deleted_or_other_loans_payments_do_not_count(self, async_session, test_user, test_category):
+        account, other = loan(test_user, due_day=17), loan(test_user, due_day=25, name="Car")
+        async_session.add_all([account, other])
+        async_session.add_all([
+            self._payment(test_user, test_category, account, date(2026, 10, 10), deleted=True),
+            self._payment(test_user, test_category, other, date(2026, 10, 10)),
+        ])
+        await async_session.commit()
+        assert await generate_payment_due_reminders(async_session, reference_date=TODAY) == 1
+        (n,) = await notes(async_session)
+        assert n.message.startswith("Mortgage:")
+
+
+@pytest.mark.parametrize("due_day, due, last, paid", [
+    (12, date(2027, 1, 12), None, False),
+    (12, date(2027, 1, 12), date(2026, 12, 27), False),  # midpoint of a 31-day cycle: still last cycle's
+    (12, date(2027, 1, 12), date(2026, 12, 28), True),
+    (31, date(2027, 2, 28), date(2027, 2, 14), False),   # previous due date clamps to Jan 31
+    (31, date(2027, 2, 28), date(2027, 2, 15), True),
+])
+async def test_paid_this_cycle_matches_the_dashboard_rule(due_day, due, last, paid):
+    assert _paid_this_cycle(due_day, due, last) is paid
 
 
 class TestSpendingAlerts:
