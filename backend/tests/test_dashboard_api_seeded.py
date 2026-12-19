@@ -123,3 +123,22 @@ async def test_wallet_trends_include_all_three_wallets(authenticated_client, wor
     assert float(last["lifeWallet"]) == 50000 - 1200 - 800 - 3000
     assert float(last["emergencyWallet"]) == 5000
     assert float(last["debtBalance"]) == 10000
+
+
+async def _boom(*args, **kwargs):
+    raise RuntimeError("database went away")
+
+
+@pytest.mark.parametrize("path,target", [
+    ("/wallet-trends", "app.modules.dashboard.services.DashboardService.get_wallet_trends"),
+    ("/historical-trends", "app.modules.dashboard.services.DashboardService.get_historical_trends"),
+    ("/spending-by-category",
+     "app.modules.transactions.repositories.TransactionRepository.get_category_breakdown"),
+    ("/income-by-category",
+     "app.modules.transactions.repositories.TransactionRepository.get_category_breakdown"),
+])
+async def test_a_failed_read_is_a_500_not_an_empty_chart(authenticated_client, world, monkeypatch, path, target):
+    """An empty 200 read as "nothing recorded", so the cards' failure states never showed."""
+    monkeypatch.setattr(target, _boom)
+    r = authenticated_client.get(f"{BASE}{path}", params={"period": "30d"})
+    assert r.status_code == 500, r.text[:300]

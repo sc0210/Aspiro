@@ -403,115 +403,90 @@ async def get_spending_by_category(
             from app.modules.transactions.repositories import TransactionRepository
             from app.modules.transactions.models import TransactionType
 
-            try:
-                try:
-                    transaction_repo = TransactionRepository(db)
+            transaction_repo = TransactionRepository(db)
 
-                    # Same period vocabulary and date-range resolution as
-                    # /stats and /wallet-trends — using a local 7d/30d/90d/6m/1y
-                    # only mapping here previously meant "month" (the
-                    # dashboard's default) silently fell back to a rolling
-                    # 30-day window instead of the calendar month /stats uses,
-                    # so this card's total disagreed with its own breakdown.
-                    start_date, end_date = DateRangeCalculator.get_range_for_dashboard_period(period)
+            # Same period vocabulary and date-range resolution as
+            # /stats and /wallet-trends — using a local 7d/30d/90d/6m/1y
+            # only mapping here previously meant "month" (the
+            # dashboard's default) silently fell back to a rolling
+            # 30-day window instead of the calendar month /stats uses,
+            # so this card's total disagreed with its own breakdown.
+            start_date, end_date = DateRangeCalculator.get_range_for_dashboard_period(period)
 
-                    # Get category breakdown from database. amount_field="amount"
-                    # (native/TWD) matches get_summary's total_expenses — the
-                    # default amount_usd column made this breakdown's numbers
-                    # ~30x smaller than the card's own total (USD vs TWD).
-                    breakdown = await transaction_repo.get_category_breakdown(
-                        user_id=str(current_user.id),
-                        date_from=start_date,
-                        date_to=end_date,
-                        transaction_type=TransactionType.EXPENSE,
-                        amount_field="amount",
-                    )
+            # Get category breakdown from database. amount_field="amount"
+            # (native/TWD) matches get_summary's total_expenses — the
+            # default amount_usd column made this breakdown's numbers
+            # ~30x smaller than the card's own total (USD vs TWD).
+            breakdown = await transaction_repo.get_category_breakdown(
+                user_id=str(current_user.id),
+                date_from=start_date,
+                date_to=end_date,
+                transaction_type=TransactionType.EXPENSE,
+                amount_field="amount",
+            )
 
-                    # Transform to expected format with colors
-                    category_colors = {
-                        "Food & Dining": "#FF6B6B",
-                        "Transportation": "#4ECDC4",
-                        "Shopping": "#45B7D1",
-                        "Entertainment": "#96CEB4",
-                        "Utilities": "#FECA57",
-                        "Healthcare": "#FF9FF3",
-                        "Housing": "#FD79A8",
-                        "Education": "#74B9FF",
-                        "Insurance": "#A29BFE",
-                        "Travel": "#FDCB6E",
-                        "Personal Care": "#E17055",
-                        "Gifts & Donations": "#00B894",
-                        "Business Services": "#E84393",
-                        "Automotive": "#6C5CE7",
-                        "Home Improvement": "#A0E7E5",
-                        "Subscriptions": "#B2BEC3",
-                        "Taxes": "#636E72",
-                        "Investment": "#00CEC9",
-                        "Savings": "#81ECEC",
-                        "Other": "#54A0FF",
+            # Transform to expected format with colors
+            category_colors = {
+                "Food & Dining": "#FF6B6B",
+                "Transportation": "#4ECDC4",
+                "Shopping": "#45B7D1",
+                "Entertainment": "#96CEB4",
+                "Utilities": "#FECA57",
+                "Healthcare": "#FF9FF3",
+                "Housing": "#FD79A8",
+                "Education": "#74B9FF",
+                "Insurance": "#A29BFE",
+                "Travel": "#FDCB6E",
+                "Personal Care": "#E17055",
+                "Gifts & Donations": "#00B894",
+                "Business Services": "#E84393",
+                "Automotive": "#6C5CE7",
+                "Home Improvement": "#A0E7E5",
+                "Subscriptions": "#B2BEC3",
+                "Taxes": "#636E72",
+                "Investment": "#00CEC9",
+                "Savings": "#81ECEC",
+                "Other": "#54A0FF",
+            }
+
+            categories = []
+            total_amount = 0
+
+            for item in breakdown:
+                amount = float(item["amount"]) if item["amount"] else 0
+                total_amount += amount
+
+                categories.append(
+                    {
+                        "name": item["category_name"],
+                        "amount": amount,
+                        "percentage": round(item["percentage"], 2),
+                        "color": category_colors.get(
+                            item["category_name"], "#6B7280"
+                        ),
+                        "transaction_count": item["transaction_count"] or 0,
+                        "currency": "TWD",
                     }
-
-                    categories = []
-                    total_amount = 0
-
-                    for item in breakdown:
-                        amount = float(item["amount"]) if item["amount"] else 0
-                        total_amount += amount
-
-                        categories.append(
-                            {
-                                "name": item["category_name"],
-                                "amount": amount,
-                                "percentage": round(item["percentage"], 2),
-                                "color": category_colors.get(
-                                    item["category_name"], "#6B7280"
-                                ),
-                                "transaction_count": item["transaction_count"] or 0,
-                                "currency": "TWD",
-                            }
-                        )
-
-                    execution_time = (datetime.now(timezone.utc) - start_time).total_seconds()
-                    logger.debug(
-                        f"✅ Real spending data fetched for user {current_user.email} in {execution_time:.3f}s"
-                    )
-
-                    return JSONResponse(
-                        status_code=200,
-                        content={
-                            "success": True,
-                            "data": {
-                                "categories": categories,
-                                "total_amount": total_amount,
-                                "period": period,
-                                "currency": "TWD",
-                                "last_updated": datetime.now(timezone.utc).isoformat() + "Z",
-                            },
-                        },
-                    )
-                except Exception as inner_e:
-                    logger.error(
-                        f"❌ Database error for user {current_user.email}: {str(inner_e)}"
-                    )
-                    raise
-            except Exception as e:
-                logger.error(f"❌ Error in spending category endpoint: {str(e)}")
-
-                # Return empty data on database error instead of failing
-                return JSONResponse(
-                    status_code=200,
-                    content={
-                        "success": True,
-                        "data": {
-                            "categories": [],
-                            "total_amount": 0,
-                            "period": period,
-                            "currency": "TWD",
-                            "last_updated": datetime.now(timezone.utc).isoformat() + "Z",
-                        },
-                        "message": "No spending data available",
-                    },
                 )
+
+            execution_time = (datetime.now(timezone.utc) - start_time).total_seconds()
+            logger.debug(
+                f"✅ Real spending data fetched for user {current_user.email} in {execution_time:.3f}s"
+            )
+
+            return JSONResponse(
+                status_code=200,
+                content={
+                    "success": True,
+                    "data": {
+                        "categories": categories,
+                        "total_amount": total_amount,
+                        "period": period,
+                        "currency": "TWD",
+                        "last_updated": datetime.now(timezone.utc).isoformat() + "Z",
+                    },
+                },
+            )
         else:
             # Demo mode - return mock data
             logger.debug(
@@ -585,69 +560,52 @@ async def get_income_by_category(
             # comment there for why this must not be a local 7d/30d/... map.
             start_date, end_date = DateRangeCalculator.get_range_for_dashboard_period(period)
 
-            try:
-                transaction_repo = TransactionRepository(db)
-                # amount_field="amount" (native/TWD) matches get_summary's
-                # total_income — the default amount_usd column made this
-                # breakdown ~30x smaller than the Cash Flow card's own income
-                # total (USD vs TWD). Mirrors the /spending-by-category fix.
-                breakdown = await transaction_repo.get_category_breakdown(
-                    user_id=str(current_user.id),
-                    date_from=start_date,
-                    date_to=end_date,
-                    transaction_type=TransactionType.INCOME,
-                    amount_field="amount",
+            transaction_repo = TransactionRepository(db)
+            # amount_field="amount" (native/TWD) matches get_summary's
+            # total_income — the default amount_usd column made this
+            # breakdown ~30x smaller than the Cash Flow card's own income
+            # total (USD vs TWD). Mirrors the /spending-by-category fix.
+            breakdown = await transaction_repo.get_category_breakdown(
+                user_id=str(current_user.id),
+                date_from=start_date,
+                date_to=end_date,
+                transaction_type=TransactionType.INCOME,
+                amount_field="amount",
+            )
+
+            categories = []
+            total_amount = 0.0
+            for item in breakdown:
+                amount = float(item["amount"]) if item["amount"] else 0.0
+                total_amount += amount
+                categories.append(
+                    {
+                        "name": item["category_name"],
+                        "amount": amount,
+                        "percentage": round(item["percentage"], 2),
+                        "color": income_colors.get(item["category_name"], "#10B981"),
+                        "transaction_count": item["transaction_count"] or 0,
+                        "currency": "TWD",
+                    }
                 )
 
-                categories = []
-                total_amount = 0.0
-                for item in breakdown:
-                    amount = float(item["amount"]) if item["amount"] else 0.0
-                    total_amount += amount
-                    categories.append(
-                        {
-                            "name": item["category_name"],
-                            "amount": amount,
-                            "percentage": round(item["percentage"], 2),
-                            "color": income_colors.get(item["category_name"], "#10B981"),
-                            "transaction_count": item["transaction_count"] or 0,
-                            "currency": "TWD",
-                        }
-                    )
-
-                execution_time = (datetime.now(timezone.utc) - start_time).total_seconds()
-                logger.debug(
-                    f"✅ Real income data fetched for user {current_user.email} in {execution_time:.3f}s"
-                )
-                return JSONResponse(
-                    status_code=200,
-                    content={
-                        "success": True,
-                        "data": {
-                            "categories": categories,
-                            "total_amount": total_amount,
-                            "period": period,
-                            "currency": "TWD",
-                            "last_updated": datetime.now(timezone.utc).isoformat() + "Z",
-                        },
+            execution_time = (datetime.now(timezone.utc) - start_time).total_seconds()
+            logger.debug(
+                f"✅ Real income data fetched for user {current_user.email} in {execution_time:.3f}s"
+            )
+            return JSONResponse(
+                status_code=200,
+                content={
+                    "success": True,
+                    "data": {
+                        "categories": categories,
+                        "total_amount": total_amount,
+                        "period": period,
+                        "currency": "TWD",
+                        "last_updated": datetime.now(timezone.utc).isoformat() + "Z",
                     },
-                )
-            except Exception as inner_e:
-                logger.error(f"❌ Error in income category endpoint: {str(inner_e)}")
-                return JSONResponse(
-                    status_code=200,
-                    content={
-                        "success": True,
-                        "data": {
-                            "categories": [],
-                            "total_amount": 0,
-                            "period": period,
-                            "currency": "TWD",
-                            "last_updated": datetime.now(timezone.utc).isoformat() + "Z",
-                        },
-                        "message": "No income data available",
-                    },
-                )
+                },
+            )
         else:
             # Demo mode - return mock data
             categories = demo_category_breakdown(MOCK_INCOME_CATEGORIES, period)
@@ -750,24 +708,13 @@ async def get_wallet_trends(
                 status_code=200, content={"success": True, "data": wallet_data}
             )
 
-        except Exception as e:
-            logger.error(
-                f"❌ Error fetching wallet trends for user {current_user.email}: {str(e)}"
-            )
-            # Fallback to empty data on error
-            return JSONResponse(
-                status_code=200,
-                content={
-                    "success": True,
-                    "data": {
-                        "dataPoints": [],
-                        "period": period,
-                        "startDate": business_today().isoformat(),
-                        "endDate": business_today().isoformat(),
-                        "currency": "TWD",
-                        "lastUpdated": datetime.now(timezone.utc).isoformat() + "Z",
-                    },
-                },
+        except Exception:
+            # Fail loudly, as /stats does. An empty 200 here read as "no
+            # history yet", so the charts' own failure states never showed.
+            logger.exception(f"❌ Error fetching wallet trends for user {current_user.id}")
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="Failed to fetch wallet trends",
             )
     else:
         # Demo mode - return mock data
@@ -958,24 +905,13 @@ async def get_historical_trends(
                 status_code=200, content={"success": True, "data": trend_data}
             )
 
-        except Exception as e:
-            logger.error(
-                f"❌ Error fetching historical trends for user {current_user.email}: {str(e)}"
-            )
-            # Fallback to empty data on error
-            return JSONResponse(
-                status_code=200,
-                content={
-                    "success": True,
-                    "data": {
-                        "dataPoints": [],
-                        "period": period,
-                        "startDate": business_today().isoformat(),
-                        "endDate": business_today().isoformat(),
-                        "currency": "TWD",
-                        "lastUpdated": datetime.now(timezone.utc).isoformat() + "Z",
-                    },
-                },
+        except Exception:
+            # Fail loudly, as /stats does. An empty 200 here read as "no
+            # history yet", so the charts' own failure states never showed.
+            logger.exception(f"❌ Error fetching historical trends for user {current_user.id}")
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="Failed to fetch historical trends",
             )
     else:
         # Demo mode - return empty (frontend will use mock data)
