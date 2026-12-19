@@ -18,7 +18,7 @@ jest.mock('react-i18next', () => {
     const values = (typeof fallback === 'object' ? fallback : vars) ?? {};
     return text.replace(/\{\{(\w+)\}\}/g, (_: string, k: string) => String(values[k] ?? ''));
   };
-  return { initReactI18next: { type: '3rdParty', init: () => {} }, useTranslation: () => ({ t }) };
+  return { initReactI18next: { type: '3rdParty', init: () => {} }, useTranslation: () => ({ t, i18n: { language: 'en' } }) };
 });
 
 jest.mock('react-hot-toast', () => {

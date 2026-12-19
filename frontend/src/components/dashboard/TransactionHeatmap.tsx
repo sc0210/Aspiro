@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { Treemap, ResponsiveContainer, Tooltip } from 'recharts';
 import { useTranslation } from 'react-i18next';
+import { categoryLabel } from '@/lib/transactions/categoryLabel';
 import { usePrivacy } from '@/contexts/PrivacyContext';
 import { useDemo } from '@/contexts/DemoContext';
 import { useDualModeQuery } from '@/hooks/useAuthenticatedQuery';
@@ -158,18 +159,19 @@ export function TransactionHeatmap() {
       if (amount <= 0) continue;
       const isIncome = tx.type === 'income';
       const cat = tx.category || t('portfolio.sectorOther', 'Other');
+      const label = categoryLabel(cat, t);
       if (hideTransfer && isTransferCategory(cat)) continue;
       const key = `${cat}__${tx.type}`;
-      const entry = grouped.get(key) ?? { label: cat, isIncome, amount: 0, items: [] };
+      const entry = grouped.get(key) ?? { label, isIncome, amount: 0, items: [] };
       entry.amount += amount;
       entry.items.push({ id: String(tx.id), amount });
       grouped.set(key, entry);
       txns[String(tx.id)] = {
         id: String(tx.id),
-        label: tx.description || cat,
+        label: tx.description || label,
         amount,
         isIncome,
-        catLabel: cat,
+        catLabel: label,
         date: typeof tx.date === 'string' ? tx.date : tx.date?.toISOString?.().slice(0, 10),
         fill: '#4b5563', // set below once category total is known
       };

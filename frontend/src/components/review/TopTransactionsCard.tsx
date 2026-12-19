@@ -51,7 +51,7 @@ export function TopTransactionsCard({ range, kind }: Props) {
                         ? t('review.topExpenses.title', 'Biggest expenses')
                         : t('review.topIncome.title', 'Biggest income')}
                 </h2>
-                <Link href={listHref} className="inline-block py-3.5 -my-3.5 sm:py-1 sm:-my-1 text-xs font-medium text-prosperity-700 dark:text-prosperity-400 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-prosperity-500 rounded">
+                <Link href={listHref} className="inline-block py-3.5 -my-3.5 sm:py-1 sm:-my-1 text-xs font-medium text-primary-700 dark:text-primary-400 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 rounded">
                     {t('review.allTransactions', 'All transactions')}
                 </Link>
             </div>

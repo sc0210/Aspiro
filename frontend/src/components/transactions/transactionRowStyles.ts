@@ -35,11 +35,9 @@ export const getPaymentMethodColor = (method: string) => {
 
 export const getWalletTypeBadge = (walletType?: string) => {
   switch (walletType?.toLowerCase()) {
-    case 'life':
-      return { icon: '💳', label: 'Life', color: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300' };
     case 'emergency':
-      return { icon: '🚨', label: 'Emergency', color: 'bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-300' };
+      return { icon: '🚨', labelKey: 'transactions:form.wallets.emergency', color: 'bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-300' };
     default:
-      return { icon: '💳', label: 'Life', color: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300' };
+      return { icon: '💳', labelKey: 'transactions:form.wallets.life', color: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300' };
   }
 };

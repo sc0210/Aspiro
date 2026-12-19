@@ -651,3 +651,25 @@ describe('for a free account', () => {
     expect(screen.getAllByText('NT$400000').length).toBeGreaterThan(0);
   });
 });
+
+describe('trend chart when the trend query did not return', () => {
+  it('offers a retry instead of saying there is no trend data', () => {
+    const onRetry = jest.fn();
+    render(<WalletNetWorthCard stats={baseStats} walletTrendsData={[]} trendsFailed onRetryTrends={onRetry} />);
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    expect(screen.queryByText('No trend data')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'errorState.tryAgain' }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows neither the empty state nor an error while the trend is loading', () => {
+    render(<WalletNetWorthCard stats={baseStats} walletTrendsData={[]} trendsLoading />);
+    expect(screen.queryByText('No trend data')).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('keeps the empty state for a trend that loaded with no points', () => {
+    render(<WalletNetWorthCard stats={baseStats} walletTrendsData={[]} />);
+    expect(screen.getByText('No trend data')).toBeInTheDocument();
+  });
+});

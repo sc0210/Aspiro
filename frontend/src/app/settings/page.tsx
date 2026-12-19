@@ -11,7 +11,6 @@ import {
   ShieldCheckIcon,
   CheckIcon,
   XMarkIcon,
-  ArrowPathIcon,
   ChartBarIcon,
   ChatBubbleLeftRightIcon,
   ChevronRightIcon,
@@ -420,7 +419,7 @@ export default function SettingsPage() {
   const { lineBot } = useFeatures();
   const { isValueVisible, setValueVisible } = usePrivacy();
   const { redUp: marketRedUp, setRedUp: setMarketRedUp } = useMarketColors();
-  const { preferences, updatePreference, resetPreferences } = useAssetTrackingPreferences();
+  const { preferences, updatePreference } = useAssetTrackingPreferences();
   const { theme, setTheme } = useTheme();
   const notifPrefs = useNotifPrefs(isDemoMode);
   const { prefs: notif, set: setNotif } = notifPrefs;
@@ -764,36 +763,23 @@ export default function SettingsPage() {
             Their fields stay in useAssetTrackingPreferences so stored values
             survive if they come back. */}
         <SectionCard title={t('settings.portfolioPrefs', 'Portfolio Preferences')} icon={ChartBarIcon}>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label htmlFor="page-settings-goalalertwindow" className="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1.5">
-                {t('settings.goalAlertWindow', 'Goal Alert Window')}
-              </label>
+          <SettingRow label={t('settings.goalAlertWindow', 'Goal Alert Window')}>
+            <div className="flex items-center gap-3">
+              {prefsSaved && (
+                <span role="status" className="text-xs text-prosperity-700 dark:text-prosperity-400">{t('settings.saved')}</span>
+              )}
               <select
-                id="page-settings-goalalertwindow"
                 value={preferences.goalAlertDays}
                 onChange={(e) => { updatePreference('goalAlertDays', Number(e.target.value)); flashSaved(); }}
-                className="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+                aria-label={t('settings.goalAlertWindow', 'Goal Alert Window')}
+                className="px-3 py-2 min-h-[44px] text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
               >
                 {[30, 60, 90, 180].map(d => (
                   <option key={d} value={d}>{d} {t('settings.days', 'days')}</option>
                 ))}
               </select>
             </div>
-          </div>
-
-          <div className="flex items-center justify-end gap-3 pt-1">
-            {prefsSaved && (
-              <span role="status" className="text-xs text-prosperity-700 dark:text-prosperity-400">{t('settings.saved')}</span>
-            )}
-            <button
-              onClick={() => { resetPreferences(); flashSaved(); }}
-              className="flex min-h-[44px] items-center gap-1.5 px-2 text-xs text-gray-500 dark:text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition-colors"
-            >
-              <ArrowPathIcon className="w-3.5 h-3.5" />
-              {t('settings.resetDefaults', 'Reset to defaults')}
-            </button>
-          </div>
+          </SettingRow>
         </SectionCard>
 
         {/* ── Notifications ────────────────────────────────────────────── */}

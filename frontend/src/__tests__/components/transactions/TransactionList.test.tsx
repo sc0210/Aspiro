@@ -45,6 +45,7 @@ jest.mock('react-i18next', () => ({
   // makes lib/i18n throw and the whole suite dies before any test runs.
   initReactI18next: { type: '3rdParty', init: () => {} },
   useTranslation: () => ({
+    i18n: { language: 'en' },
     t: (key: string, opts?: Record<string, unknown>) => {
       const map: Record<string, string> = {
         'transactions:date.today': 'Today',

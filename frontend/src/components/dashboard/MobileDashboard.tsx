@@ -105,16 +105,16 @@ export function MobileDashboard() {
                 <NetWorthHero netWorth={model.netWorth} />
 
                 {/* THREE WALLETS — one compact row */}
-                <section data-tour="dash-wallets" className="grid grid-cols-3 gap-2.5">
+                <section data-tour="dash-wallets" className="grid grid-cols-3 gap-2">
                     {wallets.map(({ label, value, color, Icon }) => (
-                        <Card key={label} padding="none" shadow="none" className="flex flex-col gap-2 px-3 py-3">
+                        <Card key={label} padding="none" shadow="none" className="flex flex-col gap-2 px-2.5 py-3">
                             <span className="grid place-items-center w-8 h-8 rounded-lg" style={{ background: `color-mix(in srgb, ${color} 16%, transparent)` }}>
                                 <Icon className="w-[17px] h-[17px]" style={{ color }} />
                             </span>
                             <div className="min-w-0">
                                 {/* Wraps rather than truncates: "Emergency Fund" doesn't fit a third of a phone. */}
                                 <p className="text-sm font-semibold leading-tight text-gray-500 dark:text-gray-400 break-words">{label}</p>
-                                <p className="text-[14.5px] font-extrabold tracking-tight tabular-nums text-gray-900 dark:text-white truncate">
+                                <p className="text-sm font-extrabold tracking-tight tabular-nums text-gray-900 dark:text-white truncate">
                                     {isValueVisible ? formatTWDCompact(value) : hidden}
                                 </p>
                                 {Icon === BanknotesIcon && lifeReserved && (

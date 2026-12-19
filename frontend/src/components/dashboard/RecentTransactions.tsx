@@ -12,6 +12,7 @@ import { formatCashAmount } from '@/utils/formatters';
 import { Transaction } from '@/shared/types';
 import { useTransactions } from '@/hooks/useTransactions';
 import { getCategoryIcon } from '@/utils/categoryIcon';
+import { categoryLabel } from '@/lib/transactions/categoryLabel';
 import { QueryErrorCard } from '@/components/ui/QueryErrorCard';
 import { Card } from '@/components/ui/Card';
 
@@ -121,7 +122,7 @@ export function RecentTransactions() {
                     {transaction.description}
                   </p>
                   <div className="flex items-center space-x-2 text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-                    <span className="truncate" title={transaction.category}>{transaction.category}</span>
+                    <span className="truncate" title={categoryLabel(transaction.category, t)}>{categoryLabel(transaction.category, t)}</span>
                     <span className="flex-shrink-0">•</span>
                     <span className="flex-shrink-0">{formatDate(new Date(transaction.date))}</span>
                   </div>

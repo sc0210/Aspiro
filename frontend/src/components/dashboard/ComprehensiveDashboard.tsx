@@ -144,7 +144,7 @@ export function ComprehensiveDashboard() {
 
   // Fetch wallet trends independently so transaction mutations invalidate it immediately
   // (useWalletTrends listens to 'dashboard-data-updated' events and has staleTime: 0)
-  const { data: walletTrendsData = [], isLoading: walletTrendsLoading, isError: walletTrendsFailed } = useWalletTrends(
+  const { data: walletTrendsData = [], isLoading: walletTrendsLoading, isError: walletTrendsFailed, refetch: refetchWalletTrends } = useWalletTrends(
     dateRange as '7d' | 'month' | '30d' | '90d' | '6m' | '1y' | 'ytd'
   );
 
@@ -341,6 +341,9 @@ export function ComprehensiveDashboard() {
             loading={isLoading}
             isPeriodSwitching={isFetching}
             lifeCash={lifeCash}
+            trendsLoading={walletTrendsLoading}
+            trendsFailed={walletTrendsFailed}
+            onRetryTrends={() => { void refetchWalletTrends(); }}
           />
         </section>
 

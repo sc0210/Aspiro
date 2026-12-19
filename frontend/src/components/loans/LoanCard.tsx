@@ -23,9 +23,9 @@ const ACCOUNT_TYPE_COLORS: Record<LoanAccountType, string> = {
 
 const fmt = (value: number, currency = 'TWD') => formatCurrency(value, currency, { precision: 0 });
 
-function fmtDate(dateStr: string | null) {
+function fmtDate(dateStr: string | null, locale: string) {
   if (!dateStr) return '—';
-  return new Date(dateStr).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+  return new Date(dateStr).toLocaleDateString(locale, { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
 interface LoanCardProps {
@@ -36,7 +36,7 @@ interface LoanCardProps {
 }
 
 export function LoanCard({ loan, onRecordPayment, onEdit, onDelete }: LoanCardProps) {
-  const { t } = useTranslation('loans');
+  const { t, i18n } = useTranslation('loans');
   const isPaidOff = loan.status === 'paid_off';
   const progress = loan.progress_pct ?? 0;
 
@@ -122,7 +122,7 @@ export function LoanCard({ loan, onRecordPayment, onEdit, onDelete }: LoanCardPr
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-500 dark:text-gray-400">
           <div className="flex items-center gap-1">
             <CalendarDaysIcon className="w-3.5 h-3.5" />
-            <span>{t('card.next', { date: fmtDate(loan.next_payment_date) })}</span>
+            <span>{t('card.next', { date: fmtDate(loan.next_payment_date, i18n.language) })}</span>
           </div>
           {loan.months_remaining != null && (
             <div className="flex items-center gap-1">

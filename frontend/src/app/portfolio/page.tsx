@@ -25,6 +25,7 @@ import { TOP_BAR_BUTTON, TOP_BAR_PRIMARY, TOP_BAR_SEGMENTED, topBarSegment } fro
 import { PortfolioPageSkeleton } from '@/components/portfolio/PortfolioSkeleton';
 import { RetirementProgressTracker } from '@/components/portfolio/RetirementProgressTracker';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { QueryErrorCard } from '@/components/ui/QueryErrorCard';
 import {
   PortfolioHeader,
   PortfolioStatsSection,
@@ -124,7 +125,6 @@ function DesktopPortfolioPage() {
     retirementProjection,
     isLoading,
     hasError,
-    errorMessage,
     refetchAll,
   } = dataState;
 
@@ -166,27 +166,7 @@ function DesktopPortfolioPage() {
   if (hasError) {
     return (
       <DashboardLayout>
-        <div className="flex items-center justify-center min-h-[400px]">
-          <div className="text-center">
-            <div className="mb-4 text-6xl" role="img" aria-label="Error">⚠️</div>
-            <h2 className="mb-2 text-xl font-semibold text-gray-900 dark:text-gray-100">
-              Failed to Load Portfolio
-            </h2>
-            <p className="mb-4 text-gray-600 dark:text-gray-400">
-              {errorMessage || 'An unexpected error occurred'}
-            </p>
-            <button
-              type="button"
-              onClick={priceOps.handleRefresh}
-              disabled={priceOps.isRefreshing}
-              aria-disabled={priceOps.isRefreshing}
-              aria-label={priceOps.isRefreshing ? 'Retrying...' : 'Try again'}
-              className="px-4 py-2.5 min-h-[44px] text-white bg-primary-700 rounded-lg hover:bg-primary-800 disabled:opacity-50 touch-manipulation"
-            >
-              {priceOps.isRefreshing ? 'Retrying...' : 'Try Again'}
-            </button>
-          </div>
-        </div>
+        <QueryErrorCard onRetry={() => { void refetchAll(); }} className="max-w-xl mx-auto mt-8" />
       </DashboardLayout>
     );
   }
