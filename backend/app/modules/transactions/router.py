@@ -64,7 +64,7 @@ from .schemas import (
     DayOrderResponse,
     LoggingStreakResponse,
 )
-from .models import TransactionType, TransactionWalletType
+from .models import CategoryType, TransactionType, TransactionWalletType
 from app.common.schemas import ApiResponse
 from app.utils.datetime_helpers import business_today
 
@@ -769,7 +769,8 @@ async def create_category(
 async def get_categories(
     category_repo: CategoryRepoDepends,
     current_user: Optional[User] = Depends(get_optional_current_user),
-    type: Optional[str] = Query(None, description="Category type filter"),
+    # An enum, not a str: an unknown type reached the DB enum and answered 500.
+    type: Optional[CategoryType] = Query(None, description="Category type filter"),
     include_inactive: bool = Query(False, description="Include inactive categories"),
 ):
     """Get all transaction categories (supports both demo and authenticated modes)"""
