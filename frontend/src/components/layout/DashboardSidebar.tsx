@@ -153,7 +153,7 @@ export function DashboardSidebar({ collapsed, onToggleCollapsed }: DashboardSide
         )}>
           {!isCollapsed && (
             <Link href="/dashboard" className="flex items-center gap-2.5">
-              <div className="w-8 h-8 bg-gradient-to-br from-primary-600 to-primary-500 rounded-lg flex items-center justify-center flex-shrink-0">
+              <div className="glass-icon w-8 h-8 bg-gradient-to-br from-primary-500 to-primary-700 rounded-[0.6rem] flex items-center justify-center flex-shrink-0">
                 <span className="text-white font-bold text-base">A</span>
               </div>
               <span className="text-xl font-bold text-gray-900 dark:text-white">Aspiro</span>
