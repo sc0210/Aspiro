@@ -29,18 +29,21 @@ logger = get_logger(__name__)
 router = APIRouter()
 
 
-def _parse_date_param(date_str: Optional[str], default: date) -> date:
-    """Parse date parameter from string"""
+def _parse_date_param(date_str: Optional[str], default: date, name: str) -> date:
+    """A date query parameter (YYYY-MM-DD or ISO datetime), or `default` when absent.
+
+    One that is present but unreadable is a 422, not the default: `date_to=2026-11-31`
+    used to answer 200 with a window running to today, a report for dates nobody asked for.
+    """
     if not date_str:
         return default
 
     try:
         return datetime.fromisoformat(date_str.replace("Z", "+00:00")).date()
-    except (ValueError, AttributeError):
-        try:
-            return datetime.strptime(date_str, "%Y-%m-%d").date()
-        except ValueError:
-            return default
+    except ValueError:
+        raise HTTPException(
+            status_code=422, detail=f"{name} is not a valid date (use YYYY-MM-DD)"
+        ) from None
 
 
 @router.get("/spending", response_model=SpendingReport)
@@ -76,8 +79,8 @@ async def get_spending_report(
     default_to = business_today()
     default_from = default_to - timedelta(days=30)
 
-    date_from_parsed = _parse_date_param(date_from, default_from)
-    date_to_parsed = _parse_date_param(date_to, default_to)
+    date_from_parsed = _parse_date_param(date_from, default_from, "date_from")
+    date_to_parsed = _parse_date_param(date_to, default_to, "date_to")
 
     # Validate date range
     if date_from_parsed > date_to_parsed:
@@ -121,8 +124,8 @@ async def get_monthly_trends(
     default_to = business_today()
     default_from = default_to - timedelta(days=365)
 
-    date_from_parsed = _parse_date_param(date_from, default_from)
-    date_to_parsed = _parse_date_param(date_to, default_to)
+    date_from_parsed = _parse_date_param(date_from, default_from, "date_from")
+    date_to_parsed = _parse_date_param(date_to, default_to, "date_to")
 
     if date_from_parsed > date_to_parsed:
         raise HTTPException(
@@ -168,8 +171,8 @@ async def get_goals_report(
     default_to = business_today()
     default_from = default_to - timedelta(days=30)
 
-    date_from_parsed = _parse_date_param(date_from, default_from)
-    date_to_parsed = _parse_date_param(date_to, default_to)
+    date_from_parsed = _parse_date_param(date_from, default_from, "date_from")
+    date_to_parsed = _parse_date_param(date_to, default_to, "date_to")
 
     # Validate date range
     if date_from_parsed > date_to_parsed:
