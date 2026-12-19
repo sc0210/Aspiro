@@ -30,7 +30,8 @@ interface GoalMoneyFields {
  * else what was put in. The two are equal while nothing is invested (a sale's
  * gain or loss is a contribution row), so the switch never jumps; keeping
  * `currentAmount` then also keeps a figure set upstream, such as a retirement
- * goal's portfolio value.
+ * goal's portfolio value. The goals report (reports/services.py
+ * _goal_progress) applies the same rule, for /review and the home cards.
  */
 export function goalProgressAmount(goal: GoalMoneyFields): number {
   const invested = Number(goal.investedAmount) || 0;
