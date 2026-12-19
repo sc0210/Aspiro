@@ -636,13 +636,10 @@ class ReportsService:
                 holdings_twd = await self._load_holdings_twd(portfolios)
                 portfolio_total_twd = sum(item["value_twd"] for item in holdings_twd)
 
-        credited_goal_id = _portfolio_credited_goal_id(goals)
+        progress = await self._goal_progress(user_uuid, goals, portfolio_total_twd)
 
         def effective_current(goal: Goal) -> float:
-            raw = float(goal.current_amount)
-            if goal.id == credited_goal_id:
-                return max(raw, portfolio_total_twd)
-            return raw
+            return progress[goal.id]
 
         # Calculate summary stats
         total_goals = len(goals)
@@ -721,7 +718,7 @@ class ReportsService:
 
         # Category summary — standalone-only
         category_summary = (
-            await self._get_goal_category_summary(goals, portfolio_total_twd)
+            self._get_goal_category_summary(goals, progress)
             if detailed
             else []
         )
@@ -745,13 +742,50 @@ class ReportsService:
             insights=insights,
         )
 
-    async def _get_goal_category_summary(
-        self, goals: List[Goal], portfolio_total_twd: float = 0.0
+    async def _goal_progress(
+        self, user_uuid: UUID, goals: List[Goal], portfolio_total_twd: float
+    ) -> Dict[UUID, float]:
+        """Each goal's progress (TWD) as its card on /goals shows it.
+
+        The rule of the frontend's goalProgressAmount: an open emergency fund
+        is its Emergency Wallet (it cannot reserve, so its saved amount stays
+        near 0), a goal with invested lots is worth their market value, and
+        any other goal is what was put in. The portfolio still counts toward
+        the one credited retirement goal.
+        """
+        from app.modules.goals.reservations import emergency_balance, goal_money
+
+        def follows_wallet(goal: Goal) -> bool:
+            category = getattr(goal.category, "value", goal.category)
+            return (category == GoalCategory.EMERGENCY_FUND.value
+                    and goal.status != GoalStatus.CANCELLED)
+
+        others = [g.id for g in goals if not follows_wallet(g)]
+        money = await goal_money(self.db, user_uuid, others, with_holdings=True) if others else {}
+        wallet = (float(await emergency_balance(self.db, user_uuid))
+                  if len(others) < len(goals) else 0.0)
+        credited_goal_id = _portfolio_credited_goal_id(goals)
+
+        progress: Dict[UUID, float] = {}
+        for goal in goals:
+            held = money.get(goal.id)
+            if follows_wallet(goal):
+                amount = wallet
+            elif held is not None and held.invested > 0:
+                amount = float(held.value)
+            else:
+                amount = float(goal.current_amount)
+            if goal.id == credited_goal_id:
+                amount = max(amount, portfolio_total_twd)
+            progress[goal.id] = amount
+        return progress
+
+    def _get_goal_category_summary(
+        self, goals: List[Goal], progress: Dict[UUID, float]
     ) -> List[GoalCategorySchema]:
         """Summarize goals by category"""
 
         category_data: Dict[str, Dict[str, Any]] = {}
-        credited_goal_id = _portfolio_credited_goal_id(goals)
 
         for goal in goals:
             category = goal.category.value
@@ -762,15 +796,9 @@ class ReportsService:
                     "total_current": 0,
                 }
 
-            raw_current = float(goal.current_amount)
-            # The same goal the totals above credit: checking the category alone
-            # here left a renamed retirement goal at NT$0 in its category row,
-            # and crediting every match counted the portfolio once per goal.
-            effective = (
-                max(raw_current, portfolio_total_twd)
-                if goal.id == credited_goal_id
-                else raw_current
-            )
+            # The same progress the totals above use: computing it again here
+            # once left a renamed retirement goal at NT$0 in its category row.
+            effective = progress[goal.id]
 
             category_data[category]["count"] += 1
             category_data[category]["total_target"] += float(goal.target_amount)

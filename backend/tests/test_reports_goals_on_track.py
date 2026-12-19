@@ -18,6 +18,14 @@ from app.modules.reports.services import ReportsService
 from app.utils.datetime_helpers import business_today
 
 
+@pytest.fixture(autouse=True)
+def _no_goal_money(monkeypatch):
+    """No contribution or lot rows behind these goals: progress is current_amount."""
+    from app.modules.goals import reservations
+
+    monkeypatch.setattr(reservations, "goal_money", AsyncMock(return_value={}))
+
+
 def _goal(days_left, current, target="100000"):
     return SimpleNamespace(
         id=uuid4(),

@@ -19,6 +19,14 @@ from app.modules.goals.models import GoalCategory, GoalStatus
 from app.modules.reports.services import ReportsService, _is_retirement_goal, _portfolio_credited_goal_id
 
 
+@pytest.fixture(autouse=True)
+def _no_goal_money(monkeypatch):
+    """No contribution or lot rows behind these goals: progress is current_amount."""
+    from app.modules.goals import reservations
+
+    monkeypatch.setattr(reservations, "goal_money", AsyncMock(return_value={}))
+
+
 def _goal(title, category, current="0", target="10000000"):
     return SimpleNamespace(
         id=uuid4(),
