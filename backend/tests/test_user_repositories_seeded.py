@@ -171,6 +171,17 @@ class TestRefreshTokens:
         assert row.is_active is False
         assert await tokens.revoke_refresh_token("unknown") is False
 
+    async def test_lookup_raises_on_a_database_error(self, async_session, monkeypatch):
+        # Read as None, an outage answered the refresh with "expired or revoked".
+        from sqlalchemy.exc import OperationalError
+
+        async def broken(*_a, **_k):
+            raise OperationalError("SELECT", {}, Exception("connection refused"))
+
+        monkeypatch.setattr(async_session, "execute", broken)
+        with pytest.raises(OperationalError):
+            await RefreshTokenRepository(async_session).get_refresh_token("tok")
+
     async def test_issuing_a_token_drops_the_users_dead_ones(self, repo, async_session):
         u = await self.setup_user(repo)
         other = await repo.create_user(data("rt-other@example.com"))

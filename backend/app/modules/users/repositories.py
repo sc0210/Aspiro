@@ -413,18 +413,14 @@ class RefreshTokenRepository:
             
         Returns:
             RefreshToken instance or None if not found
+
+        A database error raises: read as "not found" it answered a 401, and the
+        frontend ends a session on a refused refresh, so an outage signed people out.
         """
-        try:
-            token_hash = security_utils.hash_token(token)
-            
-            query = select(RefreshToken).where(RefreshToken.token_hash == token_hash)
-            result = await self.session.execute(query)
-            
-            return result.scalar_one_or_none()
-            
-        except Exception as e:
-            logger.error(f"Error getting refresh token: {str(e)}")
-            return None
+        token_hash = security_utils.hash_token(token)
+        query = select(RefreshToken).where(RefreshToken.token_hash == token_hash)
+        result = await self.session.execute(query)
+        return result.scalar_one_or_none()
     
     async def revoke_refresh_token(self, token: str) -> bool:
         """
