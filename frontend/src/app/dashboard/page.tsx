@@ -12,6 +12,7 @@ import { CompactDashboard } from '@/components/dashboard/CompactDashboard';
 import { useIsMobile } from '@/hooks/useMediaQuery';
 import { useDashboardViewMode } from '@/hooks/useDashboardViewMode';
 import { usePriceRefreshOnLogin } from '@/hooks/usePriceRefreshOnLogin';
+import { useRefreshOnReturn } from '@/hooks/useDataSynchronization';
 
 /**
  * Dashboard Page
@@ -36,6 +37,8 @@ export default function DashboardPage() {
     const hasAccess = isAuthenticated || isDemo;
     // Here rather than in one layout, so phone and compact views get fresh prices too.
     usePriceRefreshOnLogin();
+    // An edit made in another tab or on another device shows up on return.
+    useRefreshOnReturn();
 
     useEffect(() => {
         if (!isLoading && !hasAccess) {

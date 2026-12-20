@@ -352,3 +352,29 @@ export function useDashboardRefresh() {
     refreshAllData,
   };
 }
+/** How long a page must have been out of sight before coming back refetches it. */
+export const RETURN_REFRESH_AFTER_MS = 30_000;
+
+/**
+ * Refresh the dashboard data when the user comes back to this page after a while
+ * away: a transaction edited in another tab or on another device otherwise stayed
+ * stale here until Refresh or a reload, because refetchOnWindowFocus is off app-wide.
+ * Short glances away (< 30 s) refetch nothing.
+ */
+export function useRefreshOnReturn() {
+  const { refreshDashboard } = useDashboardRefresh();
+
+  useEffect(() => {
+    let hiddenAt: number | null = null;
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        hiddenAt = Date.now();
+      } else if (hiddenAt !== null && Date.now() - hiddenAt >= RETURN_REFRESH_AFTER_MS) {
+        hiddenAt = null;
+        void refreshDashboard();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, [refreshDashboard]);
+}
