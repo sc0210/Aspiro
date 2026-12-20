@@ -518,3 +518,14 @@ async def test_an_emergency_fund_reopening_reopens_the_shared_goal_it_backs(
     _ok(client.get("/api/v1/goals/"))                     # settles: my fund reopens
 
     assert await shared_status() == "active"
+
+
+async def test_an_unknown_list_filter_is_a_422_not_a_500(authenticated_client):
+    # Passed on raw, Postgres rejects the unknown enum label (SQLite just matches nothing).
+    client = authenticated_client
+    for params in ({"status": "bogus"}, {"category": "bogus"}):
+        response = client.get("/api/v1/goals/", params=params)
+        assert response.status_code == 422, response.text
+    # Values and names both still filter.
+    for params in ({"status": "active"}, {"status": "ACTIVE"}, {"category": "car_purchase"}):
+        _ok(client.get("/api/v1/goals/", params=params))

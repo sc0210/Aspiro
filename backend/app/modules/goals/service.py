@@ -46,8 +46,8 @@ def _resolve_enum(enum_cls, value):
     """Convert a string value to the corresponding enum member.
 
     Handles both enum names ('SAVINGS') and values ('savings').
-    Returns the enum instance (SQLAlchemy will handle value conversion).
-    Returns None if value is None.
+    Returns the enum instance (SQLAlchemy will handle value conversion),
+    None for None, and raises ValidationException (422) for anything else.
     """
     if value is None:
         return None
@@ -76,11 +76,13 @@ def _resolve_enum(enum_cls, value):
         logger.debug(f"Failed to resolve by name: {e}")
         pass
 
-    # Log error and return raw value as fallback
-    logger.error(f"Failed to resolve enum {enum_cls.__name__} for value: {value}")
-    logger.error(f"Available enum values: {[e.value for e in enum_cls]}")
-    logger.error(f"Available enum names: {[e.name for e in enum_cls]}")
-    return value  # Return raw value as fallback
+    # The schemas validate create and update, so only a list filter gets here.
+    # Passed on raw, Postgres rejects the unknown enum label and the API
+    # answers 500 instead of saying which values it takes.
+    raise ValidationException(
+        f"Unknown {enum_cls.__name__} '{value}': must be one of "
+        + ", ".join(e.value for e in enum_cls)
+    )
 
 
 class GoalService:

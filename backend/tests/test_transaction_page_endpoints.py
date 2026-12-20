@@ -191,6 +191,11 @@ class TestCategories:
         assert cats
         assert {c["type"] for c in cats} == {"expense"}
 
+    async def test_unknown_type_is_a_422_not_a_500(self, authenticated_client, client):
+        # Passed on raw, Postgres rejects the unknown enum label (SQLite just matches nothing).
+        assert authenticated_client.get(f"{BASE}/categories", params={"type": "bogus"}).status_code == 422
+        assert client.get(f"{BASE}/categories", params={"type": "bogus"}).status_code == 422
+
 
 class TestScanReceipt:
     def _post(self, client, name="r.jpg"):
