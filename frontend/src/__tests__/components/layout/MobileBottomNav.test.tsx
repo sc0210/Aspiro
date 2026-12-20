@@ -31,7 +31,7 @@ const mockStats: { data: unknown } = { data: undefined };
 jest.mock('@/hooks/api-hooks', () => ({ useGamificationStats: () => mockStats }));
 jest.mock('@/lib/session-actions', () => ({ changeAppLanguage: jest.fn(), signOutCompletely: jest.fn() }));
 
-import { MobileBottomNav } from '@/components/layout/MobileBottomNav';
+import { MobileBottomNav, isFullScreenForm } from '@/components/layout/MobileBottomNav';
 
 function openSheetHrefs() {
   render(<MobileBottomNav />);
@@ -81,5 +81,16 @@ describe('MobileBottomNav More sheet', () => {
     openSheetHrefs();
     expect(screen.queryByRole('link', { name: /Lv/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
+  });
+});
+
+describe('isFullScreenForm', () => {
+  it('is true only for transaction add and edit', () => {
+    expect(isFullScreenForm('/transactions/add')).toBe(true);
+    expect(isFullScreenForm('/transactions/edit/abc-123')).toBe(true);
+    expect(isFullScreenForm('/transactions')).toBe(false);
+    expect(isFullScreenForm('/transactions/monthly-summary')).toBe(false);
+    expect(isFullScreenForm('/portfolio/add')).toBe(false);
+    expect(isFullScreenForm(null)).toBe(false);
   });
 });

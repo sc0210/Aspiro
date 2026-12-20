@@ -57,14 +57,17 @@ export const metadata = {
     'apple-mobile-web-app-title': 'Aspiro FIRE',
     'application-name': 'Aspiro FIRE',
     'msapplication-TileColor': '#3b82f6',
-    'theme-color': '#3b82f6',
   },
 };
 
 export const viewport = {
   width: 'device-width',
   initialScale: 1,
-  themeColor: '#0ea5e9',
+  // Same colours ThemeContext sets after hydration, so the browser bar doesn't flash blue on load.
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#ffffff' },
+    { media: '(prefers-color-scheme: dark)', color: '#111827' },
+  ],
 };
 
 /**

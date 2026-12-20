@@ -35,6 +35,9 @@ function RecentTransactionsSkeleton() {
   );
 }
 
+// Fills most of the dashboard row it shares with the Goals and Cash Flow cards.
+const RECENT_ROWS = 8;
+
 export function RecentTransactions() {
   const { t, i18n } = useTranslation(['dashboard', 'common']);
 
@@ -53,10 +56,10 @@ export function RecentTransactions() {
     });
   };
 
-  // The latest five, whatever period the dashboard shows: following the period
+  // The latest rows, whatever period the dashboard shows: following the period
   // selector told an established user "No transactions yet" on a quiet 7D.
   const { transactions: fetchedTransactions, isLoading, error, refetch } = useTransactions({
-    limit: 5,
+    limit: RECENT_ROWS,
     sortBy: 'date',
     sortOrder: 'desc',
   });
@@ -66,7 +69,7 @@ export function RecentTransactions() {
   // Demo also ignores the sort (and prepends new rows), so sort by date first.
   const transactions: Transaction[] = [...(fetchedTransactions || [])]
     .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
-    .slice(0, 5);
+    .slice(0, RECENT_ROWS);
 
   return (
     <Card padding="none" clip className="h-full flex flex-col">

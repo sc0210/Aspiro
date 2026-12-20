@@ -90,7 +90,8 @@ export function ReviewHero({ review }: ReviewHeroProps) {
                     </div>
                 </div>
 
-                <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                {/* A negative rate ("-2283% kept") says nothing the overspent headline doesn't. */}
+                {!(savingsRate !== undefined && savingsRate < 0) && <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
                     {savingsRate === undefined
                         ? income > 0
                             ? t('review.noIncomeEarned', 'No income of your own this month')
@@ -98,7 +99,7 @@ export function ReviewHero({ review }: ReviewHeroProps) {
                         : t('review.savingsRate', '{{rate}}% of your own income kept', {
                               rate: savingsRate.toFixed(0),
                           })}
-                </p>
+                </p>}
 
                 <div className="mt-5 space-y-4">
                     <Flow

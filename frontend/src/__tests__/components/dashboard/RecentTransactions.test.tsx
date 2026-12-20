@@ -171,7 +171,7 @@ describe('RecentTransactions', () => {
       render(<RecentTransactions />);
 
       expect(mockUseTransactions).toHaveBeenCalledWith(
-        expect.objectContaining({ limit: 5, sortBy: 'date', sortOrder: 'desc' }),
+        expect.objectContaining({ limit: 8, sortBy: 'date', sortOrder: 'desc' }),
       );
     });
 
@@ -187,7 +187,7 @@ describe('RecentTransactions', () => {
     });
   });
 
-  describe('always the latest five', () => {
+  describe('always the latest eight', () => {
     it('sends no date range: the widget does not follow the period selector', () => {
       // Following it told an established user "No transactions yet" on a quiet 7D.
       render(<RecentTransactions />);
@@ -195,27 +195,27 @@ describe('RecentTransactions', () => {
       expect(callArgs?.dateRange).toBeUndefined();
     });
 
-    it('shows at most five rows even when the source returns more (demo ignores limit)', () => {
+    it('shows at most eight rows even when the source returns more (demo ignores limit)', () => {
       // One date for all: each defaulting to new Date() let a clock tick
-      // mid-loop make the later items "newer" and sort Item 4 out.
+      // mid-loop make the later items "newer" and sort Item 7 out.
       const sameDay = new Date().toISOString();
       mockTransactions = Array.from({ length: 14 }, (_, i) =>
         makeTransaction({ id: String(i), description: `Item ${i}`, date: sameDay }),
       );
       render(<RecentTransactions />);
-      expect(screen.getByText('Item 4')).toBeInTheDocument();
-      expect(screen.queryByText('Item 5')).toBeNull();
+      expect(screen.getByText('Item 7')).toBeInTheDocument();
+      expect(screen.queryByText('Item 8')).toBeNull();
     });
 
-    it('picks the latest five by date, whatever order the source returns', () => {
+    it('picks the latest eight by date, whatever order the source returns', () => {
       const day = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString();
       mockTransactions = [
         makeTransaction({ id: 'old', description: 'Backdated', date: day(30) }),
-        ...Array.from({ length: 5 }, (_, i) => makeTransaction({ id: String(i), description: `Recent ${i}`, date: day(i) })),
+        ...Array.from({ length: 8 }, (_, i) => makeTransaction({ id: String(i), description: `Recent ${i}`, date: day(i) })),
       ];
       render(<RecentTransactions />);
       expect(screen.queryByText('Backdated')).toBeNull();
-      expect(screen.getByText('Recent 4')).toBeInTheDocument();
+      expect(screen.getByText('Recent 7')).toBeInTheDocument();
     });
   });
 });

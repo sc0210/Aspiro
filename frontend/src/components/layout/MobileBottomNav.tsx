@@ -281,6 +281,13 @@ function MoreSheet({ open, onClose, isDemoMode, onExitDemo }: MoreSheetProps) {
 // MobileBottomNav — the fixed tab bar
 // ---------------------------------------------------------------------------
 
+/**
+ * Transaction entry takes the whole phone screen: its back arrow and submit bar
+ * replace the tabs, which otherwise left the form half the screen.
+ */
+export const isFullScreenForm = (path: string | null) =>
+  !!path && /^\/transactions\/(add|edit\/[^/]+)\/?$/.test(path);
+
 export function MobileBottomNav() {
   const pathname = usePathname();
   const activeHref = useActiveTab(pathname);
@@ -289,6 +296,8 @@ export function MobileBottomNav() {
   const { t } = useTranslation('common');
   // session available for future use (e.g., showing user avatar in "More")
   useAuthContext();
+
+  if (isFullScreenForm(pathname)) return null;
 
   return (
     <>

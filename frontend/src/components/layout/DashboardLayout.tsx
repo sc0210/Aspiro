@@ -8,7 +8,8 @@ import { NotificationBell } from '@/components/layout/NotificationBell';
 import { WhatsNewModal } from '@/components/whatsnew/WhatsNewModal';
 import { WhatsNewButton } from '@/components/whatsnew/WhatsNewButton';
 import { DashboardSidebar } from './DashboardSidebar';
-import { MobileBottomNav } from './MobileBottomNav';
+import { MobileBottomNav, isFullScreenForm } from './MobileBottomNav';
+import { usePathname } from 'next/navigation';
 import { CommandPalette, openCommandPalette } from './CommandPalette';
 import { ProductTour } from '@/components/tour/ProductTour';
 import { TourButton } from '@/components/tour/TourButton';
@@ -28,6 +29,7 @@ export function DashboardLayout({ children, rightSidebar, topBarActions }: Dashb
   // Tablet (md-lg): collapsed by default
   // Desktop (lg+): expanded by default
   const { t } = useTranslation('common');
+  const fullScreenForm = isFullScreenForm(usePathname());
   const [sidebarCollapsed, setSidebarCollapsed] = useState(true);
   const [isMounted, setIsMounted] = useState(false);
 
@@ -73,7 +75,8 @@ export function DashboardLayout({ children, rightSidebar, topBarActions }: Dashb
       >
         Skip to main content
       </a>
-      <div className="h-[100dvh] flex bg-gray-50 dark:bg-gray-900">
+      {/* No tab bar on a full-screen form: its submit bar and the page padding drop to the safe area. */}
+      <div className={cn('h-[100dvh] flex bg-gray-50 dark:bg-gray-900', fullScreenForm && '[--tab-bar-clearance:env(safe-area-inset-bottom,0px)]')}>
         {/* Left Sidebar */}
         <DashboardSidebar
           collapsed={isMounted ? sidebarCollapsed : true}
@@ -145,7 +148,7 @@ export function DashboardLayout({ children, rightSidebar, topBarActions }: Dashb
             <main
               id="main-content"
               tabIndex={-1}
-              className="relative flex-1 overflow-y-auto p-3 pt-[4.25rem] pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] sm:p-4 sm:pt-[4.5rem] sm:pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] md:pt-4 md:pb-4 lg:p-6 scroll-pt-[4.25rem] sm:scroll-pt-[4.5rem] md:scroll-pt-0 focus:outline-none"
+              className="relative flex-1 overflow-y-auto p-3 pt-[4.25rem] pb-[calc(var(--tab-bar-clearance)+1rem)] sm:p-4 sm:pt-[4.5rem] sm:pb-[calc(var(--tab-bar-clearance)+1rem)] md:pt-4 md:pb-4 lg:p-6 scroll-pt-[4.25rem] sm:scroll-pt-[4.5rem] md:scroll-pt-0 focus:outline-none"
             >
               {/* Wider past 1920px: a 1600px cap left 352px blank either side at 2560. */}
               <div className="max-w-[1600px] min-[1920px]:max-w-[2000px] mx-auto">
