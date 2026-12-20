@@ -185,11 +185,12 @@ export function ProductTour() {
   };
 
   if (invite && !steps) {
+    // Below the top bar (z-30): its bell panel opens over this card, not under it.
     return (
       <div
         role="region"
         aria-label={t('tour.invite.label', 'Take a tour')}
-        className="fixed z-40 right-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom,0px))] md:bottom-6 w-[min(320px,calc(100vw-2rem))] bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-2xl shadow-xl p-4"
+        className="fixed z-[25] right-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom,0px))] md:bottom-6 w-[min(320px,calc(100vw-2rem))] bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-2xl shadow-xl p-4"
       >
         <p className="text-sm font-semibold text-gray-900 dark:text-white">
           {t('tour.invite.title', 'New to Aspiro?')}
