@@ -382,6 +382,27 @@ class TestRefreshToken:
 
         assert exc.value.status_code == 401
 
+    @pytest.mark.asyncio
+    async def test_refresh_lookup_failure_is_500_not_401(self):
+        # The frontend ends a session on a refused refresh and keeps it on a 5xx,
+        # so a database outage must not read as an unknown token.
+        from sqlalchemy.exc import OperationalError
+
+        svc = make_service()
+        svc.refresh_token_repo.get_refresh_token = AsyncMock(
+            side_effect=OperationalError("SELECT", {}, Exception("connection refused"))
+        )
+
+        with patch("app.modules.users.services.jwt_manager") as mock_jm:
+            mock_jm.verify_token.return_value = {"sub": "user-id"}
+
+            with pytest.raises(HTTPException) as exc:
+                await svc.refresh_token(
+                    TokenRefreshRequest(refresh_token="live-token")
+                )
+
+        assert exc.value.status_code == 500
+
 
 # ─── UserService.logout_user ─────────────────────────────────────────────────
 

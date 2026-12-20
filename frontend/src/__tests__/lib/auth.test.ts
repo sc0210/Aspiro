@@ -212,13 +212,35 @@ describe('jwt callback', () => {
       .resolves.toMatchObject({ accessToken: 'a3', refreshToken: 'r' });
   });
 
-  it.each([
-    ['refused', () => fetchMock.mockResolvedValueOnce(reply(401))],
-    ['unreachable', () => fetchMock.mockRejectedValueOnce(new Error('down'))],
-  ])('marks the token when refresh is %s', async (_label, arrange) => {
-    arrange();
+  it.each([401, 403, 400])('marks the token when refresh is refused (%i)', async (status) => {
+    fetchMock.mockResolvedValueOnce(reply(status));
     await expect(jwt({ token: { refreshToken: 'r', accessTokenExpires: now - 1 } }))
       .resolves.toMatchObject({ error: 'RefreshAccessTokenError' });
+  });
+
+  // A marked token is never refreshed again, so an outage must not mark it:
+  // a token that lapsed while the backend restarted would sign its user out.
+  it.each([
+    ['unreachable', () => fetchMock.mockRejectedValueOnce(new Error('down'))],
+    ['restarting (502)', () => fetchMock.mockResolvedValueOnce(reply(502))],
+    ['failing (500)', () => fetchMock.mockResolvedValueOnce(reply(500))],
+    ['rate limited (429)', () => fetchMock.mockResolvedValueOnce(reply(429))],
+  ])('keeps the token, unmarked, when the backend is %s', async (_label, arrange) => {
+    arrange();
+    const token = { accessToken: 'a', refreshToken: 'r', accessTokenExpires: now - 1 };
+    const kept = await jwt({ token });
+    expect(kept).toEqual(token);
+    expect(kept.error).toBeUndefined();
+  });
+
+  it('tries the refresh again on the next call once the backend is back', async () => {
+    const token = { accessToken: 'a', refreshToken: 'r', accessTokenExpires: now - 1 };
+    fetchMock.mockResolvedValueOnce(reply(502));
+    const kept = await jwt({ token });
+
+    fetchMock.mockResolvedValueOnce(reply(200, { access_token: 'a2', refresh_token: 'r2' }));
+    await expect(jwt({ token: kept })).resolves.toMatchObject({ accessToken: 'a2', refreshToken: 'r2' });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it('marks an expired token that has nothing to refresh with (LIFF)', async () => {
@@ -276,6 +298,12 @@ describe('signOut event', () => {
     const [, init] = fetchMock.mock.calls[1];
     expect(init.headers.Authorization).toBe('Bearer a2');
     expect(JSON.parse(init.body).refresh_token).toBe('r2');
+  });
+
+  it('sends no logout with an access token it could not refresh', async () => {
+    fetchMock.mockRejectedValueOnce(new Error('down'));
+    await signOut({ accessToken: 'a', refreshToken: 'r', accessTokenExpires: now - 1 });
+    expect(fetchMock.mock.calls.map((c) => c[0])).toEqual(['http://api/auth/refresh']);
   });
 
   it('does nothing for a session that holds no refresh token (LIFF)', async () => {
