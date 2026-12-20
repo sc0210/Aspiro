@@ -142,7 +142,11 @@
   },
   "addNew": "Add",
   "allocation": "Allocation",
+  "allocationBreakdown": "Breakdown",
+  "allocationHint": "Hover over segments to see details",
+  "allocationShare": "{{pct}}% of portfolio",
   "allocationBy": {
+    "holding": "By Holding",
     "region": "By Region",
     "sector": "By Sector",
     "type": "By Asset Type"

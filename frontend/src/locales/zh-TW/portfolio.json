@@ -142,7 +142,11 @@
   },
   "addNew": "新增",
   "allocation": "配置",
+  "allocationBreakdown": "明細",
+  "allocationHint": "滑過圓餅圖查看各項金額",
+  "allocationShare": "佔投資組合 {{pct}}%",
   "allocationBy": {
+    "holding": "依個股",
     "region": "依地區",
     "sector": "依產業",
     "type": "依資產類型"

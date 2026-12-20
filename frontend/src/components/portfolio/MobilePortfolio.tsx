@@ -32,7 +32,9 @@ export function heroValueSize(text: string): string {
     return 'text-[22px]';
 }
 
-const SLICE_COLORS = ['#6366f1', '#10b981', '#f59e0b', '#0ea5e9', '#ec4899', '#8b5cf6', '#94a3b8'];
+// One hue per top position, then the grey "Other" last.
+const SLICE_COLORS = ['#6366f1', '#10b981', '#f59e0b', '#0ea5e9', '#ec4899', '#8b5cf6', '#84cc16', '#f97316', '#94a3b8'];
+const TOP_SLICES = SLICE_COLORS.length - 1;
 
 interface Slice { label: string; value: number; color: string; pct: number }
 
@@ -111,13 +113,13 @@ export function MobilePortfolio() {
             .sort((a, b) => b.twd - a.twd);
         const sum = valued.reduce((s, x) => s + x.twd, 0) || 1;
 
-        // Top 6 slices; everything else folds into "Other" (never a generated hue).
-        const top = valued.slice(0, 6);
-        const restTwd = valued.slice(6).reduce((s, x) => s + x.twd, 0);
+        // Top 8 slices (every holding, for the portfolios here); the rest fold into "Other".
+        const top = valued.slice(0, TOP_SLICES);
+        const restTwd = valued.slice(TOP_SLICES).reduce((s, x) => s + x.twd, 0);
         const slices: Slice[] = top.map((x, i) => ({
             label: x.symbol, value: x.twd, color: SLICE_COLORS[i], pct: (x.twd / sum) * 100,
         }));
-        if (restTwd > 0) slices.push({ label: t('portfolio:other', 'Other'), value: restTwd, color: SLICE_COLORS[6], pct: (restTwd / sum) * 100 });
+        if (restTwd > 0) slices.push({ label: t('portfolio:other', 'Other'), value: restTwd, color: SLICE_COLORS[TOP_SLICES], pct: (restTwd / sum) * 100 });
 
         // List individual holdings, largest first (TWD-normalized).
         const sortedHoldings = [...holdings].sort(
