@@ -17,6 +17,8 @@ interface AllocationItem {
   type?: string;
   sector?: string;
   region?: string;
+  symbol?: string;
+  name?: string;
 }
 
 interface ActiveShapeProps extends PieSectorDataItem {
@@ -28,6 +30,8 @@ interface AllocationData {
   byType: AllocationItem[];
   bySector: AllocationItem[];
   byRegion: AllocationItem[];
+  /** One slice per security, already in TWD. Absent from an older backend. */
+  byHolding?: AllocationItem[];
   baseCurrency?: string;
   exchangeRate?: number;
 }
@@ -37,12 +41,18 @@ interface PortfolioAllocationProps {
   isValueVisible: boolean;
 }
 
+type View = 'holding' | 'type' | 'sector' | 'region';
+const NAME_KEY = { holding: 'symbol', type: 'type', sector: 'sector', region: 'region' } as const;
+const sliceName = (d: AllocationItem) => d.symbol || d.type || d.sector || d.region;
+
 export function PortfolioAllocation({ allocation, isValueVisible }: PortfolioAllocationProps) {
   const { t } = useTranslation(['portfolio']);
   const { resolvedTheme } = useTheme();
   const isDark = resolvedTheme === 'dark';
 
-  const [activeView, setActiveView] = useState<'type' | 'sector' | 'region'>('type');
+  // Per holding first: "how much of my money is in each position" is the question this view answers most.
+  // A response without byHolding (an older backend, a cached reply) starts on type, which has a selector.
+  const [activeView, setActiveView] = useState<View>(() => (allocation.byHolding?.length ? 'holding' : 'type'));
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
 
   // Get base currency from allocation data
@@ -56,6 +66,7 @@ export function PortfolioAllocation({ allocation, isValueVisible }: PortfolioAll
     switch (activeView) {
       case 'sector': return allocation.bySector || [];
       case 'region': return allocation.byRegion || [];
+      case 'holding': return allocation.byHolding || [];
       default: return allocation.byType || [];
     }
   };
@@ -108,7 +119,7 @@ export function PortfolioAllocation({ allocation, isValueVisible }: PortfolioAll
           fill="currentColor"
           className="text-sm font-medium"
         >
-          {payload.type || payload.sector || payload.region}
+          {sliceName(payload)}
         </text>
         <text
           x={ex + (cos >= 0 ? 1 : -1) * 12}
@@ -179,6 +190,16 @@ export function PortfolioAllocation({ allocation, isValueVisible }: PortfolioAll
       <Card padding="sm" radius="xl">
         <div className="flex space-x-1 bg-gray-100 dark:bg-gray-800 rounded-lg p-1">
           <button
+            onClick={() => setActiveView('holding')}
+            aria-pressed={activeView === 'holding'}
+            className={`flex-1 px-3 py-2 text-sm font-medium rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${activeView === 'holding'
+                ? 'bg-white dark:bg-gray-600 text-gray-900 dark:text-white shadow-sm'
+                : 'text-gray-600 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300'
+              }`}
+          >
+            {t('portfolio:allocationBy.holding')}
+          </button>
+          <button
             onClick={() => setActiveView('type')}
             aria-pressed={activeView === 'type'}
             className={`flex-1 px-3 py-2 text-sm font-medium rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${activeView === 'type'
@@ -216,11 +237,10 @@ export function PortfolioAllocation({ allocation, isValueVisible }: PortfolioAll
         {/* Pie Chart */}
         <Card padding="md" radius="xl" clip>
           <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
-            Allocation {activeView === 'type' ? 'by Asset Type' :
-              activeView === 'sector' ? 'by Sector' : 'by Region'}
+            {t(`portfolio:allocationBy.${activeView}`)}
           </h3>
           <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
-            Hover over segments to see details
+            {t('portfolio:allocationHint', 'Hover over segments to see details')}
           </p>
           <div className="h-64 sm:h-80 md:h-96 w-full" role="img" aria-label={t('portfolio:allocation')}>
             <ResponsiveContainer width="100%" height="100%">
@@ -235,7 +255,7 @@ export function PortfolioAllocation({ allocation, isValueVisible }: PortfolioAll
                   outerRadius={100}
                   fill="#8884d8"
                   dataKey="value"
-                  nameKey={activeView === 'type' ? 'type' : activeView === 'sector' ? 'sector' : 'region'}
+                  nameKey={NAME_KEY[activeView]}
                   onMouseEnter={onPieEnter}
                   onMouseLeave={onPieLeave}
                   animationBegin={0}
@@ -252,9 +272,7 @@ export function PortfolioAllocation({ allocation, isValueVisible }: PortfolioAll
                 <Tooltip
                   formatter={(value: number | string, name) => {
                     const numericValue = typeof value === 'number' ? value : parseFloat(value);
-                    const item = currentData.find(d =>
-                      d.type === name || d.sector === name || d.region === name
-                    );
+                    const item = currentData.find(d => sliceName(d) === name);
                     return [
                       isValueVisible ? `${formatCurrency(numericValue)} (${item?.percentage.toFixed(1)}%)` : '•••••••',
                       'Value'
@@ -269,10 +287,10 @@ export function PortfolioAllocation({ allocation, isValueVisible }: PortfolioAll
 
         {/* Breakdown Table */}
         <Card padding="md" radius="xl">
-          <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">Breakdown</h3>
+          <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">{t('portfolio:allocationBreakdown', 'Breakdown')}</h3>
           <div className="space-y-2">
             {currentData.map((item, index) => {
-              const name = item.type || item.sector || item.region;
+              const name = sliceName(item);
               const isActive = activeIndex === index;
               return (
                 <div
@@ -295,6 +313,9 @@ export function PortfolioAllocation({ allocation, isValueVisible }: PortfolioAll
                         : 'text-gray-900 dark:text-gray-100 text-sm'
                       }`}>
                       {name}
+                      {item.symbol && item.name && item.name !== item.symbol && (
+                        <span className="block text-xs font-normal text-gray-500 dark:text-gray-400 truncate">{item.name}</span>
+                      )}
                     </span>
                   </div>
                   <div className="text-right">
@@ -311,10 +332,9 @@ export function PortfolioAllocation({ allocation, isValueVisible }: PortfolioAll
                         ? 'text-primary-700 dark:text-primary-300'
                         : 'text-gray-600 dark:text-gray-400'
                       }`}>
-                      {isValueVisible
-                        ? `${item.percentage.toFixed(1)}% of portfolio`
-                        : '•••% of portfolio'
-                      }
+                      {t('portfolio:allocationShare', '{{pct}}% of portfolio', {
+                        pct: isValueVisible ? item.percentage.toFixed(1) : '•••',
+                      })}
                     </div>
                     {isActive && (
                       <div className="mt-1 text-xs text-primary-700 dark:text-primary-400 animate-fade-in">

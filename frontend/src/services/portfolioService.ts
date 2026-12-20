@@ -928,6 +928,7 @@ class PortfolioService {
       byType: Array<{ type: string; value: number; percentage: number; color: string }>;
       bySector: Array<{ sector: string; value: number; percentage: number; color: string }>;
       byRegion: Array<{ region: string; value: number; percentage: number; color: string }>;
+      byHolding?: Array<{ symbol: string; name: string; value: number; percentage: number; color: string }>;
       baseCurrency?: string;
       exchangeRate?: number;
     };

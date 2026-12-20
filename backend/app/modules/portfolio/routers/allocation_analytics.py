@@ -22,6 +22,27 @@ router = APIRouter()
 
 _DEMO_ALLOCATION_COLORS = ["#3B82F6", "#8B5CF6", "#10B981", "#F59E0B", "#EF4444"]
 _DEMO_SECTOR_LABELS = {"broad_market": "Taiwan Market", "global_market": "Global Market"}
+# One hue per position: a portfolio holds up to about ten, so cycling six repeated neighbours.
+_HOLDING_COLORS = [
+    "#3B82F6", "#10B981", "#F59E0B", "#8B5CF6", "#EF4444",
+    "#06B6D4", "#EC4899", "#84CC16", "#F97316", "#6366F1",
+]
+
+
+def _holding_slices(values: Dict[str, Decimal], names: Dict[str, str]) -> List[Dict[str, Any]]:
+    """One slice per symbol (its lots merged), largest first. ``values`` are TWD."""
+    total = sum(values.values()) or Decimal("1")
+    ordered = sorted(values.items(), key=lambda kv: kv[1], reverse=True)
+    return [
+        {
+            "symbol": symbol,
+            "name": names.get(symbol) or symbol,
+            "percentage": float(value / total * 100),
+            "value": float(value),
+            "color": _HOLDING_COLORS[i % len(_HOLDING_COLORS)],
+        }
+        for i, (symbol, value) in enumerate(ordered)
+    ]
 
 
 def _demo_allocation_slices(as_float: bool = False) -> Dict[str, List[Dict[str, Any]]]:
@@ -61,7 +82,7 @@ async def get_portfolio_analytics(
     session: AsyncSession = Depends(get_db),
 ):
     """
-    The whole Portfolio wallet's allocation by type, sector and region, in TWD.
+    The whole Portfolio wallet's allocation by type, sector, region and holding, in TWD.
 
     Emergency-wallet holdings are left out, as from the page's holdings list; the
     list's type filter is not applied. Rate limited by ``rate_limit_analytics``.
@@ -83,6 +104,10 @@ async def get_portfolio_analytics(
                 {"region": a["type"], "percentage": a["percentage"], "value": a["value"], "color": a["color"]}
                 for a in _demo_allocation_slices(as_float=True)["by_region"]
             ],
+            "byHolding": _holding_slices(
+                {h["symbol"]: h["total_value"] for h in DEMO_HOLDINGS},
+                {h["symbol"]: h["name"] for h in DEMO_HOLDINGS},
+            ),
         },
     }
 
@@ -91,7 +116,7 @@ async def get_portfolio_analytics(
 
     # A signed-in user is never shown the demo portfolio: with nothing to
     # analyse they get empty slices, and a failure is an error, not demo data.
-    nothing_yet = {"allocation": {"byType": [], "bySector": [], "byRegion": []}}
+    nothing_yet = {"allocation": {"byType": [], "bySector": [], "byRegion": [], "byHolding": []}}
 
     try:
         portfolio_service = get_portfolio_service(session)
@@ -130,6 +155,8 @@ async def get_portfolio_analytics(
         type_dict = {}
         sector_dict = {}
         region_dict = {}
+        symbol_dict: Dict[str, Decimal] = {}
+        symbol_names: Dict[str, str] = {}
 
         for holding in active_holdings:
             # By type
@@ -149,6 +176,12 @@ async def get_portfolio_analytics(
             region_dict[region] = (
                 region_dict.get(region, Decimal("0")) + value_twd[holding.id]
             )
+
+            # By holding: every lot of one security is one slice
+            symbol_dict[holding.symbol] = (
+                symbol_dict.get(holding.symbol, Decimal("0")) + value_twd[holding.id]
+            )
+            symbol_names.setdefault(holding.symbol, holding.name)
 
         # Build response
         analytics_data = {
@@ -180,6 +213,7 @@ async def get_portfolio_analytics(
                     }
                     for i, (region, value) in enumerate(region_dict.items())
                 ],
+                "byHolding": _holding_slices(symbol_dict, symbol_names),
             },
         }
 

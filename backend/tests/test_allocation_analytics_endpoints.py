@@ -63,11 +63,12 @@ class TestAnalytics:
     async def test_signed_out_gets_demo(self, client):
         data = client.get(f"{BASE}/analytics").json()["data"]
         assert data["allocation"]["byType"]
+        assert [h["symbol"] for h in data["allocation"]["byHolding"]][:1] == ["0050"]
         assert set(data) == {"allocation"}
 
     async def test_user_without_portfolio_gets_empty_slices_not_the_demo(self, authenticated_client):
         data = authenticated_client.get(f"{BASE}/analytics").json()["data"]
-        assert data["allocation"] == {"byType": [], "bySector": [], "byRegion": []}
+        assert data["allocation"] == {"byType": [], "bySector": [], "byRegion": [], "byHolding": []}
         assert set(data) == {"allocation"}
 
     async def test_a_failure_is_an_error_not_the_demo_portfolio(
@@ -141,6 +142,36 @@ class TestAnalytics:
         by_region = {s["region"]: s for s in data["allocation"]["byRegion"]}
         assert by_region["Americas"]["percentage"] == pytest.approx(50.0)
         assert by_region["Americas"]["value"] == pytest.approx(1500.0)
+
+    async def test_by_holding_merges_lots_and_weighs_in_twd(
+        self, authenticated_client, async_session, test_user, monkeypatch
+    ):
+        pf = Portfolio(
+            id=uuid4(), user_id=test_user.id, name="P", currency="TWD",
+            is_active=True, is_default=True,
+        )
+        async_session.add(pf)
+        await async_session.flush()
+        async_session.add_all([
+            # Two lots of 0050 are one position: NT$1,000 + NT$500.
+            _holding(pf, test_user, "0050", "etf", "TW", "Broad", "Asia", "1000", "0"),
+            _holding(pf, test_user, "0050", "etf", "TW", "Broad", "Asia", "500", "0"),
+            # US$100 at 30 is NT$3,000, the largest slice despite the smaller number.
+            _holding(pf, test_user, "VT", "etf", "US", "Global", "Americas", "100", "0", currency="USD"),
+        ])
+        await async_session.commit()
+        monkeypatch.setattr(
+            allocation_analytics, "twd_rates_for", AsyncMock(return_value={"USD": Decimal("30")})
+        )
+
+        slices = authenticated_client.get(f"{BASE}/analytics").json()["data"]["allocation"]["byHolding"]
+
+        assert [(s["symbol"], s["value"]) for s in slices] == [
+            ("VT", pytest.approx(3000.0)), ("0050", pytest.approx(1500.0)),
+        ]
+        assert [s["percentage"] for s in slices] == [pytest.approx(200 / 3), pytest.approx(100 / 3)]
+        assert slices[0]["name"] == "VT"
+        assert slices[0]["color"] != slices[1]["color"]
 
 
 class TestRiskMetricsConcentration:
