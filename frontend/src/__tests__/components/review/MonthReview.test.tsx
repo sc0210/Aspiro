@@ -181,6 +181,8 @@ describe('ReviewHero', () => {
 
         expect(screen.getByText('You spent more than you earned.')).toBeInTheDocument();
         expect(screen.getByText('more than your own income')).toBeInTheDocument();
+        // No "-100% of your own income kept": the headline already says it.
+        expect(screen.queryByText(/% of your own income kept/)).not.toBeInTheDocument();
     });
 
     it('judges a month that bought stock on what it kept, and says what the bars include', () => {

@@ -769,6 +769,7 @@ export default function EditTransactionPage() {
       <div className="max-w-3xl mx-auto py-2 sm:py-4">
         {/* Phone title + back; on desktop the top bar's title and breadcrumb cover both. */}
         <PageHeader
+          variant="flat"
           title={t('transactions:edit', 'Edit Transaction')}
           backHref={returnTo}
           backLabel={t('transactions:form.backToList', 'Back to Transactions')}

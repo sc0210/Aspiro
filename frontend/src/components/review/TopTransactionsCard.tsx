@@ -80,7 +80,7 @@ export function TopTransactionsCard({ range, kind }: Props) {
                             <div className="min-w-0 flex-1">
                                 <Link
                                     href={editHrefFor(e.id, listHref)}
-                                    className="block text-sm font-medium text-gray-900 dark:text-white truncate hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 rounded"
+                                    className="block py-3 -my-3 sm:py-0 sm:my-0 text-sm font-medium text-gray-900 dark:text-white truncate hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 rounded"
                                 >
                                     {e.description || categoryLabel(e.category, t)}
                                 </Link>

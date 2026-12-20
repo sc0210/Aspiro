@@ -444,6 +444,7 @@ function AddTransactionForm() {
       <div className="max-w-3xl mx-auto py-2 sm:py-4">
         {/* Phone title + back; on desktop the top bar's title and breadcrumb cover both. */}
         <PageHeader
+          variant="flat"
           title={t('transactions:add', 'Add Transaction')}
           backHref={returnTo}
           backLabel={t('transactions:form.backToList', 'Back to Transactions')}

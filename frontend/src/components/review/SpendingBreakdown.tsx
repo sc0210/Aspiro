@@ -233,7 +233,7 @@ function Row({
                     {href ? (
                         <Link
                             href={href}
-                            className="text-sm text-gray-700 dark:text-gray-200 truncate hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 rounded"
+                            className="py-3 -my-3 sm:py-0 sm:my-0 text-sm text-gray-700 dark:text-gray-200 truncate hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 rounded"
                         >
                             {label}
                         </Link>

@@ -396,11 +396,10 @@ export function ComprehensiveDashboard() {
             </section>
           )}
 
-          {/* Goals · Cash Flow · Recent Activity — compact horizontal row.
-              items-start: each card is as tall as its own content. Stretching
-              them to the Goals card left 300-470px of empty card on the other
-              two at 2560px. */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 sm:gap-6 lg:gap-8 items-start animate-fade-in-up animation-delay-300">
+          {/* Goals · Cash Flow · Recent Activity — one row of equal-height cards
+              (each card is h-full). Ragged bottoms read as broken; Recent
+              Activity lists eight rows so it fills most of the shared height. */}
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 sm:gap-6 lg:gap-8 animate-fade-in-up animation-delay-300">
             <section aria-label="Financial Goals">
               <GoalsOverview
                 goals={goalsData}

@@ -59,14 +59,11 @@ export function ThemeProvider({ children, defaultTheme = 'system' }: ThemeProvid
     // Set color scheme for forms and native elements
     root.style.colorScheme = resolvedTheme;
 
-    // Update meta theme-color for browser chrome
-    const metaThemeColor = document.querySelector('meta[name="theme-color"]');
-    if (metaThemeColor) {
-      metaThemeColor.setAttribute(
-        'content',
-        resolvedTheme === 'dark' ? '#111827' : '#ffffff'
-      );
-    }
+    // Browser chrome follows the app's theme, not the system's: set both the
+    // light- and dark-media tags the server rendered.
+    document.querySelectorAll('meta[name="theme-color"]').forEach((meta) =>
+      meta.setAttribute('content', resolvedTheme === 'dark' ? '#111827' : '#ffffff')
+    );
 
     // Dispatch custom event for other components that might need to react
     window.dispatchEvent(
