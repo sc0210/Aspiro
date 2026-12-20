@@ -92,7 +92,9 @@ export function MobilePortfolio() {
     } } | undefined)?.data;
 
     const model = useMemo(() => {
-        const holdings = data?.holdings ?? [];
+        // Portfolio wallet only, like the desktop page: /portfolio also returns the
+        // Life and Emergency cash rows, which the headline value leaves out.
+        const holdings = (data?.holdings ?? []).filter((h) => !h.walletType || h.walletType === 'portfolio');
         const totalValue = data?.totalValue ?? 0;
         const totalGain = data?.totalGainLoss ?? 0;
         const totalGainPct = data?.totalGainLossPercentage ?? 0;
@@ -125,7 +127,7 @@ export function MobilePortfolio() {
         const sortedHoldings = [...holdings].sort(
             (a, b) => toTWD(b.totalValue || 0, b.currency || 'TWD') - toTWD(a.totalValue || 0, a.currency || 'TWD'),
         );
-        return { holdings: sortedHoldings, totalValue, totalGain, totalGainPct, todayGain, todayGainPct, slices, count: holdings.length };
+        return { holdings: sortedHoldings, totalValue, totalGain, totalGainPct, todayGain, todayGainPct, slices, count: holdings.length, symbols: new Set(holdings.map((h) => h.symbol)).size };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- fxRates: toTWD reads them from its table
     }, [data, t, fxRates]);
 
@@ -213,7 +215,7 @@ export function MobilePortfolio() {
                                 <path key={s.label} d={arc(start, end)} fill="none" stroke={s.color} strokeWidth="5" strokeLinecap="butt" />
                             ))}
                             {/* Units are the 42-wide viewBox drawn at 88px (×2.1): 2.6 rendered the caption at ~5px. */}
-                            <text x="21" y="20" textAnchor="middle" className="fill-gray-900 dark:fill-white" style={{ fontSize: 6.5, fontWeight: 800 }}>{model.count}</text>
+                            <text x="21" y="20" textAnchor="middle" className="fill-gray-900 dark:fill-white" style={{ fontSize: 6.5, fontWeight: 800 }}>{model.symbols}</text>
                             <text x="21" y="26.5" textAnchor="middle" className="fill-gray-500 dark:fill-gray-400" style={{ fontSize: 4.4, fontWeight: 600 }}>{t('portfolio:holdingsCountLabel', 'holdings')}</text>
                         </svg>
                     </div>
