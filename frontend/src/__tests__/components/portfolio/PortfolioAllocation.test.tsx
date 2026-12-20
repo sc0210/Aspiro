@@ -60,4 +60,12 @@ describe('PortfolioAllocation', () => {
     expect(screen.getByText('Etf')).toBeInTheDocument();
     expect(screen.queryByText('元大台灣50')).not.toBeInTheDocument();
   });
+
+  it('starts on type when the response has no per-holding slices', () => {
+    const { byHolding: _omit, ...older } = allocation;
+    render(<PortfolioAllocation allocation={older} isValueVisible />);
+
+    expect(screen.getByRole('button', { name: 'portfolio:allocationBy.type' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText('Etf')).toBeInTheDocument();
+  });
 });

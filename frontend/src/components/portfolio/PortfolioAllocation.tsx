@@ -51,7 +51,8 @@ export function PortfolioAllocation({ allocation, isValueVisible }: PortfolioAll
   const isDark = resolvedTheme === 'dark';
 
   // Per holding first: "how much of my money is in each position" is the question this view answers most.
-  const [activeView, setActiveView] = useState<View>('holding');
+  // A response without byHolding (an older backend, a cached reply) starts on type, which has a selector.
+  const [activeView, setActiveView] = useState<View>(() => (allocation.byHolding?.length ? 'holding' : 'type'));
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
 
   // Get base currency from allocation data
