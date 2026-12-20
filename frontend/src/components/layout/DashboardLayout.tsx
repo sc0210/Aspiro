@@ -93,8 +93,10 @@ export function DashboardLayout({ children, rightSidebar, topBarActions }: Dashb
           <DemoBanner />
 
           {/* Mobile Header Bar — no hamburger: its drawer listed the same pages as
-              the tab bar's More sheet. Search, the drawer's one extra, sits here. */}
-          <header className="md:hidden bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between px-3 py-1">
+              the tab bar's More sheet. Search, the drawer's one extra, sits here.
+              Glass: -mb-14 lays it over the top of <main>, whose matching top
+              padding starts the page below it, so content scrolls under it. */}
+          <header className="md:hidden relative z-30 h-14 -mb-14 glass border-x-0 border-t-0 flex items-center justify-between px-3">
             <Link href="/dashboard" className="flex items-center space-x-2 min-h-[44px] hover:opacity-80 transition-opacity">
               <div className="glass-icon w-8 h-8 bg-gradient-to-br from-primary-500 to-primary-700 rounded-[0.6rem] flex items-center justify-center">
                 <span className="text-white font-bold text-lg">A</span>
@@ -143,7 +145,7 @@ export function DashboardLayout({ children, rightSidebar, topBarActions }: Dashb
             <main
               id="main-content"
               tabIndex={-1}
-              className="relative flex-1 overflow-y-auto p-3 pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] sm:p-4 sm:pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] md:pb-4 lg:p-6 focus:outline-none"
+              className="relative flex-1 overflow-y-auto p-3 pt-[4.25rem] pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] sm:p-4 sm:pt-[4.5rem] sm:pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] md:pt-4 md:pb-4 lg:p-6 scroll-pt-[4.25rem] sm:scroll-pt-[4.5rem] md:scroll-pt-0 focus:outline-none"
             >
               {/* Wider past 1920px: a 1600px cap left 352px blank either side at 2560. */}
               <div className="max-w-[1600px] min-[1920px]:max-w-[2000px] mx-auto">

@@ -1,0 +1,31 @@
+<!-- Aspiro app icon (Liquid Glass). Full-bleed square: iOS and maskable launchers
+     round the corners themselves. PNGs are rendered from this file, e.g.
+     node -e "require('sharp')('public/icons/icon.svg').resize(192).png().toFile('public/icons/icon-192x192.png')" -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#38bdf8"/>
+      <stop offset="0.5" stop-color="#0284c7"/>
+      <stop offset="1" stop-color="#0c4a6e"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.25" cy="0.15" r="0.75">
+      <stop offset="0" stop-color="#bae6fd" stop-opacity="0.6"/>
+      <stop offset="1" stop-color="#bae6fd" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#e0f2fe" stop-opacity="0.92"/>
+    </linearGradient>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="24"/>
+    </filter>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+  <!-- light falling on curved glass from the top left: soft, no hard gloss edge -->
+  <rect width="1024" height="1024" fill="url(#glow)"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <!-- the A floats: a soft shadow below, a glass body -->
+    <path d="M318 770L512 262L706 770M398 600H626" stroke="#082f49" stroke-opacity="0.5" stroke-width="118" transform="translate(0 30)" filter="url(#shadow)"/>
+    <path d="M318 770L512 262L706 770M398 600H626" stroke="url(#glass)" stroke-width="112"/>
+  </g>
+</svg>

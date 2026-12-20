@@ -48,6 +48,8 @@ export const metadata = {
   publisher: 'Aspiro',
   robots: 'index, follow',
   manifest: '/manifest.json',
+  // What Safari looks for first on Add to Home Screen (180 px, opaque).
+  icons: { apple: '/icons/apple-touch-icon.png' },
   other: {
     'mobile-web-app-capable': 'yes',
     'apple-mobile-web-app-capable': 'yes',
