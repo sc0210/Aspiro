@@ -145,7 +145,7 @@ export function DashboardLayout({ children, rightSidebar, topBarActions }: Dashb
             <main
               id="main-content"
               tabIndex={-1}
-              className="relative flex-1 overflow-y-auto p-3 pt-[4.25rem] pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] sm:p-4 sm:pt-[4.5rem] sm:pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] md:pt-4 md:pb-4 lg:p-6 focus:outline-none"
+              className="relative flex-1 overflow-y-auto p-3 pt-[4.25rem] pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] sm:p-4 sm:pt-[4.5rem] sm:pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] md:pt-4 md:pb-4 lg:p-6 scroll-pt-[4.25rem] sm:scroll-pt-[4.5rem] md:scroll-pt-0 focus:outline-none"
             >
               {/* Wider past 1920px: a 1600px cap left 352px blank either side at 2560. */}
               <div className="max-w-[1600px] min-[1920px]:max-w-[2000px] mx-auto">
