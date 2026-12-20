@@ -126,7 +126,7 @@ function MoreSheet({ open, onClose, isDemoMode, onExitDemo }: MoreSheetProps) {
     <>
       {open && (
         <div
-          className="md:hidden fixed inset-0 z-40 bg-gray-900/60"
+          className="md:hidden fixed inset-0 z-40 bg-gray-900/30"
           onClick={onClose}
           aria-hidden="true"
         />
@@ -142,9 +142,10 @@ function MoreSheet({ open, onClose, isDemoMode, onExitDemo }: MoreSheetProps) {
         aria-label={t('navigation.moreOptions', 'More options')}
         className={cn(
           'md:hidden fixed bottom-0 left-0 right-0 z-50',
-          'bg-white dark:bg-gray-800 rounded-t-2xl shadow-2xl',
-          'transform transition-transform duration-300 ease-out',
-          open ? 'translate-y-0' : 'translate-y-full'
+          'glass rounded-t-[1.75rem]',
+          // visibility flips after the slide: closed, its blur and shadow are not drawn.
+          'transform transition-[transform,visibility] duration-300 ease-out',
+          open ? 'visible translate-y-0' : 'invisible translate-y-full'
         )}
       >
         {/* Drag handle */}
@@ -297,14 +298,12 @@ export function MobileBottomNav() {
         aria-label={t('navigation.tabBarLandmark')}
         className={cn(
           'md:hidden',
-          'fixed bottom-0 left-0 right-0 z-40',
-          'bg-white dark:bg-gray-800',
-          'border-t border-gray-200 dark:border-gray-700',
-          // Was `pb-safe`, which no stylesheet defines.
-          'pb-[env(safe-area-inset-bottom,0px)]'
+          // Floats above the content (Liquid Glass): content scrolls under it.
+          'fixed left-3 right-3 z-40 bottom-[calc(env(safe-area-inset-bottom,0px)+0.5rem)]',
+          'glass rounded-[1.75rem]'
         )}
       >
-        <div className="flex items-stretch h-14">
+        <div className="flex items-stretch h-14 p-1">
           {NAV_TABS.map((tab) => {
             // On a page reached through More (loans, review, settings…) More is the
             // lit tab; before, all five were grey and the bar said "you are nowhere".
@@ -320,12 +319,12 @@ export function MobileBottomNav() {
                   aria-expanded={sheetOpen}
                   aria-haspopup="dialog"
                   className={cn(
-                    'flex-1 flex flex-col items-center justify-center gap-0.5',
+                    'flex-1 flex flex-col items-center justify-center gap-0.5 rounded-full',
                     'min-w-[44px] touch-manipulation transition-colors',
                     'focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500',
                     isActive
-                      ? 'text-primary-700 dark:text-primary-400'
-                      : 'text-gray-500 dark:text-gray-400'
+                      ? 'glass-lens text-primary-700 dark:text-primary-300'
+                      : 'text-gray-600 dark:text-gray-300'
                   )}
                 >
                   <Icon className="w-5 h-5 flex-shrink-0" aria-hidden="true" />
@@ -345,12 +344,12 @@ export function MobileBottomNav() {
                   if (sheetOpen) setSheetOpen(false);
                 }}
                 className={cn(
-                  'flex-1 flex flex-col items-center justify-center gap-0.5',
+                  'flex-1 flex flex-col items-center justify-center gap-0.5 rounded-full',
                   'min-w-[44px] touch-manipulation transition-colors',
                   'focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500',
                   isActive
-                    ? 'text-primary-700 dark:text-primary-400'
-                    : 'text-gray-500 dark:text-gray-400'
+                    ? 'glass-lens text-primary-700 dark:text-primary-300'
+                    : 'text-gray-600 dark:text-gray-300'
                 )}
               >
                 <Icon className="w-5 h-5 flex-shrink-0" aria-hidden="true" />

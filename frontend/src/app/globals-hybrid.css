@@ -545,3 +545,71 @@ body {
     mask-image: none;
   }
 }
+
+/* What the floating tab bar takes from the bottom of a phone screen: its 3.5rem,
+   the 0.5rem it floats above the edge and a 0.5rem gap. Everything pinned above
+   the bar (submit rows, banners) reads this instead of repeating the sum. */
+:root { --tab-bar-clearance: calc(4.5rem + env(safe-area-inset-bottom, 0px)); }
+
+/* Liquid Glass. Surfaces content scrolls beneath: translucent fill,
+   blur + saturation, a lit top edge and a soft drop shadow. Solid whenever the
+   user asks for less transparency or more contrast, or the browser cannot blur. */
+@layer components {
+  .glass {
+    background-color: rgb(255 255 255 / 0.62);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    backdrop-filter: blur(20px) saturate(180%);
+    border: 1px solid rgb(255 255 255 / 0.55);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.75),
+      inset 0 -1px 0 rgb(255 255 255 / 0.2),
+      0 8px 32px rgb(15 23 42 / 0.14);
+  }
+  .dark .glass {
+    background-color: rgb(31 41 55 / 0.58);
+    border-color: rgb(255 255 255 / 0.1);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.14),
+      0 8px 32px rgb(0 0 0 / 0.45);
+  }
+
+  /* The lens over the selected item on a glass surface. */
+  .glass-lens {
+    background-color: rgb(255 255 255 / 0.8);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.95), 0 1px 4px rgb(15 23 42 / 0.14);
+  }
+  .dark .glass-lens {
+    background-color: rgb(255 255 255 / 0.12);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18), 0 1px 4px rgb(0 0 0 / 0.4);
+  }
+
+  /* An app-icon tile: a sheen over its top half, like light on curved glass. */
+  .glass-icon {
+    position: relative;
+    overflow: hidden;
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.45), 0 2px 8px rgb(37 99 235 / 0.35);
+  }
+  .glass-icon::after {
+    content: '';
+    position: absolute;
+    inset: 0 0 50% 0;
+    border-radius: inherit;
+    background: linear-gradient(to bottom, rgb(255 255 255 / 0.45), rgb(255 255 255 / 0));
+    pointer-events: none;
+  }
+
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .glass { background-color: #fff; }
+    .dark .glass { background-color: #1f2937; }
+  }
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+    .glass, .dark .glass {
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+      box-shadow: 0 4px 16px rgb(15 23 42 / 0.12);
+    }
+    .glass { background-color: #fff; border-color: #e5e7eb; }
+    .dark .glass { background-color: #1f2937; border-color: #374151; }
+    .glass-icon::after { display: none; }
+  }
+}

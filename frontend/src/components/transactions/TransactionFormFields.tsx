@@ -1087,8 +1087,8 @@ export function DateRow({ id, value, onChange, readOnly = false }: DateRowProps)
 }
 
 /**
- * The submit row. Below md it is pinned to the top of the bottom tab bar
- * (3.5rem + 1px border + safe-area inset, as in MobileBottomNav), so saving
+ * The submit row. Below md it is pinned above the floating tab bar
+ * (--tab-bar-clearance, defined beside the glass styles), so saving
  * never needs a scroll to the end of a long form.
  *
  * Fixed to the viewport, not sticky: a sticky box is held inside its scroll
@@ -1101,7 +1101,7 @@ export function StickySubmitBar({ children }: { children: React.ReactNode }) {
   return (
     <>
       <div aria-hidden="true" className="h-12 md:hidden" />
-      <div className="fixed inset-x-0 z-30 bottom-[calc(3.5rem+1px+env(safe-area-inset-bottom,0px))] px-4 py-3 border-t border-gray-200 dark:border-gray-700 bg-white/95 dark:bg-gray-800/95 backdrop-blur sm:px-6 md:static md:z-auto md:p-0 md:pt-1 md:border-0 md:bg-transparent md:backdrop-blur-none">
+      <div className="fixed inset-x-0 z-30 bottom-[var(--tab-bar-clearance)] px-4 py-3 border-t border-gray-200 dark:border-gray-700 bg-white/95 dark:bg-gray-800/95 backdrop-blur sm:px-6 md:static md:z-auto md:p-0 md:pt-1 md:border-0 md:bg-transparent md:backdrop-blur-none">
         {children}
       </div>
     </>

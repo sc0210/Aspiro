@@ -70,7 +70,7 @@ export function AnalyticsConsentBanner() {
         <div
           role="region"
           aria-label="Privacy and analytics consent"
-          className="fixed bottom-0 left-0 right-0 z-50 p-4 pb-[calc(3.5rem+env(safe-area-inset-bottom,0px))] sm:p-6"
+          className="fixed bottom-0 left-0 right-0 z-50 p-4 pb-[var(--tab-bar-clearance)] sm:p-6"
         >
             <div className="max-w-4xl mx-auto">
                 <div className={cn(
