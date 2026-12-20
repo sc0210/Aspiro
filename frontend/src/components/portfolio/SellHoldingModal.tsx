@@ -9,6 +9,7 @@ import { formatCurrency, formatMoney } from '@/utils/formatters';
 import { cn } from '@/utils/cn';
 import { useScrollLock } from '@/hooks/useScrollLock';
 import { Modal } from '@/components/ui/Modal';
+import { AmountInput } from '@/components/ui/AmountInput';
 
 interface SellHoldingModalProps {
     isOpen: boolean;
@@ -349,15 +350,11 @@ export function SellHoldingModal({
                       <label htmlFor="price" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                           {t('sell.field.price')}
                       </label>
-                      <input
-                          type="number"
-                          inputMode="decimal"
-                          onWheel={(e) => e.currentTarget.blur()}
+                      <AmountInput
                           id="price"
                           value={price}
-                          onChange={(e) => setPrice(e.target.value)}
-                          min="0"
-                          step="0.01"
+                          decimals={8}
+                          onValueChange={(v) => setPrice(v)}
                           placeholder={holding?.currentPrice.toString() || '0'}
                           className="w-full px-4 py-2.5 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:border-transparent"
                       />
@@ -372,15 +369,10 @@ export function SellHoldingModal({
                           <label htmlFor="fees" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                               {t('sell.field.brokerage')}
                           </label>
-                          <input
-                              type="number"
-                              inputMode="decimal"
-                              onWheel={(e) => e.currentTarget.blur()}
+                          <AmountInput
                               id="fees"
                               value={fees}
-                              onChange={(e) => setFees(e.target.value)}
-                              min="0"
-                              step="0.01"
+                              onValueChange={(v) => setFees(v)}
                               placeholder="0.00"
                               className="w-full px-4 py-2.5 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:border-transparent"
                           />
@@ -389,15 +381,10 @@ export function SellHoldingModal({
                           <label htmlFor="taxes" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                               {t('sell.field.tax')}
                           </label>
-                          <input
-                              type="number"
-                              inputMode="decimal"
-                              onWheel={(e) => e.currentTarget.blur()}
+                          <AmountInput
                               id="taxes"
                               value={taxes}
-                              onChange={(e) => setTaxes(e.target.value)}
-                              min="0"
-                              step="0.01"
+                              onValueChange={(v) => setTaxes(v)}
                               placeholder="0.00"
                               className="w-full px-4 py-2.5 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:border-transparent"
                           />

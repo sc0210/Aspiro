@@ -31,6 +31,7 @@ import {
 } from '@/components/transactions/TransactionFormFields';
 import { useGoals, useLifeCash } from '@/hooks/useGoals';
 import { GoalFundingPicker } from '@/components/goals/GoalFundingPicker';
+import { AmountInput } from '@/components/ui/AmountInput';
 
 // useSearchParams needs a Suspense boundary on a statically rendered route.
 export default function AddTransactionPage() {
@@ -582,18 +583,15 @@ function AddTransactionForm() {
                                     <option key={c} value={c}>{c}</option>
                                   ))}
                                 </select>
-                                <input
+                                <AmountInput
                                   aria-invalid={!!errors.investPrice}
                                   aria-describedby={errors.investPrice ? "tx-invest-priceperunit-error" : undefined}
                                   id="tx-invest-priceperunit"
                                   aria-required="true"
-                                  type="number"
-                                  inputMode="decimal"
-                                  onWheel={(e) => e.currentTarget.blur()}
                                   step="any"
-                                  min="0"
                                   value={investPrice}
-                                  onChange={(e) => setInvestPrice(e.target.value)}
+                                  decimals={8}
+                                  onValueChange={(v) => setInvestPrice(v)}
                                   placeholder="0.00"
                                   className={cn(ENTRY_INPUT, 'flex-1 font-semibold tabular-nums', errors.investPrice && ENTRY_INPUT_INVALID)}
                                 />
@@ -755,15 +753,12 @@ function AddTransactionForm() {
                                   </label>
                                   <div className="flex items-center gap-1.5">
                                     <span className="text-sm font-semibold text-gray-500 dark:text-gray-400">{investCurrency}</span>
-                                    <input
+                                    <AmountInput
                                       id="tx-invest-sell-price"
-                                      type="number"
-                                      inputMode="decimal"
-                                      onWheel={(e) => e.currentTarget.blur()}
                                       step="any"
-                                      min="0"
                                       value={investSellPrice}
-                                      onChange={(e) => setInvestSellPrice(e.target.value)}
+                                      decimals={8}
+                                      onValueChange={(v) => setInvestSellPrice(v)}
                                       placeholder={t('transactions:form.invest.marketPricePlaceholder', 'market price')}
                                       className={cn(ENTRY_INPUT, 'flex-1 font-semibold tabular-nums')}
                                     />

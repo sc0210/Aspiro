@@ -8,6 +8,7 @@ import { Modal } from '@/components/ui/Modal';
 import { businessToday } from '@/lib/portfolio/businessDate';
 import { EVERY, nextOccurrence, type RepeatFrequency } from '@/lib/savings/nextMonth';
 import type { PeerConnectionOut, SplitMethod, TransactionCategory } from '@/shared/types';
+import { AmountInput } from '@/components/ui/AmountInput';
 
 interface NewSplitModalProps {
   isOpen: boolean;
@@ -163,8 +164,7 @@ export default function NewSplitModal({ isOpen, onClose, onSuccess, connections 
         <div className="grid grid-cols-3 gap-2">
           <div className="col-span-2">
             <label htmlFor="split-total" className={LABEL}>{t('savings.splits.total', 'Total')}</label>
-            <input id="split-total" type="number" inputMode="decimal" min="0.01" step="0.01" required value={total}
-              onWheel={(e) => e.currentTarget.blur()} onChange={(e) => setTotal(e.target.value)} className={INPUT} />
+            <AmountInput id="split-total" required value={total} onValueChange={(v) => setTotal(v)} className={INPUT} />
           </div>
           <div>
             <label htmlFor="split-currency" className={LABEL}>{t('savings.splits.currency', 'Currency')}</label>
@@ -221,8 +221,7 @@ export default function NewSplitModal({ isOpen, onClose, onSuccess, connections 
               <label htmlFor="split-mine" className={LABEL}>
                 {method === 'percent' ? t('savings.splits.myPercent', 'My share (%)') : t('savings.splits.myAmount', 'My share')}
               </label>
-              <input id="split-mine" type="number" inputMode="decimal" min="0" step="0.01" required value={myValue}
-                onWheel={(e) => e.currentTarget.blur()} onChange={(e) => setMyValue(e.target.value)} className={INPUT} />
+              <AmountInput id="split-mine" required value={myValue} onValueChange={(v) => setMyValue(v)} className={INPUT} />
             </div>
           )}
           {totalNum > 0 && !invalidShare && (

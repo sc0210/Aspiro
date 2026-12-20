@@ -61,7 +61,7 @@ it('a US pick is bought in USD, with the exchange and price from its quote', asy
 
   expect(screen.getByLabelText('buy.field.currency')).toHaveValue('USD');
   await waitFor(() => expect(screen.getByLabelText('buy.field.exchange')).toHaveValue('NYSE'));
-  expect(screen.getByLabelText('buy.field.price')).toHaveValue(600);
+  expect(screen.getByLabelText('buy.field.price')).toHaveValue('600');
   expect(mockQuote).toHaveBeenCalledWith('VOO', 'US');
 });
 

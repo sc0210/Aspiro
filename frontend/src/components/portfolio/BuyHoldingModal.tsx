@@ -10,6 +10,7 @@ import { listingDefaults } from '@/lib/portfolio/holdingFormOptions';
 import { useAppMode } from '@/hooks/useAppMode';
 import { useScrollLock } from '@/hooks/useScrollLock';
 import { Modal } from '@/components/ui/Modal';
+import { AmountInput } from '@/components/ui/AmountInput';
 
 interface BuyHoldingModalProps {
     isOpen: boolean;
@@ -409,14 +410,12 @@ export function BuyHoldingModal({ isOpen, onClose, onBuy, existingHoldings = [] 
                               <label htmlFor="buyholding-field-8" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                                   {t('buy.field.price')}
                               </label>
-                              <input
+                              <AmountInput
                                   id="buyholding-field-8"
-                                  type="number"
-                                  inputMode="decimal"
-                                  onWheel={(e) => e.currentTarget.blur()}
                                   step="any"
                                   value={isCash ? '1' : price}
-                                  onChange={(e) => setPrice(e.target.value)}
+                                  decimals={8}
+                                  onValueChange={(v) => setPrice(v)}
                                   disabled={isCash}
                                   className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus-visible:ring-2 focus-visible:ring-primary-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white disabled:opacity-60 disabled:cursor-not-allowed"
                                   required

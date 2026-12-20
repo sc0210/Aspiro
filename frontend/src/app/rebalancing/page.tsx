@@ -31,6 +31,7 @@ import { DemoNotice } from '@/components/ui/DemoNotice';
 import { log } from '@/utils/logger';
 import { toast } from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
+import { AmountInput } from '@/components/ui/AmountInput';
 
 export default function RebalancingPage() {
   const router = useRouter();
@@ -208,13 +209,9 @@ export default function RebalancingPage() {
             >
               <label className="flex flex-col gap-1 text-sm font-medium text-gray-700 dark:text-gray-300">
                 {t('rebalancing.invest.label')}
-                <input
-                  type="number"
-                  inputMode="numeric"
-                  min={0}
-                  step={1000}
+                <AmountInput
                   value={contributionInput}
-                  onChange={(e) => setContributionInput(e.target.value)}
+                  onValueChange={(v) => setContributionInput(v)}
                   placeholder={t('rebalancing.invest.placeholder')}
                   className="w-48 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2 text-gray-900 dark:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
                 />

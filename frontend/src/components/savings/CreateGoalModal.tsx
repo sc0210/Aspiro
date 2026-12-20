@@ -8,6 +8,7 @@ import type { Goal } from '@/hooks/useGoals';
 import { Modal } from '@/components/ui/Modal';
 import { formatCurrency as formatCurrencyUtil } from '@/utils/formatters';
 import { businessToday } from '@/lib/portfolio/businessDate';
+import { AmountInput } from '@/components/ui/AmountInput';
 
 interface CreateGoalModalProps {
   isOpen: boolean;
@@ -234,16 +235,11 @@ export default function CreateGoalModal({
                 <label htmlFor="creategoal-savings-mytarget" className="sr-only">
                   {t('savings.myTargetLabel', 'Your part (TWD)')}
                 </label>
-                <input
+                <AmountInput
                   id="creategoal-savings-mytarget"
-                  type="number"
-                  inputMode="numeric"
-                  onWheel={(e) => e.currentTarget.blur()}
                   value={myTarget}
-                  onChange={(e) => setMyTarget(e.target.value)}
+                  onValueChange={(v) => setMyTarget(v)}
                   placeholder="25000"
-                  min="1"
-                  step="1"
                   required
                   className={inputClass}
                 />

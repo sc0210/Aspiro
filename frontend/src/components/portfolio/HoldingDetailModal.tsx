@@ -20,6 +20,7 @@ import { Modal } from '@/components/ui/Modal';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Card } from '@/components/ui/Card';
 import { editLotDraft, lotDraft, lotDraftErrors, type LotDraft, type LotDraftField } from '@/lib/portfolio/lotDraft';
+import { AmountInput } from '@/components/ui/AmountInput';
 
 interface HoldingLot {
   id: string;
@@ -503,15 +504,12 @@ export function HoldingDetailModal({
                         <td className="px-4 py-4 text-right">
                           {isEditing ? (
                             <>
-                            <input
+                            <AmountInput
                               aria-label={t('portfolio:fields.averageCost', 'Average cost')}
-                              type="number"
-                              inputMode="decimal"
-                              onWheel={(e) => e.currentTarget.blur()}
                               step="any"
-                              min="0"
                               value={draft.text.averageCost}
-                              onChange={(e) => editDraft('averageCost', e.target.value)}
+                              decimals={8}
+                              onValueChange={(v) => editDraft('averageCost', v)}
                               {...lotInputAria(lot.id, 'averageCost')}
                               className={lotInputClass('averageCost', 'w-24')}
                             />
@@ -529,15 +527,12 @@ export function HoldingDetailModal({
                         <td className="px-4 py-4 text-right">
                           {isEditing ? (
                             <>
-                            <input
+                            <AmountInput
                               aria-label={t('portfolio:fields.totalCost', 'Total cost')}
-                              type="number"
-                              inputMode="decimal"
-                              onWheel={(e) => e.currentTarget.blur()}
                               step="any"
-                              min="0"
                               value={draft.text.totalCost}
-                              onChange={(e) => editDraft('totalCost', e.target.value)}
+                              decimals={8}
+                              onValueChange={(v) => editDraft('totalCost', v)}
                               {...lotInputAria(lot.id, 'totalCost')}
                               className={lotInputClass('totalCost', 'w-28')}
                             />
@@ -557,16 +552,13 @@ export function HoldingDetailModal({
                               quoted one would be overwritten by the next price refresh. */}
                           {isEditing && lot.manuallyPriced ? (
                             <>
-                            <input
+                            <AmountInput
                               aria-label={t('portfolio:fields.currentValue', 'Current value')}
                               title={t('portfolio:fields.manualValueHint', 'No market price for this holding. Enter what it is worth now.')}
-                              type="number"
-                              inputMode="decimal"
-                              onWheel={(e) => e.currentTarget.blur()}
                               step="any"
-                              min="0"
                               value={draft.text.currentValue}
-                              onChange={(e) => editDraft('currentValue', e.target.value)}
+                              decimals={8}
+                              onValueChange={(v) => editDraft('currentValue', v)}
                               {...lotInputAria(lot.id, 'currentValue')}
                               className={lotInputClass('currentValue', 'w-28')}
                             />

@@ -25,6 +25,7 @@ import { getCategoryIcon } from '@/utils/categoryIcon';
 import { cn } from '@/utils/cn';
 import { formatCurrency, localDateString } from '@/utils/formatters';
 import { nextAfter, parseDay } from '@/lib/transactions/billDates';
+import { AmountInput } from '@/components/ui/AmountInput';
 
 const DISMISSED_KEY = 'aspiro.bills.dismissedSuggestions';
 
@@ -259,11 +260,10 @@ function DueRow({ bill, today }: { bill: Bill; today: string }) {
         <label className="sr-only" htmlFor={`bill-amount-${bill.id}`}>{t('bills.amount', 'Amount')}</label>
         <div className="relative flex-1 min-w-0">
           <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-gray-500 dark:text-gray-400">{bill.currency}</span>
-          <input
+          <AmountInput
             id={`bill-amount-${bill.id}`}
-            inputMode="decimal"
             value={amount}
-            onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, ''))}
+            onValueChange={setAmount}
             className={cn(FIELD, 'pl-12 tabular-nums font-semibold')}
           />
         </div>
@@ -438,8 +438,8 @@ function BillForm({ initial, onClose }: { initial: Partial<BillDraft>; onClose: 
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label htmlFor="bill-amount" className={LABEL}>{t('bills.usualAmount', 'Usual amount')}</label>
-            <input id="bill-amount" inputMode="decimal" className={cn(FIELD, 'tabular-nums')} value={draft.amount}
-              onChange={(e) => set({ amount: e.target.value.replace(/[^\d.]/g, '') })} />
+            <AmountInput id="bill-amount" className={cn(FIELD, 'tabular-nums')} value={draft.amount}
+              onValueChange={(v) => set({ amount: v })} />
           </div>
           <div>
             <label htmlFor="bill-start" className={LABEL}>{t('bills.firstDue', 'Next due')}</label>
@@ -533,8 +533,8 @@ function EditBill({ bill, onClose }: { bill: Bill; onClose: () => void }) {
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label htmlFor="edit-bill-amount" className={LABEL}>{t('bills.usualAmount', 'Usual amount')}</label>
-            <input id="edit-bill-amount" inputMode="decimal" className={cn(FIELD, 'tabular-nums')} value={amount}
-              onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, ''))} />
+            <AmountInput id="edit-bill-amount" className={cn(FIELD, 'tabular-nums')} value={amount}
+              onValueChange={setAmount} />
           </div>
           <div>
             <label htmlFor="edit-bill-next" className={LABEL}>{t('bills.firstDue', 'Next due')}</label>
