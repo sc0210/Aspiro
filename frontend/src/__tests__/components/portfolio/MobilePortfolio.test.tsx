@@ -91,6 +91,34 @@ it('charts the Portfolio wallet only and counts symbols, not lots', async () => 
   expect(container.querySelector('svg text')).toHaveTextContent(/^1$/);
 });
 
+it('lists one row per symbol, its lots summed, with the gain over their joint cost', async () => {
+  mockHoldings.value = [
+    { ...ONE_LOT[0], id: 'a', symbol: 'VT', name: 'Vanguard', totalValue: 3_000_000, totalCost: 2_000_000, gainLossPercentage: 50 },
+    { ...ONE_LOT[0], id: 'b', symbol: 'VT', name: 'Vanguard', totalValue: 3_000_000, totalCost: 3_000_000, gainLossPercentage: 0 },
+    { ...ONE_LOT[0], id: 'c', totalValue: 1_000_000, totalCost: 1_250_000, gainLoss: -250_000, gainLossPercentage: -20 },
+  ];
+  const { container } = show();
+  await screen.findByText('86%');
+  const list = container.querySelector('[data-tour="pf-m-holdings"]') as HTMLElement;
+  const symbols = [...list.querySelectorAll('p.font-extrabold.truncate')].map((p) => p.textContent);
+  expect(symbols).toEqual(['VT', '0050']); // largest first, one row each
+  expect(list).toHaveTextContent('+20.0%'); // 1M gain on 5M cost, not the lots' 50% and 0%
+  expect(list).toHaveTextContent('−20.0%');
+  expect(list.querySelector('button')).toBeNull(); // 2 rows: no "+N more"
+});
+
+it("keeps a goal's lots on their own, badged row", async () => {
+  mockHoldings.value = [
+    { ...ONE_LOT[0], id: 'a', totalCost: 5_000_000 },
+    { ...ONE_LOT[0], id: 'g', totalValue: 1_000_000, totalCost: 900_000, goalId: 'goal-1' },
+  ];
+  const { container } = show();
+  await screen.findByText('100%'); // one symbol in the donut
+  const list = container.querySelector('[data-tour="pf-m-holdings"]') as HTMLElement;
+  expect(list.querySelectorAll('p.font-extrabold.truncate')).toHaveLength(2);
+  expect(list).toHaveTextContent('goals:invest.goalLot');
+});
+
 describe('heroValueSize', () => {
   it('steps down as the value grows, so it never runs under the donut', () => {
     expect(heroValueSize('NT$250,000')).toBe('text-[32px]');

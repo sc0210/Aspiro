@@ -15,6 +15,7 @@ import { QUERY_KEYS } from '@/hooks/useDataSynchronization';
 import { portfolioService } from '@/services/portfolioService';
 import { usePrivacy } from '@/contexts/PrivacyContext';
 import { formatTWD, formatTWDCompact, toTWD } from '@/utils/formatters';
+import { aggregateHoldingsBySymbol } from '@/utils/portfolio-aggregation';
 import { cn } from '@/utils/cn';
 import type { PortfolioHolding } from '@/shared/types';
 import { MarketStatusStrip } from '@/components/portfolio/MarketStatusStrip';
@@ -59,7 +60,7 @@ function HoldingRowShell({ href, children }: { href: string | null; children: Re
 }
 
 export function MobilePortfolio() {
-    const { t, i18n } = useTranslation(['portfolio', 'dashboard', 'common']);
+    const { t, i18n } = useTranslation(['portfolio', 'dashboard', 'common', 'goals']);
     const { portfolio, isLoading } = usePortfolio();
     const [showAll, setShowAll] = useState(false);
     const { isValueVisible } = usePrivacy();
@@ -101,18 +102,15 @@ export function MobilePortfolio() {
         const todayGain = data?.todayGainLoss ?? 0;
         const todayGainPct = data?.todayGainLossPercentage ?? 0;
 
-        // FX-normalize each holding to TWD, then AGGREGATE BY SYMBOL so multiple
-        // lots of the same ticker (e.g. two 0050 lots) collapse into one slice —
-        // otherwise the donut double-counts and React sees duplicate keys.
-        const bySymbol = new Map<string, number>();
-        for (const h of holdings) {
-            const twd = toTWD(h.totalValue || 0, h.currency || 'TWD');
-            if (twd <= 0) continue;
-            bySymbol.set(h.symbol, (bySymbol.get(h.symbol) ?? 0) + twd);
-        }
-        const valued = [...bySymbol.entries()]
-            .map(([symbol, twd]) => ({ symbol, twd }))
+        // One row per position, as on desktop: the shared helper merges a symbol's
+        // lots (a goal's lots keep their own row) and takes the gain from their cost.
+        const rows = aggregateHoldingsBySymbol(holdings)
+            .map((h) => ({ ...h, twd: toTWD(h.totalValue || 0, h.currency || 'TWD') }))
             .sort((a, b) => b.twd - a.twd);
+        // The donut is per symbol, so a goal's lots join the rest of theirs.
+        const bySymbol = new Map<string, number>();
+        for (const r of rows) if (r.twd > 0) bySymbol.set(r.symbol, (bySymbol.get(r.symbol) ?? 0) + r.twd);
+        const valued = [...bySymbol].map(([symbol, twd]) => ({ symbol, twd })).sort((a, b) => b.twd - a.twd);
         const sum = valued.reduce((s, x) => s + x.twd, 0) || 1;
 
         // Top 8 slices (every holding, for the portfolios here); the rest fold into "Other".
@@ -123,11 +121,7 @@ export function MobilePortfolio() {
         }));
         if (restTwd > 0) slices.push({ label: t('portfolio:other', 'Other'), value: restTwd, color: SLICE_COLORS[TOP_SLICES], pct: (restTwd / sum) * 100 });
 
-        // List individual holdings, largest first (TWD-normalized).
-        const sortedHoldings = [...holdings].sort(
-            (a, b) => toTWD(b.totalValue || 0, b.currency || 'TWD') - toTWD(a.totalValue || 0, a.currency || 'TWD'),
-        );
-        return { holdings: sortedHoldings, totalValue, totalGain, totalGainPct, todayGain, todayGainPct, slices, count: holdings.length, symbols: new Set(holdings.map((h) => h.symbol)).size };
+        return { rows, totalValue, totalGain, totalGainPct, todayGain, todayGainPct, slices, count: rows.length, symbols: new Set(rows.map((r) => r.symbol)).size };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- fxRates: toTWD reads them from its table
     }, [data, t, fxRates]);
 
@@ -264,20 +258,28 @@ export function MobilePortfolio() {
                 <section data-tour="pf-m-holdings">
                     <p className="px-1 mb-2.5 text-sm font-extrabold tracking-tight text-gray-900 dark:text-white">{t('portfolio:holdingsList', 'Holdings')}</p>
                     <Card padding="none" shadow="none" clip className="divide-y divide-gray-100 dark:divide-gray-700">
-                        {(showAll ? model.holdings : model.holdings.slice(0, 8)).map((h) => {
+                        {(showAll ? model.rows : model.rows.slice(0, 8)).map((h) => {
                             const up = (h.gainLoss || 0) >= 0;
                             return (
                                 // Each row opens the holding (rows were plain text, so a phone could
                                 // see a position but never its detail) — except cash, which has no
                                 // detail page, as on desktop.
-                                <HoldingRowShell key={h.id} href={isCashHolding({ type: h.type || '' }) ? null : `/portfolio/holdings/${encodeURIComponent(h.symbol)}`}>
+                                <HoldingRowShell key={`${h.symbol}-${h.goalId ?? ''}`} href={isCashHolding({ type: h.type || '' }) ? null : `/portfolio/holdings/${encodeURIComponent(h.symbol)}`}>
                                     <div className="min-w-0 flex-1">
-                                        <p className="text-sm font-extrabold tracking-tight text-gray-900 dark:text-white truncate">{h.symbol}</p>
+                                        <p className="text-sm font-extrabold tracking-tight text-gray-900 dark:text-white truncate">
+                                            {h.symbol}
+                                            {/* A goal's lots keep their own row, as on desktop: say which one it is. */}
+                                            {h.goalId && (
+                                                <span className="ml-1.5 px-1.5 py-0.5 rounded text-[11px] font-medium bg-amber-100 dark:bg-amber-900/30 text-amber-800 dark:text-amber-300" title={t('goals:invest.goalLotHint')}>
+                                                    🎯 {t('goals:invest.goalLot')}
+                                                </span>
+                                            )}
+                                        </p>
                                         <p className="text-xs font-medium text-gray-500 dark:text-gray-400 truncate">{h.name || h.type}</p>
                                     </div>
                                     <div className="text-right flex-shrink-0">
                                         <p className="text-[13.5px] font-bold tabular-nums text-gray-900 dark:text-white">
-                                            {isValueVisible ? formatTWDCompact(toTWD(h.totalValue || 0, h.currency || 'TWD')) : '•••'}
+                                            {isValueVisible ? formatTWDCompact(h.twd) : '•••'}
                                         </p>
                                         <p className={cn('text-xs font-bold tabular-nums', up ? 'text-rise-700 dark:text-rise-400' : 'text-fall-700 dark:text-fall-500')}>
                                             {up ? '+' : '−'}{Math.abs(h.gainLossPercentage || 0).toFixed(1)}%
