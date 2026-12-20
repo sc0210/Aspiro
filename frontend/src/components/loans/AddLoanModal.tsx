@@ -117,7 +117,7 @@ export function AddLoanModal({ onClose }: Props) {
             <AmountInput
               id="add-principal"
               required
-              pattern=".*[1-9].*" // above 0: a text field has no min
+              min="1"
               placeholder="1,000,000"
               value={form.principal_amount || ''}
               onValueChange={v => set('principal_amount', v)}
@@ -159,7 +159,7 @@ export function AddLoanModal({ onClose }: Props) {
             <AmountInput
               id="add-minpay"
               required
-              pattern=".*[1-9].*" // above 0: a text field has no min
+              min="1"
               placeholder="30,000"
               value={form.minimum_payment || ''}
               onValueChange={v => set('minimum_payment', v)}

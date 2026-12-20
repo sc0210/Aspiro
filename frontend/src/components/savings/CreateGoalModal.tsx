@@ -236,6 +236,7 @@ export default function CreateGoalModal({
                   {t('savings.myTargetLabel', 'Your part (TWD)')}
                 </label>
                 <AmountInput
+                  min="1"
                   id="creategoal-savings-mytarget"
                   value={myTarget}
                   onValueChange={(v) => setMyTarget(v)}

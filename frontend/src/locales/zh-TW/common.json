@@ -1650,5 +1650,6 @@
     "planFree": "免費",
     "planPremium": "進階"
   },
-  "showLess": "收合"
+  "showLess": "收合",
+  "amountMin": "金額至少需為 {{min}}"
 }

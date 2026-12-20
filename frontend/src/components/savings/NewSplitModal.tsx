@@ -164,7 +164,7 @@ export default function NewSplitModal({ isOpen, onClose, onSuccess, connections 
         <div className="grid grid-cols-3 gap-2">
           <div className="col-span-2">
             <label htmlFor="split-total" className={LABEL}>{t('savings.splits.total', 'Total')}</label>
-            <AmountInput id="split-total" required value={total} onValueChange={(v) => setTotal(v)} className={INPUT} />
+            <AmountInput min="0.01" id="split-total" required value={total} onValueChange={(v) => setTotal(v)} className={INPUT} />
           </div>
           <div>
             <label htmlFor="split-currency" className={LABEL}>{t('savings.splits.currency', 'Currency')}</label>

@@ -82,6 +82,7 @@ export function RecordPaymentModal({ loan, onClose }: Props) {
         <div>
           <label htmlFor="pay-total" className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">{t('paymentModal.totalPayment')}</label>
           <AmountInput
+            min="1"
             id="pay-total"
             required
             value={totalAmount || ''}

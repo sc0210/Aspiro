@@ -189,6 +189,7 @@ export function ContributeModal({
               {/* Amount */}
               <div>
                   <Input
+                      min="0.01"
                       id="contribute-amount"
                       label={t('goals:reserve.amount')}
                       required

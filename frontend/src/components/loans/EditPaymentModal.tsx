@@ -72,6 +72,7 @@ export function EditPaymentModal({ loanId, payment, onClose }: Props) {
         <div>
           <label htmlFor="ep-total" className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">Total Amount</label>
           <AmountInput
+            min="1"
             id="ep-total"
             required
             value={totalAmount || ''}

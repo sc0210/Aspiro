@@ -67,6 +67,7 @@ export function GoalContributionHistory({ goalId, currency }: Props) {
                             {isEditing ? (
                                 <div className="grid grid-cols-2 gap-2">
                                     <Input
+                                        min="0.01"
                                         label={t('goals:reserve.amount')}
                                         value={editing.amount}
                                         onValueChange={(v) => setEditing({ ...editing, amount: v })}

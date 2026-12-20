@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 /** "1234567.5" → "1,234,567.5"; a trailing "." or decimals being typed are kept as they are. */
 export function groupThousands(raw: string): string {
@@ -39,7 +40,8 @@ type Props = Omit<React.InputHTMLAttributes<HTMLInputElement>, 'type' | 'value' 
  * A money input that groups thousands as it is typed ("1000" shows "1,000").
  * A text input, not type="number": a number input cannot hold the commas.
  */
-export function AmountInput({ value, onValueChange, decimals = 2, ref, onCompositionStart, onCompositionEnd, ...props }: Props) {
+export function AmountInput({ value, onValueChange, decimals = 2, min, ref, onCompositionStart, onCompositionEnd, ...props }: Props) {
+  const { t } = useTranslation('common');
   const inner = useRef<HTMLInputElement | null>(null);
   // How many digits sit left of the caret after an edit; the caret is put back
   // after them once the regrouped value renders, so it does not jump to the end.
@@ -57,14 +59,22 @@ export function AmountInput({ value, onValueChange, decimals = 2, ref, onComposi
   // A value the caller sets on its own (a reset, a prefill) wins over what was typed.
   const emitting = useRef(false);
   useEffect(() => {
-    if (emitting.current) emitting.current = false;
-    else setTyped(null);
+    if (!emitting.current) setTyped(null);
   }, [given]);
+  // Cleared after every render, so a keystroke that left the caller's value as it
+  // was does not make the next outside change read as ours.
+  useEffect(() => { emitting.current = false; });
   const shown = groupThousands(raw);
   // While an IME (Zhuyin full-width digits) composes, its text is shown untouched:
   // rewriting a controlled value mid-composition makes the IME commit it twice.
   const [composing, setComposing] = useState<string | null>(null);
   const valid = new RegExp(`^\\d*(\\.\\d{0,${decimals}})?$`);
+
+  // A text field has no native min, so the browser's submit check is kept by hand.
+  useEffect(() => {
+    const below = min != null && raw !== '' && Number(raw) < Number(min);
+    inner.current?.setCustomValidity(below ? t('amountMin', { min, defaultValue: 'Enter at least {{min}}' }) : '');
+  }, [raw, min, t]);
 
   useLayoutEffect(() => {
     const el = inner.current;

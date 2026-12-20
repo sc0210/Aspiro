@@ -152,6 +152,13 @@ it('shows a tiny number in digits, not exponent form', () => {
   expect(box().value).toBe('0.00000012');
 });
 
+it('keeps a min as the browser submit check a number input had', () => {
+  const { rerender } = render(<AmountInput aria-label="amount" min="1" value="0" onValueChange={() => {}} />);
+  expect(box().checkValidity()).toBe(false);
+  rerender(<AmountInput aria-label="amount" min="1" value="1,000" onValueChange={() => {}} />);
+  expect(box().checkValidity()).toBe(true);
+});
+
 it('groups a number value too', () => {
   render(<AmountInput aria-label="amount" value={2500000} onValueChange={() => {}} />);
   expect(box().value).toBe('2,500,000');

@@ -88,7 +88,7 @@ export default function SettleUpModal({ target, onClose, onSuccess }: SettleUpMo
             <label htmlFor="settle-amount" className={LABEL}>
               {t('savings.splits.settle.amount', 'Amount ({{currency}})', { currency: target.currency })}
             </label>
-            <AmountInput id="settle-amount" required
+            <AmountInput min="0.01" id="settle-amount" required
               value={amount} onValueChange={(v) => setAmount(v)}
               className={INPUT} />
             {tooMuch && (

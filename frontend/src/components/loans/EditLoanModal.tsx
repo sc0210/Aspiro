@@ -106,7 +106,7 @@ export function EditLoanModal({ loan, onClose }: Props) {
             <AmountInput
               id="edit-minpay"
               required
-              pattern=".*[1-9].*" // above 0: a text field has no min
+              min="1"
               value={form.minimum_payment ?? ''}
               onValueChange={v => set('minimum_payment', v)}
               className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-sm text-gray-900 dark:text-white px-3 py-2 focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:border-transparent outline-none"
