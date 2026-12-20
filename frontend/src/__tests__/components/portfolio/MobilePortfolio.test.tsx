@@ -10,10 +10,12 @@ jest.mock('@/services/portfolioService', () => ({
   portfolioService: { getRiskMetrics: () => mockGetRisk() },
 }));
 const mockToday = { gain: 10_000, pct: 0.14 };
+const ONE_LOT = [{ id: 'h1', symbol: '0050', name: '0050', type: 'etf', quantity: 100, totalValue: 7_000_000, currency: 'TWD', gainLoss: 2_000_000, gainLossPercentage: 40 }];
+const mockHoldings: { value: object[] } = { value: ONE_LOT };
 jest.mock('@/hooks/usePortfolio', () => ({
   usePortfolio: () => ({
     isLoading: false,
-    portfolio: { data: { totalValue: 7_000_000, totalGainLoss: 2_000_000, totalGainLossPercentage: 40, todayGainLoss: mockToday.gain, todayGainLossPercentage: mockToday.pct, holdings: [{ id: 'h1', symbol: '0050', name: '0050', type: 'etf', quantity: 100, totalValue: 7_000_000, currency: 'TWD', gainLoss: 2_000_000, gainLossPercentage: 40 }] } },
+    portfolio: { data: { totalValue: 7_000_000, totalGainLoss: 2_000_000, totalGainLossPercentage: 40, todayGainLoss: mockToday.gain, todayGainLossPercentage: mockToday.pct, holdings: mockHoldings.value } },
   }),
 }));
 const mockDemo = { value: false };
@@ -26,7 +28,7 @@ jest.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (_k: string, f?: string) => (typeof f === 'string' ? f : _k) }),
 }));
 
-afterEach(() => { mockDemo.value = false; mockToday.gain = 10_000; mockToday.pct = 0.14; });
+afterEach(() => { mockHoldings.value = ONE_LOT; mockDemo.value = false; mockToday.gain = 10_000; mockToday.pct = 0.14; });
 
 const show = () => render(
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
@@ -73,6 +75,20 @@ describe("today's change", () => {
     expect(line).not.toHaveTextContent(/[▲▼+−]/);
     expect(line.className).toContain('text-gray-500');
   });
+});
+
+it('charts the Portfolio wallet only and counts symbols, not lots', async () => {
+  const lot = (id: string, totalValue: number, walletType?: string) =>
+    ({ ...ONE_LOT[0], id, totalValue, ...(walletType && { walletType }) });
+  mockHoldings.value = [
+    lot('a', 3_000_000, 'portfolio'), lot('b', 4_000_000),
+    { ...lot('life', 500_000, 'life'), symbol: 'CASH-TWD', type: 'cash' },
+    { ...lot('emg', 300_000, 'emergency'), symbol: 'CASH-TWD', type: 'cash' },
+  ];
+  const { container } = show();
+  await screen.findByText('100%');
+  expect(screen.queryByText('CASH-TWD')).not.toBeInTheDocument();
+  expect(container.querySelector('svg text')).toHaveTextContent(/^1$/);
 });
 
 describe('heroValueSize', () => {
