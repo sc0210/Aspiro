@@ -365,23 +365,17 @@ async def get_symbol_quote(
     """
     try:
         import asyncio
-        from ..market_data_service import get_market_data_service
+        from ..market_data_service import get_market_data_service, resolve_symbol_market
         from ..price_update_service import MarketHoursManager
+        from ..symbols import is_crypto_pair
 
-        # Auto-detect market if not provided
-        if not market:
-            symbol_upper = symbol.upper()
-            if symbol.isdigit() or ".TW" in symbol_upper or ".TWO" in symbol_upper:
-                market = "TW"
-                if ".TW" in symbol_upper:
-                    symbol = symbol_upper.replace(".TW", "").replace(".TWO", "")
-            elif (
-                any(crypto in symbol_upper for crypto in ["BTC", "ETH", "USDT", "USDC"])
-                or "-USD" in symbol_upper
-            ):
-                market = "CRYPTO"
-            else:
-                market = "US"
+        # The symbol decides first: a Taiwan code is Taiwan whatever the caller says.
+        symbol = symbol.strip().upper()
+        guess = "CRYPTO" if is_crypto_pair(symbol) else "US"
+        market = resolve_symbol_market(symbol, {(market or guess).upper()})
+        if market == "TW":
+            # Yahoo needs ".TWO" to find a TPEx listing, so only ".TW" comes off.
+            symbol = symbol.removesuffix(".TW")
 
         logger.info(f"Symbol quote request: {symbol} (detected market: {market})")
 

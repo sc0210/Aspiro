@@ -33,6 +33,11 @@ def test_scheduler_user_is_sqlalchemy_model():
         # A Yahoo-suffixed TW ticker mislabelled market="US" is still TW.
         ("0050.TW", {"US"}, "TW"),
         ("2317.TW", {"US"}, "TW"),
+        # A leveraged or bond ETF's code ends in a letter and is still TW.
+        ("00631L", {"US"}, "TW"),
+        ("00679B.TWO", {"US"}, "TW"),
+        # Digits before another exchange's suffix are not a Taiwan code.
+        ("0700.HK", {"HK"}, "HK"),
         # Unambiguous labels pass through untouched.
         ("AAPL", {"US"}, "US"),
         ("BTC", {"CRYPTO"}, "CRYPTO"),

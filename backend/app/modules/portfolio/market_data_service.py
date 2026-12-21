@@ -126,7 +126,13 @@ DEFAULT_FINLAB_WINDOW_DAYS = 400
 # providers want opposite forms, so normalise per provider rather than trusting
 # whatever the caller passed. The spellings themselves live in `symbols`, which
 # also decides which one gets stored.
-from .symbols import CRYPTO_ASSET_TYPES, _TW_SUFFIXES, to_bare_tw_symbol, to_yahoo_tw_symbol
+from .symbols import (
+    CRYPTO_ASSET_TYPES,
+    _TW_SUFFIXES,
+    is_tw_code,
+    to_bare_tw_symbol,
+    to_yahoo_tw_symbol,
+)
 from app.utils.datetime_helpers import business_now, business_today
 from app.utils.datetime_helpers import utc_now
 
@@ -244,9 +250,10 @@ def resolve_symbol_market(symbol: str, candidate_markets) -> str:
     """
     base = (symbol or "").upper()
 
-    # A Taiwan ticker is recognisable from the symbol itself (bare numeric code
-    # or Yahoo suffix), so trust that over any market label attached to it.
-    if base.endswith(_TW_SUFFIXES) or base.split(".")[0].isdigit():
+    # A Taiwan ticker is recognisable from the symbol itself (a listed code,
+    # "00631L" included, or a Yahoo suffix), so trust that over any market label
+    # attached to it. Another exchange's suffix ("0700.HK") is not one.
+    if base.endswith(_TW_SUFFIXES) or base.isdigit() or is_tw_code(base):
         return "TW"
 
     labels = {m for m in candidate_markets if m}
