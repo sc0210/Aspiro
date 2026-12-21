@@ -321,14 +321,12 @@ class TestAuthenticationEndpoints:
         assert data["user"]["email"] == test_user.email
         assert data["token_type"] == "bearer"
 
-    def test_login_with_invalid_credentials(self):
+    def test_login_with_invalid_credentials(self, client):
         """Test login with invalid credentials."""
-        client = TestClient(app)
-
         login_data = {"email": "nonexistent@example.com", "password": "wrongpassword"}
 
         response = client.post("/api/v1/auth/login", json=login_data)
-        assert response.status_code in [400, 401, 404]
+        assert response.status_code == 401
 
     def test_validate_token_endpoint(self):
         """Test token validation endpoint."""
