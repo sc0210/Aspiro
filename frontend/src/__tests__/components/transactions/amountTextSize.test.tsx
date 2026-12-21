@@ -18,7 +18,8 @@ describe('amountTextSize', () => {
   it.each([
     [undefined, 'text-4xl'],
     ['', 'text-4xl'],
-    ['280000', 'text-4xl'],
+    ['28000', 'text-4xl'],
+    ['280000', 'text-3xl'], // shows "280,000": the comma no longer fits at 4xl
     ['2800.00', 'text-3xl'],
     ['28000.00', 'text-2xl'],
     ['128000.00', 'text-2xl'],

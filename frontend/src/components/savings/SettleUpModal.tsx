@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { apiClient } from '@/lib/api-client';
 import { Modal } from '@/components/ui/Modal';
+import { AmountInput } from '@/components/ui/AmountInput';
 
 export interface SettleTarget {
   connectionId: string;
@@ -87,8 +88,8 @@ export default function SettleUpModal({ target, onClose, onSuccess }: SettleUpMo
             <label htmlFor="settle-amount" className={LABEL}>
               {t('savings.splits.settle.amount', 'Amount ({{currency}})', { currency: target.currency })}
             </label>
-            <input id="settle-amount" type="number" inputMode="decimal" min="0.01" step="0.01" required
-              value={amount} onWheel={(e) => e.currentTarget.blur()} onChange={(e) => setAmount(e.target.value)}
+            <AmountInput min="0.01" id="settle-amount" required
+              value={amount} onValueChange={(v) => setAmount(v)}
               className={INPUT} />
             {tooMuch && (
               <p className="mt-1 text-xs text-error-700 dark:text-error-400">

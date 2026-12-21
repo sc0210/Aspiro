@@ -52,13 +52,13 @@ describe('ContributeModal — mobile UX fixes', () => {
   describe('Amount input', () => {
     it('renders the contribution amount input', () => {
       render(<ContributeModal {...defaultProps} />);
-      const input = screen.getByRole('spinbutton'); // type="number"
+      const input = document.getElementById('contribute-amount'); // AmountInput: a text field
       expect(input).toBeInTheDocument();
     });
 
     it('amount input has inputMode="decimal"', () => {
       render(<ContributeModal {...defaultProps} />);
-      const input = screen.getByRole('spinbutton');
+      const input = document.getElementById('contribute-amount');
       expect(input).toHaveAttribute('inputMode', 'decimal');
     });
   });
@@ -103,7 +103,7 @@ describe('ContributeModal quick amounts', () => {
   it('fill the amount without submitting the form', () => {
     const { fireEvent } = jest.requireActual('@testing-library/react') as typeof import('@testing-library/react');
     render(<ContributeModal {...defaultProps} />);
-    fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '100' } });
+    fireEvent.change(document.getElementById('contribute-amount')!, { target: { value: '100' } });
     fireEvent.click(screen.getByText('50%'));
     expect(reserveMock).not.toHaveBeenCalled();
   });

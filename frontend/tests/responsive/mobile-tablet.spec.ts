@@ -191,7 +191,7 @@ test.describe('Responsive Design Testing', () => {
       }
 
       // Test mobile keyboard types
-      const numberInputs = page.locator('input[type="number"], input[inputmode="numeric"]');
+      const numberInputs = page.locator('input[type="number"], input[inputmode="numeric"], input[inputmode="decimal"]');
       const emailInputs = page.locator('input[type="email"]');
       const telInputs = page.locator('input[type="tel"]');
 

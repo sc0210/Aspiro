@@ -163,7 +163,7 @@ function setInput(dialog: HTMLElement, labelText: string | RegExp, value: string
 function customSplitInputs(dialog: HTMLElement) {
   return dialog
     .querySelector<HTMLElement>('.space-y-2.rounded-xl')!
-    .querySelectorAll<HTMLInputElement>('input[type="number"]');
+    .querySelectorAll<HTMLInputElement>('input[inputmode="decimal"]');
 }
 
 // ════════════════════════════════════════════════════════════════════════════

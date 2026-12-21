@@ -189,17 +189,13 @@ export function ContributeModal({
               {/* Amount */}
               <div>
                   <Input
+                      min="0.01"
                       id="contribute-amount"
                       label={t('goals:reserve.amount')}
-                      type="number"
-                      onWheel={(e) => e.currentTarget.blur()}
                       required
-                      min="0.01"
-                      step="0.01"
                       value={formData.amount}
-                      inputMode="decimal"
-                      onChange={(e) =>
-                          setFormData((prev) => ({ ...prev, amount: parseFloat(e.target.value) || 0 }))
+                      onValueChange={(v) =>
+                          setFormData((prev) => ({ ...prev, amount: parseFloat(v) || 0 }))
                       }
                       placeholder="0"
                       leftIcon={<span className="text-sm text-gray-500 dark:text-gray-400">{currency}</span>}

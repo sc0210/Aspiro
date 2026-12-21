@@ -1654,5 +1654,6 @@
     "planFree": "Free",
     "planPremium": "Premium"
   },
-  "showLess": "Show less"
+  "showLess": "Show less",
+  "amountMin": "Enter at least {{min}}"
 }

@@ -23,6 +23,7 @@ import {
 } from '@/lib/finance/payoffPlan';
 import { formatCurrency } from '@/utils/formatters';
 import { SERIES } from '@/lib/charts/palette';
+import { AmountInput } from '@/components/ui/AmountInput';
 
 const PLAN = SERIES.rose; // rose — the loans page's accent
 const BASE = '#9ca3af'; // gray-400 — the do-nothing line
@@ -156,10 +157,10 @@ export function PayoffPlanner({ loans }: Props) {
             <div className="mt-4 grid grid-cols-1 md:grid-cols-4 gap-4">
                 <label className="block">
                     <span className="text-sm text-gray-600 dark:text-gray-400">{t('planner.extra', { currency })}</span>
-                    <input type="number" inputMode="numeric" min={0} step={500} value={extraText}
-                        onChange={(e) => {
-                            setExtraText(e.target.value);
-                            writeStored(EXTRA_KEY, e.target.value);
+                    <AmountInput value={extraText}
+                        onValueChange={(v) => {
+                            setExtraText(v);
+                            writeStored(EXTRA_KEY, v);
                         }}
                         className="mt-1 w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-gray-900 dark:text-white tabular-nums focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400" />
                 </label>

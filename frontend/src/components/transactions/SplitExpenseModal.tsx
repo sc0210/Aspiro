@@ -9,6 +9,7 @@ import { apiClient } from '@/lib/api-client';
 import { Modal } from '@/components/ui/Modal';
 import { formatCurrency } from '@/utils/formatters';
 import type { PeerConnectionOut, SplitMethod, Transaction } from '@/shared/types';
+import { AmountInput } from '@/components/ui/AmountInput';
 
 interface SplitExpenseModalProps {
   /** The expense to split; null when closed. */
@@ -144,8 +145,7 @@ export default function SplitExpenseModal({ transaction, onClose, onSuccess }: S
                 <label htmlFor="split-expense-mine" className={LABEL}>
                   {method === 'percent' ? t('savings.splits.myPercent', 'My share (%)') : t('savings.splits.myAmount', 'My share')}
                 </label>
-                <input id="split-expense-mine" type="number" inputMode="decimal" min="0" step="0.01" required value={myValue}
-                  onWheel={(e) => e.currentTarget.blur()} onChange={(e) => setMyValue(e.target.value)} className={INPUT} />
+                <AmountInput id="split-expense-mine" required value={myValue} onValueChange={(v) => setMyValue(v)} className={INPUT} />
               </div>
             )}
             {!invalidShare && (

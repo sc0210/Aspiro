@@ -6,6 +6,7 @@ import { useCreateLoan } from '@/hooks/useLoans';
 import { DebtAccountCreate, LoanAccountType } from '@/services/loanService';
 import { Modal } from '@/components/ui/Modal';
 import { businessToday } from '@/lib/portfolio/businessDate';
+import { AmountInput } from '@/components/ui/AmountInput';
 
 const ACCOUNT_TYPE_VALUES: LoanAccountType[] = [
   'personal_loan',
@@ -113,32 +114,23 @@ export function AddLoanModal({ onClose }: Props) {
         <div className="grid grid-cols-2 gap-3 items-end">
           <div>
             <label htmlFor="add-principal" className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">{t('addModal.principalAmount')}</label>
-            <input
+            <AmountInput
               id="add-principal"
               required
-              type="number"
-              inputMode="numeric"
-              onWheel={(e) => e.currentTarget.blur()}
               min="1"
-              step="1"
-              placeholder="1000000"
+              placeholder="1,000,000"
               value={form.principal_amount || ''}
-              onChange={e => set('principal_amount', e.target.value)}
+              onValueChange={v => set('principal_amount', v)}
               className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-sm text-gray-900 dark:text-white px-3 py-2 focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:border-transparent outline-none"
             />
           </div>
           <div>
             <label htmlFor="add-balance" className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">{t('addModal.currentBalance')}</label>
-            <input
+            <AmountInput
               id="add-balance"
-              type="number"
-              inputMode="numeric"
-              onWheel={(e) => e.currentTarget.blur()}
-              min="0"
-              step="1"
               placeholder={t('addModal.currentBalancePlaceholder')}
               value={form.current_balance || ''}
-              onChange={e => set('current_balance', e.target.value ? Number(e.target.value) : undefined)}
+              onValueChange={v => set('current_balance', v ? Number(v) : undefined)}
               className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-sm text-gray-900 dark:text-white px-3 py-2 focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:border-transparent outline-none"
             />
           </div>
@@ -164,17 +156,13 @@ export function AddLoanModal({ onClose }: Props) {
           </div>
           <div>
             <label htmlFor="add-minpay" className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">{t('addModal.minPayment')}</label>
-            <input
+            <AmountInput
               id="add-minpay"
               required
-              type="number"
-              inputMode="numeric"
-              onWheel={(e) => e.currentTarget.blur()}
               min="1"
-              step="1"
-              placeholder="30000"
+              placeholder="30,000"
               value={form.minimum_payment || ''}
-              onChange={e => set('minimum_payment', e.target.value)}
+              onValueChange={v => set('minimum_payment', v)}
               className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-sm text-gray-900 dark:text-white px-3 py-2 focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:border-transparent outline-none"
             />
           </div>

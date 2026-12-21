@@ -7,6 +7,7 @@ import { DebtAccount } from '@/services/loanService';
 import { formatCurrency } from '@/utils/formatters';
 import { businessToday } from '@/lib/portfolio/businessDate';
 import { Modal } from '@/components/ui/Modal';
+import { AmountInput } from '@/components/ui/AmountInput';
 
 const fmt = (value: number, currency = 'TWD') => formatCurrency(value, currency, { precision: 0 });
 
@@ -80,16 +81,12 @@ export function RecordPaymentModal({ loan, onClose }: Props) {
         {/* Total amount */}
         <div>
           <label htmlFor="pay-total" className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">{t('paymentModal.totalPayment')}</label>
-          <input
+          <AmountInput
+            min="1"
             id="pay-total"
             required
-            type="number"
-            inputMode="numeric"
-            onWheel={(e) => e.currentTarget.blur()}
-            min="1"
-            step="1"
             value={totalAmount || ''}
-            onChange={e => setTotalAmount(Number(e.target.value))}
+            onValueChange={(v) => setTotalAmount(Number(v))}
             className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-sm text-gray-900 dark:text-white px-3 py-2 focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:border-transparent outline-none"
           />
         </div>
@@ -98,16 +95,11 @@ export function RecordPaymentModal({ loan, onClose }: Props) {
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label htmlFor="pay-principal" className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">{t('paymentModal.principalPortion')}</label>
-            <input
+            <AmountInput
               id="pay-principal"
               required
-              type="number"
-              inputMode="numeric"
-              onWheel={(e) => e.currentTarget.blur()}
-              min="0"
-              step="1"
               value={principalPortion || ''}
-              onChange={e => setPrincipalPortion(Number(e.target.value))}
+              onValueChange={(v) => setPrincipalPortion(Number(v))}
               className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-sm text-gray-900 dark:text-white px-3 py-2 focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:border-transparent outline-none"
             />
           </div>

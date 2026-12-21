@@ -219,7 +219,7 @@ describe('SharedSpendingTab settling up', () => {
     renderTab();
     const invalidate = jest.spyOn(client, 'invalidateQueries');
     fireEvent.click(await screen.findByRole('button', { name: 'Settle up' }));
-    expect(screen.getByLabelText('Amount (TWD)')).toHaveValue(500);
+    expect(screen.getByLabelText('Amount (TWD)')).toHaveValue('500.00');
     fireEvent.change(screen.getByLabelText('Amount (TWD)'), { target: { value: '200' } });
     fireEvent.click(screen.getByRole('button', { name: 'Record repayment' }));
     await waitFor(() => expect(api.createSettlement).toHaveBeenCalledWith({

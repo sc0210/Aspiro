@@ -35,6 +35,7 @@ import { log } from '@/utils/logger';
 import { formatCurrency, localDateString, toDateInputValue, formatCashAmount } from '@/utils/formatters';
 import { Card } from '@/components/ui/Card';
 import SplitExpenseModal, { canSplit } from '@/components/transactions/SplitExpenseModal';
+import { AmountInput } from '@/components/ui/AmountInput';
 
 const INVESTMENT_PURCHASE = 'Investment Purchase';
 const INVESTMENT_SALE = 'Investment Sale';
@@ -986,19 +987,16 @@ export default function EditTransactionPage() {
                         <label htmlFor="page-price-unit" className={ENTRY_CAPTION}>
                           {t('transactions:form.invest.pricePerUnit', 'Price / Unit')} <span className="text-error-700 dark:text-error-400" aria-hidden="true">*</span>
                         </label>
-                        <input
+                        <AmountInput
                           aria-invalid={!!errors.investPrice}
                           aria-describedby={errors.investPrice ? "page-price-unit-error" : undefined}
                           id="page-price-unit"
                           aria-required={investAmountEditable}
-                          type="number"
-                          inputMode="decimal"
-                          onWheel={(e) => e.currentTarget.blur()}
-                          min="0"
                           step="any"
                           value={investPrice}
+                          decimals={8}
                           readOnly={!investAmountEditable}
-                          onChange={e => setInvestPrice(e.target.value)}
+                          onValueChange={(v) => setInvestPrice(v)}
                           placeholder="100.00"
                           className={cn(
                             ENTRY_INPUT, 'font-semibold tabular-nums read-only:text-gray-600 dark:read-only:text-gray-300',

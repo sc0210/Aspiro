@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { useUpdateLoan } from '@/hooks/useLoans';
 import { DebtAccount, DebtAccountUpdate, LoanStatus } from '@/services/loanService';
 import { Modal } from '@/components/ui/Modal';
+import { AmountInput } from '@/components/ui/AmountInput';
 
 interface Props {
   loan: DebtAccount;
@@ -102,16 +103,12 @@ export function EditLoanModal({ loan, onClose }: Props) {
           </div>
           <div>
             <label htmlFor="edit-minpay" className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">{t('addModal.minPayment')}</label>
-            <input
+            <AmountInput
               id="edit-minpay"
               required
-              type="number"
-              inputMode="numeric"
-              onWheel={(e) => e.currentTarget.blur()}
               min="1"
-              step="1"
               value={form.minimum_payment ?? ''}
-              onChange={e => set('minimum_payment', e.target.value)}
+              onValueChange={v => set('minimum_payment', v)}
               className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-sm text-gray-900 dark:text-white px-3 py-2 focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:border-transparent outline-none"
             />
           </div>

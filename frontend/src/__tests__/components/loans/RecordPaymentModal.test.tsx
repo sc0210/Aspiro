@@ -199,6 +199,6 @@ describe('RecordPaymentModal', () => {
   it('initialises total amount to minimum_payment', () => {
     render(<RecordPaymentModal loan={mockLoan} onClose={jest.fn()} />);
     const totalInput = screen.getByLabelText('Total Payment (TWD) *') as HTMLInputElement;
-    expect(Number(totalInput.value)).toBe(30000);
+    expect(totalInput.value).toBe('30,000'); // grouped as typed
   });
 });

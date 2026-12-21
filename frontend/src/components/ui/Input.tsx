@@ -1,5 +1,6 @@
 import React, { useId } from 'react';
 import { cn } from '@/utils/cn';
+import { AmountInput } from '@/components/ui/AmountInput';
 
 interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
   label?: React.ReactNode;
@@ -9,6 +10,8 @@ interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
   helpText?: string;
   success?: boolean;
   loading?: boolean;
+  /** Makes it a money field that groups thousands as typed (see AmountInput); gets the bare amount. */
+  onValueChange?: (raw: string) => void;
 }
 
 export const Input = React.forwardRef<HTMLInputElement, InputProps>(
@@ -22,12 +25,33 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
     success,
     loading,
     id, 
+    onValueChange,
     ...props 
   }, ref) => {
     // useId, not Math.random: the id is rendered into htmlFor/aria-describedby, so a
     // value that differs between server and client is a hydration mismatch.
     const generatedId = useId();
     const inputId = id || generatedId;
+
+    const field = {
+      ref,
+      id: inputId,
+      className: cn(
+        'input',
+        leftIcon && 'pl-10',
+        rightIcon && 'pr-10',
+        // `input-error` is undefined too, so an invalid field looked
+        // identical to a valid one. Mirrors the success line below it.
+        error && 'border-error-500 focus-visible:ring-error-500',
+        success && 'border-success-500 focus-visible:ring-success-500',
+        loading && 'cursor-wait',
+        'min-h-[48px]', // Better touch target for mobile
+        className
+      ),
+      'aria-invalid': (error ? 'true' : 'false') as 'true' | 'false',
+      'aria-describedby': error ? `${inputId}-error` : helpText ? `${inputId}-help` : undefined,
+      ...props,
+    };
 
     return (
       <div className="w-full">
@@ -53,25 +77,9 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
             </div>
           )}
           
-          <input
-            ref={ref}
-            id={inputId}
-            className={cn(
-              'input',
-              leftIcon && 'pl-10',
-              rightIcon && 'pr-10',
-              // `input-error` is undefined too, so an invalid field looked
-              // identical to a valid one. Mirrors the success line below it.
-              error && 'border-error-500 focus-visible:ring-error-500',
-              success && 'border-success-500 focus-visible:ring-success-500',
-              loading && 'cursor-wait',
-              'min-h-[48px]', // Better touch target for mobile
-              className
-            )}
-            aria-invalid={error ? 'true' : 'false'}
-            aria-describedby={error ? `${inputId}-error` : helpText ? `${inputId}-help` : undefined}
-            {...props}
-          />
+          {onValueChange
+            ? <AmountInput {...field} value={props.value as string | number | undefined} onValueChange={onValueChange} />
+            : <input {...field} />}
           
           {rightIcon && (
             <div className="absolute inset-y-0 right-0 pr-3 flex items-center">

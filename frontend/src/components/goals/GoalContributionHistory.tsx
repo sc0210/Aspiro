@@ -67,11 +67,10 @@ export function GoalContributionHistory({ goalId, currency }: Props) {
                             {isEditing ? (
                                 <div className="grid grid-cols-2 gap-2">
                                     <Input
+                                        min="0.01"
                                         label={t('goals:reserve.amount')}
-                                        type="number" inputMode="decimal" min="0.01" step="0.01"
                                         value={editing.amount}
-                                        onWheel={(e) => e.currentTarget.blur()}
-                                        onChange={(e) => setEditing({ ...editing, amount: e.target.value })}
+                                        onValueChange={(v) => setEditing({ ...editing, amount: v })}
                                     />
                                     <Input
                                         label={t('goals:reserve.date')}

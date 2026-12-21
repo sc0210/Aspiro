@@ -296,7 +296,7 @@ describe('EditTransactionPage — Investment Mode', () => {
   it('pre-populates price from description (commas stripped)', async () => {
     await renderAndLoad(investTx);
     const priceInput = screen.getByPlaceholderText('100.00') as HTMLInputElement;
-    expect(priceInput.value).toBe('1000.00');
+    expect(priceInput.value).toBe('1,000.00'); // grouped as shown
   });
 
   it('displays the auto-calculated total (qty × price)', async () => {
@@ -437,7 +437,7 @@ describe('EditTransactionPage — Invest Submit: through the linked holding', ()
     await renderAndLoad(soleTx);
     expect(mockGetHolding).toHaveBeenCalledWith('holding-1');
     expect(screen.getByPlaceholderText('100')).toHaveValue(90);
-    expect(screen.getByPlaceholderText('100.00')).toHaveValue(1004.5);
+    expect(screen.getByPlaceholderText('100.00')).toHaveValue('1,004.5');
   });
 
   it('saves a changed quantity with one holding update, not a transaction PUT', async () => {

@@ -103,7 +103,7 @@ describe('CreateGoalModal joining', () => {
       joinGoal={joinGoal} onJoined={onJoined} />);
 
     expect(screen.getByText('Your part of Trip')).toBeInTheDocument();
-    expect(screen.getByLabelText('Your part (TWD)')).toHaveValue(600);
+    expect(screen.getByLabelText('Your part (TWD)')).toHaveValue('600');
     fireEvent.click(screen.getByRole('button', { name: 'Add my part' }));
 
     await waitFor(() => expect(apiClient.linkSharedGoal).toHaveBeenCalledWith('goal-1', { target_amount: 600 }));

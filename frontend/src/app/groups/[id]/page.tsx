@@ -20,6 +20,7 @@ import {
   DEMO_GROUP_SELF_ID,
 } from '@/data/demoData';
 import { DemoNotice } from '@/components/ui/DemoNotice';
+import { AmountInput } from '@/components/ui/AmountInput';
 
 // ─── API response types ───────────────────────────────────────────────────────
 
@@ -913,15 +914,10 @@ function ExpenseFormModal({
             <label htmlFor="page-amount" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
               {t('amount')} ({currency})
             </label>
-            <input
+            <AmountInput
               id="page-amount"
-              type="number"
-              onWheel={(e) => e.currentTarget.blur()}
-              inputMode="decimal"
-              min="0"
-              step="0.01"
               value={amount}
-              onChange={(e) => setAmount(e.target.value)}
+              onValueChange={(v) => setAmount(v)}
               className="w-full rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2.5 text-sm text-gray-900 dark:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#06C755]"
             />
           </div>
@@ -1007,16 +1003,11 @@ function ExpenseFormModal({
                   <span className="text-sm text-gray-700 dark:text-gray-300 truncate">
                     {resolveName(m.user_id)}
                   </span>
-                  <input
+                  <AmountInput
                     aria-label={`${t('groups:splitAmountFor', 'Split amount for')} ${resolveName(m.user_id)}`}
-                    type="number"
-                    onWheel={(e) => e.currentTarget.blur()}
-                    inputMode="decimal"
-                    min="0"
-                    step="0.01"
                     value={customSplits[m.user_id] ?? ''}
-                    onChange={(e) =>
-                      setCustomSplits((prev) => ({ ...prev, [m.user_id]: e.target.value }))
+                    onValueChange={(v) =>
+                      setCustomSplits((prev) => ({ ...prev, [m.user_id]: v }))
                     }
                     className="w-28 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-2.5 py-1.5 text-sm text-right text-gray-900 dark:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#06C755]"
                   />
@@ -1147,15 +1138,10 @@ function SettleModal({ balance, currency, resolveName, onClose, onSettle }: Sett
             <label htmlFor="page-settleamountlabel" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
               {t('settleAmountLabel')} ({balance.currency || currency})
             </label>
-            <input
+            <AmountInput
               id="page-settleamountlabel"
-              type="number"
-              onWheel={(e) => e.currentTarget.blur()}
-              inputMode="decimal"
-              min="0"
-              step="0.01"
               value={amount}
-              onChange={(e) => setAmount(e.target.value)}
+              onValueChange={(v) => setAmount(v)}
               className="w-full rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2.5 text-sm text-gray-900 dark:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#06C755]"
             />
           </div>

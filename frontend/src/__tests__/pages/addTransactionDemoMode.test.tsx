@@ -244,7 +244,7 @@ describe('AddTransactionPage — demo mode', () => {
     expect(addDemoTransaction.mock.calls[0][0]).toMatchObject({ amount: 80, walletType: 'emergency', category: 'Transportation' });
     expect(mockPush).not.toHaveBeenCalled();
     // Cleared for the next entry...
-    expect(screen.getAllByPlaceholderText('0')[0]).toHaveValue(null);
+    expect(screen.getAllByPlaceholderText('0')[0]).toHaveValue('');
     expect(screen.getByPlaceholderText("What's this for?")).toHaveValue('');
     // ...while the wallet stays as picked.
     expect(screen.getByRole('button', { name: 'Emergency Wallet' })).toHaveAttribute('aria-pressed', 'true');
@@ -269,7 +269,7 @@ describe('AddTransactionPage — demo mode', () => {
     await user.click(screen.getByRole('button', { name: 'Sell Asset' }));
     await user.click(await screen.findByRole('button', { name: /0050/ }));
 
-    expect(document.getElementById('tx-invest-sell-price')).toHaveValue(null);
+    expect(document.getElementById('tx-invest-sell-price')).toHaveValue('');
     await user.click(screen.getByRole('button', { name: 'Record Sale' }));
 
     await waitFor(() => expect(portfolioService.sellHolding).toHaveBeenCalled());

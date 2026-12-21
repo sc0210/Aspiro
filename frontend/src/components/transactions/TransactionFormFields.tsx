@@ -15,6 +15,7 @@
  * one hairline list: label above the control on a phone, beside it from sm.
  */
 
+import { AmountInput, groupThousands } from '@/components/ui/AmountInput';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import Link from 'next/link';
@@ -270,8 +271,11 @@ export function validateCashFields(
 // about 134px wide: at text-4xl that holds six characters, and "2800.00" was cut
 // off. Below sm, step the size down as the typed amount grows (tabular digits,
 // ~0.6em each). Returns unprefixed sizes only; the caller keeps sm:text-4xl.
+// Commas and the point are about half a digit wide, so they count as half.
 export function amountTextSize(amount: string | number | undefined): string {
-  const len = String(amount ?? '').length;
+  const shown = groupThousands(String(amount ?? ''));
+  const digits = shown.replace(/[^0-9]/g, '').length;
+  const len = digits + (shown.length - digits) / 2;
   if (len <= 6) return 'text-4xl';
   if (len <= 7) return 'text-3xl';
   if (len <= 9) return 'text-2xl';
@@ -620,17 +624,12 @@ export function CashFields({ idPrefix: p, formData, errors, onChange, onTagsChan
               {tone.sign && (
                 <span aria-hidden="true" className={cn('shrink-0 text-3xl sm:text-4xl font-semibold leading-none', tone.text)}>{tone.sign}</span>
               )}
-              <input
+              <AmountInput
                 aria-invalid={!!errors.amount}
                 aria-describedby={errors.amount ? `${p}-amount-error` : undefined}
                 id={`${p}-amount`}
-                type="number"
-                inputMode="decimal"
-                onWheel={(e) => e.currentTarget.blur()}
-                step="0.01"
-                min="0"
                 value={formData.amount}
-                onChange={(e) => onChange('amount', e.target.value)}
+                onValueChange={(v) => onChange('amount', v)}
                 placeholder="0"
                 className={cn(
                   ENTRY_INPUT,

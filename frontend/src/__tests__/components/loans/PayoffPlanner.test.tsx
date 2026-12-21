@@ -40,7 +40,7 @@ it('shows a date, then how much sooner extra money gets there', () => {
   expect(screen.getByText('planner.in:planner.years')).toBeInTheDocument();
   expect(screen.getByText('planner.sameAsMinimums')).toBeInTheDocument();
 
-  fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '1000' } });
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: '1000' } });
   expect(screen.getByText('planner.sooner:planner.months')).toBeInTheDocument();
   expect(window.localStorage.getItem('aspiro-payoff-extra')).toBe('1000');
 });
@@ -76,7 +76,7 @@ it('masks money when values are hidden', () => {
 
 it('when neither schedule clears, a smaller-but-real saving is still shown, labelled as capped', () => {
   render(<PayoffPlanner loans={[loan({ current_balance: 100_000, interest_rate: 12, minimum_payment: 500 })]} />);
-  fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '200' } });
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: '200' } });
   expect(screen.getByText('planner.never')).toBeInTheDocument();
   expect(screen.queryByText('planner.sameAsMinimums')).not.toBeInTheDocument();
   expect(screen.getByText(/planner.savesCapped/)).toBeInTheDocument();
