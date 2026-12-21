@@ -205,6 +205,10 @@ card, and `/transactions/scan` mounts no `DashboardLayout`, so its own heading i
 only name it has.
 - `main` is the scroll container, not `body` — anything that measures or pins to scroll position
   must attach there.
+- On a phone the glass top bar lies over the top of `main`, so a `sticky top-0` header pins
+  underneath it. Pin with `top-[var(--top-bar-clearance)]` (3.5rem on a phone, 0 from `md`)
+  instead, and clip its card with `overflow-clip`, not `overflow-hidden`: hidden makes the card
+  the scroll container the header sticks to, so it never sticks at all.
 
 ## Page tours
 

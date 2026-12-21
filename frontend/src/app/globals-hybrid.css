@@ -551,6 +551,12 @@ body {
    the bar (submit rows, banners) reads this instead of repeating the sum. */
 :root { --tab-bar-clearance: calc(4.5rem + env(safe-area-inset-bottom, 0px)); }
 
+/* What the glass top bar covers at the top of <main> on a phone: its h-14. It is laid
+   over the scroller (-mb-14), so `sticky top-0` inside <main> pins underneath it;
+   pin to this instead. 0 from md, where the desktop bar sits above <main>. */
+:root { --top-bar-clearance: 3.5rem; }
+@media (min-width: 768px) { :root { --top-bar-clearance: 0px; } }
+
 /* Liquid Glass. Surfaces content scrolls beneath: translucent fill,
    blur + saturation, a lit top edge and a soft drop shadow. Solid whenever the
    user asks for less transparency or more contrast, or the browser cannot blur. */
