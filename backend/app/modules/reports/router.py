@@ -34,8 +34,9 @@ def _parse_date_param(date_str: Optional[str], default: date, name: str) -> date
 
     One that is present but unreadable is a 422, not the default: `date_to=2026-11-31`
     used to answer 200 with a window running to today, a report for dates nobody asked for.
+    So is one that is present but empty (`?date_to=`): only `None` means absent.
     """
-    if not date_str:
+    if date_str is None:
         return default
 
     try:
