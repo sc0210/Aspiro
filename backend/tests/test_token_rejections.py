@@ -11,6 +11,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 
 import pytest
+from sqlalchemy.exc import OperationalError
 
 from app.modules.users.dependencies import invalidate_user_auth_cache
 from app.modules.users.models import UserStatus
@@ -27,11 +28,13 @@ def _get(client, path, token):
 
 @pytest.mark.parametrize(
     "claims",
-    [{"email": "x@example.com"}, {"sub": "not-a-uuid"}, {"sub": str(uuid.uuid4())}],
-    ids=["no-sub", "non-uuid-sub", "unknown-user"],
+    [{"email": "x@example.com"}, {"sub": "not-a-uuid"}, {"sub": str(uuid.uuid4())}, {"id": 7}],
+    ids=["no-sub", "non-uuid-sub", "unknown-user", "non-string-id"],
 )
 async def test_a_signed_token_that_names_no_account_is_401(client, claims):
-    assert _get(client, STRICT, jwt_manager.create_access_token(claims)).status_code == 401
+    token = jwt_manager.create_access_token(claims)
+    assert _get(client, STRICT, token).status_code == 401
+    assert _get(client, OPTIONAL, token).status_code == 401
 
 
 async def test_a_refresh_token_is_not_an_access_token(client, test_user):
@@ -92,3 +95,23 @@ async def test_hard_deleting_a_user_drops_their_cached_auth(client, test_user, a
 
     assert str(test_user.id) not in _user_auth_cache
     assert _get(client, STRICT, token).status_code == 401
+
+
+@pytest.mark.parametrize("path", [STRICT, OPTIONAL], ids=["strict", "optional"])
+async def test_a_database_outage_is_a_500_not_a_rejected_token(client, test_user, async_session, monkeypatch, path):
+    """A 401 tells the client its token is bad; the lookup failing says nothing about it."""
+    token = jwt_manager.create_access_token({"sub": str(test_user.id), "email": test_user.email})
+    invalidate_user_auth_cache(test_user.id)
+
+    async def broken(*_a, **_k):
+        raise OperationalError("SELECT", {}, Exception("connection refused"))
+
+    with monkeypatch.context() as outage:
+        outage.setattr(async_session, "execute", broken)
+        response = _get(client, path, token)
+    assert response.status_code == 500
+    # The handler's answer, so the 500 came from the lookup and not from the route.
+    assert response.json()["error"]["code"] == "DATABASE_ERROR"
+
+    # The same token works once the database is back.
+    assert _get(client, path, token).status_code == 200

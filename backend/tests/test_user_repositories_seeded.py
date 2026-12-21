@@ -48,6 +48,19 @@ class TestCreateAndFetch:
         assert await repo.get_user_by_id(uuid4()) is None
         assert await repo.get_user_by_email("nobody@example.com") is None
 
+    async def test_lookups_raise_on_a_database_error(self, repo, async_session, monkeypatch):
+        # Read as None, an outage said the account does not exist.
+        from sqlalchemy.exc import OperationalError
+
+        async def broken(*_a, **_k):
+            raise OperationalError("SELECT", {}, Exception("connection refused"))
+
+        monkeypatch.setattr(async_session, "execute", broken)
+        with pytest.raises(OperationalError):
+            await repo.get_user_by_id(uuid4())
+        with pytest.raises(OperationalError):
+            await repo.get_user_by_email("find@example.com")
+
     async def test_referral_lookup_requires_an_active_user(self, repo):
         u = await repo.create_user(data("ref@example.com"))
         assert (await repo.get_user_by_referral_code(u.referral_code)).id == u.id

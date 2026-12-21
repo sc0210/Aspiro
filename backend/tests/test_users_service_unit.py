@@ -403,6 +403,33 @@ class TestRefreshToken:
 
         assert exc.value.status_code == 500
 
+    @pytest.mark.asyncio
+    async def test_refresh_user_lookup_failure_is_500_and_keeps_the_token(self):
+        # The real repository over a dead session: a swallowed error came back as
+        # "no such user", which answered 401 and ended the session.
+        from sqlalchemy.exc import OperationalError
+        from app.modules.users.repositories import UserRepository
+
+        session = MagicMock()
+        session.execute = AsyncMock(
+            side_effect=OperationalError("SELECT", {}, Exception("connection refused"))
+        )
+        svc = make_service()
+        svc.user_repo = UserRepository(session)
+        svc.refresh_token_repo.get_refresh_token = AsyncMock(
+            return_value=MagicMock(is_active=True, is_expired=False)
+        )
+        svc.refresh_token_repo.revoke_refresh_token = AsyncMock()
+
+        with patch("app.modules.users.services.jwt_manager") as mock_jm:
+            mock_jm.verify_token.return_value = {"sub": "user-id"}
+
+            with pytest.raises(HTTPException) as exc:
+                await svc.refresh_token(TokenRefreshRequest(refresh_token="live-token"))
+
+        assert exc.value.status_code == 500
+        svc.refresh_token_repo.revoke_refresh_token.assert_not_awaited()
+
 
 # ─── UserService.logout_user ─────────────────────────────────────────────────
 
