@@ -140,7 +140,10 @@ async def get_exchange_rates(
         # Common currencies to support
         currencies = ["TWD", "USD", "EUR", "JPY", "GBP", "SGD", "CNY", "HKD"]
 
-        # Fetch rates for all currency pairs
+        # A cold pair is an API round trip; fetch them all at once first rather
+        # than one after another in the loop below (~7 s on a cold cache).
+        await exchange_service.prefetch(currencies, base_currency)
+
         rates = {}
         unavailable: list[str] = []
         for currency in currencies:

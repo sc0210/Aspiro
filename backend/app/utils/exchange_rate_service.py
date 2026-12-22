@@ -186,36 +186,85 @@ class ExchangeRateService:
                 _mem_set(mem_key, rate)
                 return rate
 
-            # No live rate. What follows is an estimate, so it is held in memory
-            # briefly and never written to currency_rates. The API used to hand
-            # back the hardcoded table on failure, and that got saved as
-            # source="exchangerate-api" and served as today's rate for the rest
-            # of the day.
-            #
-            # 4. The last real rate on record. Yesterday's USD->TWD is a far
-            #    better answer than a table typed in by hand.
-            last_known = await self._get_last_known_rate(from_currency, to_currency)
-            if last_known is not None:
-                logger.warning(
-                    f"No live {from_currency}->{to_currency} rate; using the last "
-                    f"one on record ({last_known})"
-                )
-                _mem_set(mem_key, last_known, ttl=_ESTIMATE_TTL)
-                return last_known
-
-            # 5. The approximate table, as a last resort.
-            approximate = self._get_fallback_rates(from_currency).get(to_currency)
-            if approximate is not None:
-                rate = Decimal(str(approximate))
-                logger.warning(
-                    f"No live or recorded {from_currency}->{to_currency} rate; "
-                    f"using the approximate table ({rate})"
-                )
-                _mem_set(mem_key, rate, ttl=_ESTIMATE_TTL)
-                return rate
+            estimate = await self._estimate(from_currency, to_currency)
+            if estimate is not None:
+                return estimate
 
         logger.warning(f"Exchange rate not found: {from_currency} -> {to_currency}")
         return None
+
+    async def _estimate(self, from_currency: str, to_currency: str) -> Optional[Decimal]:
+        # No live rate. What follows is an estimate, so it is held in memory
+        # briefly and never written to currency_rates. The API used to hand
+        # back the hardcoded table on failure, and that got saved as
+        # source="exchangerate-api" and served as today's rate for the rest
+        # of the day.
+        #
+        # 4. The last real rate on record. Yesterday's USD->TWD is a far
+        #    better answer than a table typed in by hand.
+        last_known = await self._get_last_known_rate(from_currency, to_currency)
+        if last_known is not None:
+            logger.warning(
+                f"No live {from_currency}->{to_currency} rate; using the last "
+                f"one on record ({last_known})"
+            )
+            _mem_set(f"exchange_rate:{from_currency}:{to_currency}", last_known, ttl=_ESTIMATE_TTL)
+            return last_known
+
+        # 5. The approximate table, as a last resort.
+        approximate = self._get_fallback_rates(from_currency).get(to_currency)
+        if approximate is not None:
+            rate = Decimal(str(approximate))
+            logger.warning(
+                f"No live or recorded {from_currency}->{to_currency} rate; "
+                f"using the approximate table ({rate})"
+            )
+            _mem_set(f"exchange_rate:{from_currency}:{to_currency}", rate, ttl=_ESTIMATE_TTL)
+            return rate
+        return None
+
+    async def prefetch(self, from_currencies: list[str], to_currency: str) -> None:
+        """Fetch, all at once, the live rates into `to_currency` that no cache holds.
+
+        get_exchange_rate takes pairs one at a time, and on a cold cache each is an
+        API round trip. The cache reads and writes here stay one at a time on this
+        service's session; only the HTTP fetches run together, and they hold no
+        DB connection. A pair it cannot fetch gets the estimate get_exchange_rate
+        would give (last rate on record, then the table), held only briefly.
+        """
+        to_currency = to_currency.upper()
+        cold = []
+        for from_currency in dict.fromkeys(c.upper() for c in from_currencies):
+            key = f"exchange_rate:{from_currency}:{to_currency}"
+            if from_currency == to_currency or _mem_get(key) is not None:
+                continue
+            db_rate = await self._get_from_db_cache(from_currency, to_currency)
+            if db_rate is not None:
+                _mem_set(key, db_rate)
+            else:
+                cold.append(from_currency)
+
+        async def fetch(from_currency: str) -> Optional[Decimal]:
+            key = f"exchange_rate:{from_currency}:{to_currency}"
+            async with _inflight(key):  # a concurrent request may be fetching it too
+                if _mem_get(key) is not None:
+                    return None
+                rates = await self._fetch_rates(from_currency)
+                if not rates or to_currency not in rates:
+                    return None
+                rate = Decimal(str(rates[to_currency]))
+                _mem_set(key, rate)  # before the lock goes, so a waiter finds it
+                return rate
+
+        fetched = await asyncio.gather(*(fetch(c) for c in cold), return_exceptions=True)
+        # One at a time: each insert opens a session of its own, and the estimate
+        # reads through this one.
+        for from_currency, rate in zip(cold, fetched):
+            if isinstance(rate, Decimal):
+                await self._save_to_db_cache(from_currency, to_currency, rate)
+            elif _mem_get(f"exchange_rate:{from_currency}:{to_currency}") is None:
+                # Not fetched again pair by pair: in an outage that doubled the wait.
+                await self._estimate(from_currency, to_currency)
 
     async def get_usd_to_twd_rate(self) -> Optional[Decimal]:
         """Get current USD to TWD exchange rate."""

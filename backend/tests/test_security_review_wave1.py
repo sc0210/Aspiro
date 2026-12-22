@@ -204,6 +204,9 @@ async def test_a_password_reset_request_logs_no_token_or_mailbox(client, test_us
 
 
 class _NoRates:
+    async def prefetch(self, *args, **kwargs):
+        pass
+
     async def get_exchange_rate(self, *args, **kwargs):
         return None
 

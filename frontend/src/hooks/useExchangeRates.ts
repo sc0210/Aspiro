@@ -18,8 +18,8 @@ import { setExchangeRates } from '@/utils/formatters';
  *
  * Cached for an hour. The rates themselves are cached server-side (memory for an
  * hour, database for a day), so this mostly avoids re-asking across navigations
- * — a cold request costs a few seconds, because the handler prices each currency
- * in its own round trip.
+ * — a cold request waits about one API round trip (the handler fetches the
+ * currencies concurrently).
  */
 export function useExchangeRates(
     baseCurrency = 'TWD',
