@@ -94,11 +94,23 @@ it('deletes the digit beside a comma when backspace or delete lands on it', () =
   expect(seen).toEqual(['1345', '145']);
 });
 
-it('drops the zeros a comma-delete would leave at the front', () => {
+it('keeps the zeros a delete leaves at the front, so the next digit takes their place', () => {
   render(<Harness start="1000000" />); // "1,000,000"
-  del('1000,000', 1, 'deleteContentBackward');
-  expect(seen).toEqual(['0']);
-  expect(box().value).toBe('0');
+  del('1000,000', 1, 'deleteContentBackward'); // "1,|000,000": the comma went, then the 1
+  expect(seen).toEqual(['000000']);
+  expect(box().value).toBe('000,000');
+  del('2000,000', 1, 'insertText');
+  expect(seen).toEqual(['000000', '2000000']);
+  expect(box().value).toBe('2,000,000');
+});
+
+it('drops the zeros a delete left once the field is left', () => {
+  render(<Harness start="10050" />); // "10,050"
+  del('0,050', 0, 'deleteContentBackward'); // "1|0,050": the 1 went
+  expect(box().value).toBe('0,050');
+  fireEvent.blur(box());
+  expect(seen).toEqual(['0050', '50']);
+  expect(box().value).toBe('50');
 });
 
 it('takes the same amount typed or pasted without commas as it is', () => {
