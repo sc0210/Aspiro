@@ -52,7 +52,17 @@ class TestSymbolQuote:
         [
             ("2330.TW", "TW", "2330", "TWSE"),
             ("0050", "TW", "0050", "TWSE"),
+            # An ETF code ending in a letter went to the US provider: "not found".
+            ("00631L", "TW", "00631L", "TWSE"),
+            ("00631l.tw", "TW", "00631L", "TWSE"),
+            # Was asked for as "6488O"; Yahoo lists a TPEx stock only under ".TWO".
+            ("6488.TWO", "TW", "6488.TWO", "TWSE"),
             ("BTC-USD", "CRYPTO", "BTC-USD", "CRYPTO"),
+            ("USDT-USD", "CRYPTO", "USDT-USD", "CRYPTO"),
+            # US-listed funds whose tickers merely contain a coin's name.
+            ("GBTC", "US", "GBTC", "NASDAQ"),
+            ("ETHA", "US", "ETHA", "NASDAQ"),
+            ("BRK-B", "US", "BRK-B", "NASDAQ"),
             # A real listing the add form offers. "NASDAQ/NYSE" matched none, so
             # the field went blank and a US stock could not be saved.
             ("AAPL", "US", "AAPL", "NASDAQ"),
@@ -70,6 +80,13 @@ class TestSymbolQuote:
         assert data["exchange"] == exchange
         assert data["current_price"] == 12.5
         assert data["status"] == "success"
+
+    async def test_a_taiwan_code_is_taiwan_whatever_market_is_sent(self, client, monkeypatch):
+        quotes = _FakeQuotes(Decimal("1"))
+        monkeypatch.setattr(market_data_service, "get_market_data_service", lambda: quotes)
+        data = client.get(f"{BASE}/symbol/quote/00631L", params={"market": "us"}).json()["data"]
+        assert quotes.calls == [("00631L", "TW")]
+        assert data["currency"] == "TWD"
 
     async def test_an_unknown_us_listing_leaves_the_exchange_to_the_user(self, client, monkeypatch):
         monkeypatch.setattr(market_data_service, "get_market_data_service", lambda: _FakeQuotes(Decimal("1"), None))

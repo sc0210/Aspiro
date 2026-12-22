@@ -137,6 +137,18 @@ def canonical_symbol_for_asset(symbol: Optional[str], asset_type: Optional[str])
     return f"{base}-{_CRYPTO_QUOTE}"
 
 
+def is_crypto_pair(symbol: Optional[str]) -> bool:
+    """Is this a crypto pair ("BTC-USD", "ETH-EUR") rather than a ticker?
+
+    The hyphen is what tells them apart: a bare "BTC", "GBTC" or "ETHA" is a
+    US-listed fund, and reading it as crypto files the fund under the wrong market.
+    """
+    base, hyphen, quote = (symbol or "").strip().upper().partition("-")
+    return bool(hyphen) and (
+        quote == _CRYPTO_QUOTE or base in _CRYPTO_BASES or base in {"USDT", "USDC"}
+    )
+
+
 def looks_like_stripped_tw_code(symbol: Optional[str]) -> bool:
     """Does this look like a Taiwan ticker Excel ate the leading zeros off?
 
