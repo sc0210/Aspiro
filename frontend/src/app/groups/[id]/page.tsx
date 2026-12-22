@@ -653,8 +653,9 @@ function GroupDetailContent() {
               </div>
             )}
 
-            {/* Expense history */}
-            <div className="rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 shadow-sm overflow-hidden">
+            {/* Expense history. overflow-clip, not -hidden: hidden makes the card a scroll
+                container, so the month headers below would pin to it and never stick. */}
+            <div className="rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 shadow-sm overflow-clip">
               <div className="px-4 sm:px-5 pt-4 pb-1">
                 <h2 className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide">
                   {t('history')}
@@ -669,7 +670,7 @@ function GroupDetailContent() {
                 <>
                   {grouped.map(([month, monthExpenses]) => (
                     <div key={month}>
-                      <div className="sticky top-0 z-10 bg-gray-50 dark:bg-gray-800/80 backdrop-blur-sm px-4 py-1.5 border-t border-b border-gray-100 dark:border-gray-700">
+                      <div className="sticky top-[var(--top-bar-clearance)] z-10 bg-gray-50 dark:bg-gray-800/80 backdrop-blur-sm px-4 py-1.5 border-t border-b border-gray-100 dark:border-gray-700">
                         <span className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide">
                           {month}
                         </span>

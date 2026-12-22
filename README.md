@@ -27,10 +27,10 @@ recording expenses and splitting group bills from chat.
 | **Transactions** | Categories, filters, Life ↔ Emergency transfers, CSV import and export, receipt and e-invoice scanning with local OCR |
 | **Portfolio** | Stocks, ETFs and crypto with live and historical prices, per-lot IRR, time-weighted return, dividends and rebalancing |
 | **Goals** | Savings goals funded from Life cash or invested lots, a monthly plan, milestones, streaks and badges |
-| **Money with friends** | Shared goals, split bills and settle-up, peer loans; from the app or a LINE group |
+| **Money with friends** | Shared goals, split bills and settle-up, peer loans; bills can also be split and settled from a LINE group |
 | **Loans** | Balances that follow every repayment, interest-only payments included |
 | **Planning** | Buy-vs-rent housing simulator and a borrow-to-invest lifecycle tracker |
-| **Month in Review** | Each month as a story: what you kept, cash flow against last month, what moved. Optionally emailed weekly and monthly |
+| **Month in Review** | Each month as a story: what you kept, cash flow against last month, what moved |
 | **Made for the region** | TWD first, Taiwan brokerage fees and market data, English and 繁體中文 |
 
 Money lives in three wallets, so nothing is counted twice: **Life** (day-to-day cash),
@@ -51,8 +51,10 @@ scripts/aspiro admin grant you@example.com   # after registering in the app
 ```
 
 `scripts/aspiro update` later backs up the database, pulls, rebuilds, migrates and waits for the
-health checks, rolling back if any step fails. [docs/SELF_HOSTING.md](docs/SELF_HOSTING.md) covers
-tunnels, Google sign-in, scheduled updates, backups and a security checklist.
+health checks. If a step fails it puts the previous checkout and images back, but a migration that
+already ran stays applied: it prints the commands to restore the backup, which you run by hand.
+[docs/SELF_HOSTING.md](docs/SELF_HOSTING.md) covers tunnels, Google sign-in, scheduled updates,
+backups and a security checklist.
 
 ## Develop
 

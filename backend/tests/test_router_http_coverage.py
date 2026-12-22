@@ -98,11 +98,14 @@ async def test_report_endpoints_answer_for_an_empty_account(authenticated_client
 
 # An unreadable date used to fall back to the default quietly: date_to=2026-11-31
 # answered 200 for a window running to today, and a bad date_from beside a good
-# date_to blamed the order of the two.
+# date_to blamed the order of the two. A present but empty one (`date_to=`) is
+# unreadable too, not absent.
 @pytest.mark.parametrize("query", [
     "date_from=2026-11-01&date_to=2026-11-31",
     "date_from=2026-02-30&date_to=2026-02-28",
     "date_from=last-month",
+    "date_from=2026-11-01&date_to=",
+    "date_from=&date_to=2026-11-30",
 ])
 async def test_report_dates_that_are_not_dates_are_422(authenticated_client, seed_categories, query):
     response = authenticated_client.get(f"{API}/reports/goals?{query}")
