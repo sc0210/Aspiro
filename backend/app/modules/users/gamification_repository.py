@@ -128,75 +128,69 @@ class GamificationRepository:
         limit: int = 50,
         offset: int = 0
     ) -> List[UserGamificationAchievement]:
-        """Get user's achievements with pagination"""
-        try:
-            query = (
-                select(UserGamificationAchievement)
-                .where(UserGamificationAchievement.user_id == user_id)
-                .order_by(desc(UserGamificationAchievement.unlocked_at))
-                .limit(limit)
-                .offset(offset)
-            )
-            
-            result = await self.session.execute(query)
-            return result.scalars().all()
-            
-        except Exception as e:
-            logger.error(f"Error getting user achievements: {str(e)}")
-            return []
-    
+        """Get user's achievements with pagination.
+
+        A failed read raises: answered with [] it showed a user with badges none.
+        """
+        query = (
+            select(UserGamificationAchievement)
+            .where(UserGamificationAchievement.user_id == user_id)
+            .order_by(desc(UserGamificationAchievement.unlocked_at))
+            .limit(limit)
+            .offset(offset)
+        )
+
+        result = await self.session.execute(query)
+        return result.scalars().all()
+
     async def get_achievement_progress(
         self, 
         user_id: UUID
     ) -> Dict[str, Dict[str, Any]]:
         """
         Get achievement progress for a user including unlocked and available achievements.
-        
+
         Returns:
-            Dictionary with achievement progress data
+            Dictionary with achievement progress data. A failed read raises,
+            rather than returning {} for every achievement to drop off the page.
         """
-        try:
-            # Get unlocked achievements
-            unlocked_query = select(UserGamificationAchievement).where(
-                UserGamificationAchievement.user_id == user_id
-            )
-            unlocked_result = await self.session.execute(unlocked_query)
-            unlocked_achievements = {
-                ach.achievement_type.value: ach for ach in unlocked_result.scalars().all()
-            }
-            
-            # Get user data for progress calculation
-            user_query = select(User).where(User.id == user_id)
-            user_result = await self.session.execute(user_query)
-            user = user_result.scalar_one_or_none()
-            
-            if not user:
-                return {}
-            
-            # Calculate progress for each achievement type.
-            #
-            # Several types resolve from the same counter — FIRST_TRANSACTION,
-            # HUNDRED_TRANSACTIONS and THOUSAND_TRANSACTIONS all read the
-            # transaction count — so a memo shared across this one request
-            # collapses those into a single query each. It is created here and
-            # discarded with the response, so it can never serve stale counts.
-            counter_cache: Dict[str, int] = {}
-            progress_data = {}
-            for achievement_type in AchievementType:
-                unlocked = unlocked_achievements.get(achievement_type.value)
-                if achievement_type in UNTRACKED_ACHIEVEMENTS and unlocked is None:
-                    continue
-                progress_info = await self._calculate_achievement_progress(
-                    user, achievement_type, unlocked, counter_cache
-                )
-                progress_data[achievement_type.value] = progress_info
-            
-            return progress_data
-            
-        except Exception as e:
-            logger.error(f"Error getting achievement progress: {str(e)}")
+        # Get unlocked achievements
+        unlocked_query = select(UserGamificationAchievement).where(
+            UserGamificationAchievement.user_id == user_id
+        )
+        unlocked_result = await self.session.execute(unlocked_query)
+        unlocked_achievements = {
+            ach.achievement_type.value: ach for ach in unlocked_result.scalars().all()
+        }
+
+        # Get user data for progress calculation
+        user_query = select(User).where(User.id == user_id)
+        user_result = await self.session.execute(user_query)
+        user = user_result.scalar_one_or_none()
+
+        if not user:
             return {}
-    
+
+        # Calculate progress for each achievement type.
+        #
+        # Several types resolve from the same counter — FIRST_TRANSACTION,
+        # HUNDRED_TRANSACTIONS and THOUSAND_TRANSACTIONS all read the
+        # transaction count — so a memo shared across this one request
+        # collapses those into a single query each. It is created here and
+        # discarded with the response, so it can never serve stale counts.
+        counter_cache: Dict[str, int] = {}
+        progress_data = {}
+        for achievement_type in AchievementType:
+            unlocked = unlocked_achievements.get(achievement_type.value)
+            if achievement_type in UNTRACKED_ACHIEVEMENTS and unlocked is None:
+                continue
+            progress_info = await self._calculate_achievement_progress(
+                user, achievement_type, unlocked, counter_cache
+            )
+            progress_data[achievement_type.value] = progress_info
+
+        return progress_data
+
     async def _calculate_achievement_progress(
         self,
         user: User,
