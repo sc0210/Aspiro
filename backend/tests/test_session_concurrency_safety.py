@@ -279,6 +279,7 @@ class TestNoSharedSessionGathersRemain:
             "app/modules/portfolio/historical_price_service.py",
             "app/modules/portfolio/market_data_service.py",
             "app/core/background_tasks.py",
+            "app/utils/exchange_rate_service.py",  # prefetch: HTTP fetches only
         }
         root = pathlib.Path(__file__).resolve().parents[1] / "app"
         offenders = []
