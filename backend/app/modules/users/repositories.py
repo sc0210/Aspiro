@@ -84,20 +84,16 @@ class UserRepository:
             
         Returns:
             User instance or None if not found
+
+        A database error raises: read as "not found" it answered a 401, and a
+        refused token refresh signs the user out.
         """
-        try:
-            query = select(User).where(User.id == user_id)
-            
-            if not include_deleted:
-                query = query.where(User.deleted_at.is_(None))
-            
-            result = await self.session.execute(query)
-            return result.scalar_one_or_none()
-            
-        except Exception as e:
-            logger.error(f"Error getting user by ID {user_id}: {str(e)}")
-            return None
-    
+        query = select(User).where(User.id == user_id)
+        if not include_deleted:
+            query = query.where(User.deleted_at.is_(None))
+        result = await self.session.execute(query)
+        return result.scalar_one_or_none()
+
     async def get_user_by_email(self, email: str, include_deleted: bool = False) -> Optional[User]:
         """
         Get user by email address.
@@ -108,20 +104,16 @@ class UserRepository:
             
         Returns:
             User instance or None if not found
+
+        A database error raises: read as "not found" it answered a login with
+        "Invalid email or password".
         """
-        try:
-            query = select(User).where(User.email == email.lower())
-            
-            if not include_deleted:
-                query = query.where(User.deleted_at.is_(None))
-            
-            result = await self.session.execute(query)
-            return result.scalar_one_or_none()
-            
-        except Exception as e:
-            logger.error(f"Error getting user by email: {str(e)}")
-            return None
-    
+        query = select(User).where(User.email == email.lower())
+        if not include_deleted:
+            query = query.where(User.deleted_at.is_(None))
+        result = await self.session.execute(query)
+        return result.scalar_one_or_none()
+
     async def get_user_by_referral_code(self, referral_code: str) -> Optional[User]:
         """
         Get user by referral code.

@@ -7,7 +7,6 @@ for FastAPI endpoints with comprehensive security validation.
 
 from typing import Optional, Annotated
 from uuid import UUID
-import logging
 import time
 
 from fastapi import Depends, HTTPException, status, Request
@@ -21,8 +20,6 @@ from .security import jwt_manager
 from ...core.database import get_async_session
 from ...core.exceptions import PremiumRequiredException
 from ...utils.client_ip import get_client_ip
-
-logger = logging.getLogger(__name__)
 
 
 class _AuthUser:
@@ -105,10 +102,7 @@ async def get_current_user_from_token(
         if user_id_str is None:
             raise credentials_exception
 
-        try:
-            user_id = UUID(user_id_str)
-        except ValueError:
-            raise credentials_exception
+        user_id = UUID(user_id_str)
 
         # Get user from database
         user_repo = get_user_repository(session)
@@ -135,10 +129,9 @@ async def get_current_user_from_token(
         # it guards /login only and must not end sessions already issued.
         return user
 
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.error(f"Error validating user token: {str(e)}")
+    except (AttributeError, ValueError):
+        # A signed claim that is not a UUID string names no account. Nothing wider:
+        # a failed lookup says nothing about the token, so it must stay a 5xx.
         raise credentials_exception
 
 
@@ -244,10 +237,7 @@ async def get_optional_current_user(
         if user_id_str is None:
             raise credentials_exception
 
-        try:
-            user_id = UUID(user_id_str)
-        except ValueError:
-            raise credentials_exception
+        user_id = UUID(user_id_str)
 
         # Serve from the in-process TTL cache when fresh — avoids a DB round-trip on
         # every optional-auth request (the dashboard hits this on each call).
@@ -310,11 +300,8 @@ async def get_optional_current_user(
         # Token references a user that no longer exists → unauthorized.
         raise credentials_exception
 
-    except HTTPException:
-        raise
-    except Exception:
-        # A presented token we couldn't validate (unexpected error) is still an
-        # auth failure — don't silently fall back to demo data (#189).
+    except (AttributeError, ValueError):
+        # As above: a malformed claim is a bad token, a failed lookup is not.
         raise credentials_exception
 
 
