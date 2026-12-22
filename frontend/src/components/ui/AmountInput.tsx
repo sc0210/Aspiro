@@ -40,7 +40,7 @@ type Props = Omit<React.InputHTMLAttributes<HTMLInputElement>, 'type' | 'value' 
  * A money input that groups thousands as it is typed ("1000" shows "1,000").
  * A text input, not type="number": a number input cannot hold the commas.
  */
-export function AmountInput({ value, onValueChange, decimals = 2, min, ref, onCompositionStart, onCompositionEnd, ...props }: Props) {
+export function AmountInput({ value, onValueChange, decimals = 2, min, ref, onBlur, onCompositionStart, onCompositionEnd, ...props }: Props) {
   const { t } = useTranslation('common');
   const inner = useRef<HTMLInputElement | null>(null);
   // How many digits sit left of the caret after an edit; the caret is put back
@@ -98,6 +98,16 @@ export function AmountInput({ value, onValueChange, decimals = 2, min, ref, onCo
       inputMode="decimal"
       autoComplete="off"
       value={composing ?? shown}
+      onBlur={(e) => {
+        // The zeros a delete left ("0,050") are tidied once the field is left.
+        const clean = raw.replace(/^0+(?=\d)/, '');
+        if (clean !== raw) {
+          emitting.current = true;
+          setTyped(clean);
+          onValueChange(clean);
+        }
+        onBlur?.(e);
+      }}
       onCompositionStart={(e) => { setComposing(e.currentTarget.value); onCompositionStart?.(e); }}
       onCompositionEnd={(e) => {
         setComposing(null);
@@ -138,8 +148,9 @@ export function AmountInput({ value, onValueChange, decimals = 2, min, ref, onCo
       return;
     }
     if (!/^\d*\.?\d*$/.test(next)) return;
-    // "05" or "000" (a comma-delete can leave them) reads as "5" and "0"; ".5" as "0.5".
-    const trimmed = next.replace(/^0+(?=\d)/, '').replace(/^\./, '0.');
+    // Typed "05" reads as "5" and ".5" as "0.5". Zeros a delete leaves stay, so
+    // deleting the 1 of 1,000 and typing 2 gives 2,000, not 20.
+    const trimmed = (kind?.startsWith('delete') ? next : next.replace(/^0+(?=\d)/, '')).replace(/^\./, '0.');
     caret = Math.max(0, caret + trimmed.length - next.length);
     next = trimmed;
     caretDigits.current = caret;
