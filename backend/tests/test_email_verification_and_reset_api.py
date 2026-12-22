@@ -200,3 +200,29 @@ class TestResetConfirm:
         token = await _token(async_session, test_user, "password_reset")
         assert self._reset(client, token, "password").status_code in (400, 422)
         assert self._reset(client, token).status_code == 200
+
+
+class TestTokenLookupOutage:
+    """A failed token read is an outage, not a bad link: answering 400 told the
+    user to throw away a good link and ask for another."""
+
+    async def test_verify_email_answers_500_and_the_token_survives(self, async_session, unverified_user, monkeypatch):
+        token = await _token(async_session, unverified_user, "email_verification")
+        svc = UserService(async_session)
+        monkeypatch.setattr(svc.email_verification_repo.session, "execute", AsyncMock(side_effect=RuntimeError("db down")))
+
+        with pytest.raises(HTTPException) as exc:
+            await svc.verify_email(token)
+        assert exc.value.status_code == 500
+
+        monkeypatch.undo()
+        assert await UserService(async_session).verify_email(token) is True
+
+    async def test_reset_password_answers_500(self, async_session, test_user, monkeypatch):
+        token = await _token(async_session, test_user, "password_reset")
+        svc = UserService(async_session)
+        monkeypatch.setattr(svc.email_verification_repo.session, "execute", AsyncMock(side_effect=RuntimeError("db down")))
+
+        with pytest.raises(HTTPException) as exc:
+            await svc.reset_password(_reset_request(token))
+        assert exc.value.status_code == 500
