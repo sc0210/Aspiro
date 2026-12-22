@@ -307,6 +307,50 @@ class TestBulkDelete:
         data = resp.json().get("data", {})
         assert len(data.get("deleted", [])) == 2
 
+    @pytest.mark.asyncio
+    async def test_failed_delete_is_rolled_back_not_committed_by_the_next(
+        self, client, async_session, seeded, monkeypatch
+    ):
+        """A delete that fails part-way must not be finished by the next user's commit.
+
+        The loop commits an audit row per user, so without a rollback the next
+        iteration persisted whatever the failed delete had already run, leaving
+        an account reported as failed with part of its data gone.
+        """
+        from sqlalchemy import select, text
+
+        from app.modules.admin.services import UserManagementService
+
+        half = seeded["active_user"]
+        extra = _make_user("todelete@example.com")
+        async_session.add(extra)
+        await async_session.commit()
+        half_id, extra_id = half.id, extra.id
+
+        real_delete = UserManagementService.hard_delete_user
+
+        async def failing_part_way(self, user_id):
+            if user_id == half_id:
+                uid = user_id.hex if self.session.bind.dialect.name == "sqlite" else str(user_id)
+                await self.session.execute(text("DELETE FROM users WHERE id = :uid"), {"uid": uid})
+                raise RuntimeError("boom after the first deletes")
+            return await real_delete(self, user_id)
+
+        monkeypatch.setattr(UserManagementService, "hard_delete_user", failing_part_way)
+
+        ids = [str(half_id), str(extra_id)]
+        resp = client.post("/api/v1/admin/bulk-delete", json=ids, headers=seeded["admin_headers"])
+        assert resp.status_code == 200
+        data = resp.json()["data"]
+        assert data["failed"] == [str(half_id)]
+        assert data["deleted"] == [str(extra_id)]
+
+        async_session.expunge_all()
+        remaining = set((await async_session.execute(
+            select(User.id).where(User.id.in_([half_id, extra_id]))
+        )).scalars())
+        assert remaining == {half_id}
+
     def test_bulk_delete_self_goes_to_failed(self, client, seeded):
         ids = [str(seeded["admin_user"].id)]
         resp = client.post("/api/v1/admin/bulk-delete", json=ids, headers=seeded["admin_headers"])

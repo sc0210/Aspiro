@@ -5,6 +5,8 @@ Provides elevated access for administrators to monitor users, system stats,
 database metrics, the audit log and system health, and perform administrative actions.
 """
 
+import logging
+
 from fastapi import APIRouter, Depends, Query, Path, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from typing import Optional, List
@@ -24,6 +26,8 @@ from .dependencies import (
 )
 from .models import AdminUser, AdminPermission
 from .services import AdminMonitoringService, UserManagementService
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["admin"])
 
@@ -447,6 +451,9 @@ async def bulk_delete_users(
     }
 
     service = UserManagementService(session)
+    # Read before the loop: a rollback below expires every loaded object, and
+    # touching an expired attribute on an async session raises.
+    admin_id = current_admin.id
     deleted = []
     failed = [str(uid) for uid in user_ids if str(uid) == str(current_admin.user_id)]
 
@@ -456,7 +463,7 @@ async def bulk_delete_users(
             continue
         try:
             await service.log_admin_action(
-                admin_id=current_admin.id,
+                admin_id=admin_id,
                 action="delete_user",
                 resource_type="user",
                 resource_id=str(user_id),
@@ -465,6 +472,12 @@ async def bulk_delete_users(
             await service.hard_delete_user(user_id)
             deleted.append(str(user_id))
         except Exception:
+            # Undo what the failed delete already ran. Left pending, the next
+            # user's audit-log commit would persist it: an account reported as
+            # failed with part of its data gone (or, on Postgres after a failed
+            # statement, every remaining user failing on an aborted transaction).
+            logger.exception("Bulk delete failed for user %s", user_id)
+            await session.rollback()
             failed.append(str(user_id))
 
     return ApiResponse.success_response(
