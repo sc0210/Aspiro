@@ -475,7 +475,8 @@ async def get_transaction_analytics(
                 user_id=current_user.id, date_from=date_from, date_to=date_to
             )
             return analytics
-    except Exception as e:
+    except Exception:
+        logger.exception("Failed to generate analytics")
         raise HTTPException(status_code=500, detail="Failed to generate analytics")
 
 
@@ -761,7 +762,8 @@ async def create_category(
         return category
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
-    except Exception as e:
+    except Exception:
+        logger.exception("Failed to create category")
         raise HTTPException(status_code=500, detail="Failed to create category")
 
 
@@ -790,7 +792,8 @@ async def get_categories(
                 category_type=type, include_inactive=include_inactive
             )
             return categories
-    except Exception as e:
+    except Exception:
+        logger.exception("Failed to retrieve categories")
         raise HTTPException(status_code=500, detail="Failed to retrieve categories")
 
 
@@ -813,7 +816,8 @@ async def create_recurring_transaction(
         return recurring
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
-    except Exception as e:
+    except Exception:
+        logger.exception("Failed to create recurring transaction")
         raise HTTPException(
             status_code=500, detail="Failed to create recurring transaction"
         )
@@ -830,7 +834,8 @@ async def get_recurring_transactions(
             current_user.id
         )
         return recurring_transactions
-    except Exception as e:
+    except Exception:
+        logger.exception("Failed to retrieve recurring transactions")
         raise HTTPException(
             status_code=500, detail="Failed to retrieve recurring transactions"
         )
@@ -949,7 +954,8 @@ async def update_recurring_transaction(
         raise
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
-    except Exception as e:
+    except Exception:
+        logger.exception("Failed to update recurring transaction")
         raise HTTPException(
             status_code=500, detail="Failed to update recurring transaction"
         )
@@ -1232,7 +1238,8 @@ async def update_transaction(
         raise
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
-    except Exception as e:
+    except Exception:
+        logger.exception("Failed to update transaction")
         raise HTTPException(status_code=500, detail="Failed to update transaction")
 
 

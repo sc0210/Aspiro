@@ -116,7 +116,7 @@ async def aspiro_exception_handler(
             "error_code": exc.error_code,
             "status_code": exc.status_code,
             "details": exc.details,
-            "path": str(request.url),
+            "path": request.url.path,
             "method": request.method,
         },
     )
@@ -144,7 +144,7 @@ async def http_exception_handler(request: Request, exc: HTTPException) -> JSONRe
         extra={
             "status_code": exc.status_code,
             "detail": exc.detail,
-            "path": str(request.url),
+            "path": request.url.path,
             "method": request.method,
         },
     )
@@ -214,7 +214,7 @@ async def database_exception_handler(
         f"Database error: {str(exc)}",
         extra={
             "exception_type": type(exc).__name__,
-            "path": str(request.url),
+            "path": request.url.path,
             "method": request.method,
         },
         exc_info=True,
@@ -259,7 +259,7 @@ async def generic_exception_handler(request: Request, exc: Exception) -> JSONRes
         f"Unhandled exception: {type(exc).__name__} - {str(exc)}",
         extra={
             "exception_type": type(exc).__name__,
-            "path": str(request.url),
+            "path": request.url.path,
             "method": request.method,
         },
     )

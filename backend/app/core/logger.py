@@ -15,6 +15,10 @@ from .config import get_settings
 settings = get_settings()
 
 
+# `details` is left out on purpose: it can hold what the user typed.
+REQUEST_FIELDS = ("method", "path", "status_code", "error_code", "exception_type")
+
+
 class JSONFormatter(logging.Formatter):
     """Custom JSON formatter for structured logging."""
 
@@ -37,6 +41,11 @@ class JSONFormatter(logging.Formatter):
         # Add user ID if available
         if hasattr(record, 'user_id'):
             log_entry["user_id"] = record.user_id
+
+        # What the exception handlers pass in `extra`: which request failed, and how
+        for field in REQUEST_FIELDS:
+            if hasattr(record, field):
+                log_entry[field] = getattr(record, field)
 
         # Add extra data if provided
         if hasattr(record, 'extra_data'):
