@@ -123,22 +123,19 @@ class UserRepository:
             
         Returns:
             User instance or None if not found
+
+        A database error raises: read as "not found" it registered the new
+        account without its referrer.
         """
-        try:
-            query = select(User).where(
-                and_(
-                    User.referral_code == referral_code,
-                    User.deleted_at.is_(None),
-                    User.is_active == True
-                )
+        query = select(User).where(
+            and_(
+                User.referral_code == referral_code,
+                User.deleted_at.is_(None),
+                User.is_active == True
             )
-            
-            result = await self.session.execute(query)
-            return result.scalar_one_or_none()
-            
-        except Exception as e:
-            logger.error(f"Error getting user by referral code {referral_code}: {str(e)}")
-            return None
+        )
+        result = await self.session.execute(query)
+        return result.scalar_one_or_none()
     
     async def update_user(self, user_id: UUID, user_data: Dict[str, Any]) -> Optional[User]:
         """
@@ -552,20 +549,16 @@ class EmailVerificationRepository:
             
         Returns:
             EmailVerificationToken or None if not found
-        """
-        try:
-            token_hash = _typed_token_hash(token, token_type)
 
-            query = select(EmailVerificationToken).where(
-                EmailVerificationToken.token_hash == token_hash
-            )
-            result = await self.session.execute(query)
-            
-            return result.scalar_one_or_none()
-            
-        except Exception as e:
-            logger.error(f"Error getting verification token: {str(e)}")
-            return None
+        A database error raises: read as "not found" it answered a good
+        verification or reset link with "Invalid or expired".
+        """
+        token_hash = _typed_token_hash(token, token_type)
+        query = select(EmailVerificationToken).where(
+            EmailVerificationToken.token_hash == token_hash
+        )
+        result = await self.session.execute(query)
+        return result.scalar_one_or_none()
     
     async def use_verification_token(self, token_id: UUID) -> bool:
         """

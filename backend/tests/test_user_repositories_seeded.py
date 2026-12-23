@@ -60,6 +60,10 @@ class TestCreateAndFetch:
             await repo.get_user_by_id(uuid4())
         with pytest.raises(OperationalError):
             await repo.get_user_by_email("find@example.com")
+        with pytest.raises(OperationalError):  # signed up without the referrer
+            await repo.get_user_by_referral_code("REF123")
+        with pytest.raises(OperationalError):  # a good emailed link read as invalid
+            await EmailVerificationRepository(async_session).get_verification_token("abc", "password_reset")
 
     async def test_referral_lookup_requires_an_active_user(self, repo):
         u = await repo.create_user(data("ref@example.com"))
