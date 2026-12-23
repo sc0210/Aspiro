@@ -224,9 +224,9 @@ export function SystemHealthPanel() {
 
             {health.scheduler.enabled && (
               <Section icon={ClockIcon} title={t('admin:health.jobRuns')}>
-                {health.job_runs.length === 0 ? (
+                {!health.job_runs || health.job_runs.length === 0 ? (
                   <p className="px-4 py-2.5 text-sm text-gray-500 dark:text-gray-400">
-                    {t('admin:health.jobRunsEmpty')}
+                    {t(health.job_runs ? 'admin:health.jobRunsEmpty' : 'admin:health.jobRunsUnread')}
                   </p>
                 ) : (
                   health.job_runs.map((run) => (

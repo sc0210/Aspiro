@@ -132,7 +132,8 @@ export interface SystemHealth {
     running: boolean;
     jobs: { id: string; name: string; next_run: string | null }[];
   };
-  job_runs: JobRun[];
+  // null: the runs could not be read (not the same as none recorded yet).
+  job_runs: JobRun[] | null;
   data_freshness: Record<'historical_prices' | 'fx_rates', FeedFreshness>;
   timestamp: string;
 }
