@@ -13,7 +13,7 @@ import type { TransactionFilters } from './useTransactionFilters';
 // fold — a short scroll away instead of the long scroll a fixed 50-row page
 // required. The count is viewport-relative (adapts to laptop vs. tall monitor
 // vs. phone) and clamped to a sane range.
-const DEFAULT_PAGE_SIZE = 15; // SSR / pre-measurement fallback
+const DEFAULT_PAGE_SIZE = 15; // no window to measure (server)
 const APPROX_ROW_PX = 84; // effective avg row height, incl. date-group headers
 const VIEWPORT_FILL = 1.25; // pages ≈ 1.25 × viewport height (per request)
 const MIN_PAGE_SIZE = 10;
