@@ -242,6 +242,8 @@ class GamificationRepository:
         ``if`` chain rather than gathering every count up front. When a
         ``counter_cache`` is supplied, counters shared by several achievement
         types are run once for the whole request instead of once per type.
+
+        A failed count raises: read as 0 it showed no progress on any badge.
         """
         A = AchievementType
 
@@ -296,26 +298,20 @@ class GamificationRepository:
 
     async def _count_user_transactions(self, user_id: UUID) -> int:
         """Count user's total transactions"""
-        try:
-            # Import here to avoid circular imports
-            from ..transactions.models import Transaction
-            
-            query = select(func.count(Transaction.id)).where(Transaction.user_id == user_id)
-            result = await self.session.execute(query)
-            return result.scalar() or 0
-        except Exception:
-            return 0
+        # Import here to avoid circular imports
+        from ..transactions.models import Transaction
+        
+        query = select(func.count(Transaction.id)).where(Transaction.user_id == user_id)
+        result = await self.session.execute(query)
+        return result.scalar() or 0
     
     async def _count_user_goals(self, user_id: UUID) -> int:
         """Count user's total goals"""
-        try:
-            from ..goals.models import Goal
+        from ..goals.models import Goal
 
-            query = select(func.count(Goal.id)).where(Goal.user_id == user_id)
-            result = await self.session.execute(query)
-            return result.scalar() or 0
-        except Exception:
-            return 0
+        query = select(func.count(Goal.id)).where(Goal.user_id == user_id)
+        result = await self.session.execute(query)
+        return result.scalar() or 0
 
     async def _count_completed_goals(self, user_id: UUID) -> int:
         """Count user's completed goals (an emergency fund's status read live)"""
@@ -327,114 +323,99 @@ class GamificationRepository:
         Read-only (reservations.live_statuses): this runs on login and token
         refresh, which must not lock the user's goals or write them.
         """
-        try:
-            from ..goals.models import Goal, GoalCategory, GoalStatus
-            from ..goals.reservations import live_statuses
+        from ..goals.models import Goal, GoalCategory, GoalStatus
+        from ..goals.reservations import live_statuses
 
-            conditions = [Goal.user_id == user_id,
-                          Goal.status.in_((GoalStatus.ACTIVE, GoalStatus.COMPLETED))]
-            if emergency_only:
-                conditions.append(Goal.category == GoalCategory.EMERGENCY_FUND)
-            goals = (await self.session.execute(
-                select(Goal.id, Goal.category, Goal.status, Goal.target_amount).where(and_(*conditions))
-            )).all()
-            live = await live_statuses(self.session, user_id, goals)
-            return sum(1 for status in live.values() if status == GoalStatus.COMPLETED)
-        except Exception:
-            return 0
+        conditions = [Goal.user_id == user_id,
+                      Goal.status.in_((GoalStatus.ACTIVE, GoalStatus.COMPLETED))]
+        if emergency_only:
+            conditions.append(Goal.category == GoalCategory.EMERGENCY_FUND)
+        goals = (await self.session.execute(
+            select(Goal.id, Goal.category, Goal.status, Goal.target_amount).where(and_(*conditions))
+        )).all()
+        live = await live_statuses(self.session, user_id, goals)
+        return sum(1 for status in live.values() if status == GoalStatus.COMPLETED)
 
     async def _count_qr_payments(self, user_id: UUID) -> int:
         """Count QR payments made by user"""
-        try:
-            from ..transactions.models import PaymentMethod, Transaction
+        from ..transactions.models import PaymentMethod, Transaction
 
-            # Filter on enum members, not raw strings: the column is a plain
-            # ``Enum(PaymentMethod)`` so it persists member *names* (LINE_PAY),
-            # and comparing against lowercase values silently matched nothing.
-            qr_methods = [
-                PaymentMethod.QR_CODE,
-                PaymentMethod.WECHAT_PAY,
-                PaymentMethod.ALIPAY,
-                PaymentMethod.LINE_PAY,
-                PaymentMethod.SHOPEE_PAY,
-                PaymentMethod.GRAB_PAY,
-                PaymentMethod.MOMO,
-                PaymentMethod.PAYNOW,
-            ]
-            query = select(func.count(Transaction.id)).where(
-                and_(
-                    Transaction.user_id == user_id,
-                    Transaction.payment_method.in_(qr_methods),
-                )
+        # Filter on enum members, not raw strings: the column is a plain
+        # ``Enum(PaymentMethod)`` so it persists member *names* (LINE_PAY),
+        # and comparing against lowercase values silently matched nothing.
+        qr_methods = [
+            PaymentMethod.QR_CODE,
+            PaymentMethod.WECHAT_PAY,
+            PaymentMethod.ALIPAY,
+            PaymentMethod.LINE_PAY,
+            PaymentMethod.SHOPEE_PAY,
+            PaymentMethod.GRAB_PAY,
+            PaymentMethod.MOMO,
+            PaymentMethod.PAYNOW,
+        ]
+        query = select(func.count(Transaction.id)).where(
+            and_(
+                Transaction.user_id == user_id,
+                Transaction.payment_method.in_(qr_methods),
             )
-            result = await self.session.execute(query)
-            return result.scalar() or 0
-        except Exception:
-            return 0
+        )
+        result = await self.session.execute(query)
+        return result.scalar() or 0
 
     async def _count_ewallet_payments(self, user_id: UUID) -> int:
         """Count e-wallet payments made by user"""
-        try:
-            from ..transactions.models import PaymentMethod, Transaction
+        from ..transactions.models import PaymentMethod, Transaction
 
-            ewallet_methods = [
-                PaymentMethod.DIGITAL_WALLET,
-                PaymentMethod.TOUCH_N_GO,
-                PaymentMethod.BOOST,
-                PaymentMethod.GCASH,
-                PaymentMethod.DANA,
-                PaymentMethod.OVO,
-                PaymentMethod.GOPAY,
-                PaymentMethod.LINE_PAY,
-            ]
-            query = select(func.count(Transaction.id)).where(
-                and_(
-                    Transaction.user_id == user_id,
-                    Transaction.payment_method.in_(ewallet_methods),
-                )
+        ewallet_methods = [
+            PaymentMethod.DIGITAL_WALLET,
+            PaymentMethod.TOUCH_N_GO,
+            PaymentMethod.BOOST,
+            PaymentMethod.GCASH,
+            PaymentMethod.DANA,
+            PaymentMethod.OVO,
+            PaymentMethod.GOPAY,
+            PaymentMethod.LINE_PAY,
+        ]
+        query = select(func.count(Transaction.id)).where(
+            and_(
+                Transaction.user_id == user_id,
+                Transaction.payment_method.in_(ewallet_methods),
             )
-            result = await self.session.execute(query)
-            return result.scalar() or 0
-        except Exception:
-            return 0
+        )
+        result = await self.session.execute(query)
+        return result.scalar() or 0
 
     async def _count_expense_tracking_days(self, user_id: UUID) -> int:
         """Count distinct days on which the user logged an expense"""
-        try:
-            from ..transactions.models import Transaction, TransactionType
+        from ..transactions.models import Transaction, TransactionType
 
-            query = select(
-                func.count(func.distinct(Transaction.transaction_date))
-            ).where(
-                and_(
-                    Transaction.user_id == user_id,
-                    Transaction.type == TransactionType.EXPENSE,
-                )
+        query = select(
+            func.count(func.distinct(Transaction.transaction_date))
+        ).where(
+            and_(
+                Transaction.user_id == user_id,
+                Transaction.type == TransactionType.EXPENSE,
             )
-            result = await self.session.execute(query)
-            return result.scalar() or 0
-        except Exception:
-            return 0
+        )
+        result = await self.session.execute(query)
+        return result.scalar() or 0
 
     async def _count_completed_milestones(self, user_id: UUID) -> int:
         """Count goal milestones the user has reached"""
-        try:
-            from ..goals.models import Goal, GoalMilestone
+        from ..goals.models import Goal, GoalMilestone
 
-            query = (
-                select(func.count(GoalMilestone.id))
-                .join(Goal, Goal.id == GoalMilestone.goal_id)
-                .where(
-                    and_(
-                        Goal.user_id == user_id,
-                        GoalMilestone.is_completed.is_(True),
-                    )
+        query = (
+            select(func.count(GoalMilestone.id))
+            .join(Goal, Goal.id == GoalMilestone.goal_id)
+            .where(
+                and_(
+                    Goal.user_id == user_id,
+                    GoalMilestone.is_completed.is_(True),
                 )
             )
-            result = await self.session.execute(query)
-            return result.scalar() or 0
-        except Exception:
-            return 0
+        )
+        result = await self.session.execute(query)
+        return result.scalar() or 0
 
     async def _count_completed_emergency_goals(self, user_id: UUID) -> int:
         """Count completed emergency-fund goals (judged on the wallet now)"""
@@ -442,75 +423,60 @@ class GamificationRepository:
 
     async def _count_holdings(self, user_id: UUID) -> int:
         """Count the user's portfolio holdings"""
-        try:
-            from ..portfolio.models import PortfolioHolding
+        from ..portfolio.models import PortfolioHolding
 
-            query = select(func.count(PortfolioHolding.id)).where(
-                PortfolioHolding.user_id == user_id
-            )
-            result = await self.session.execute(query)
-            return result.scalar() or 0
-        except Exception:
-            return 0
+        query = select(func.count(PortfolioHolding.id)).where(
+            PortfolioHolding.user_id == user_id
+        )
+        result = await self.session.execute(query)
+        return result.scalar() or 0
 
     async def _count_distinct_asset_types(self, user_id: UUID) -> int:
         """Count distinct asset types held by the user"""
-        try:
-            from ..portfolio.models import PortfolioHolding
+        from ..portfolio.models import PortfolioHolding
 
-            query = select(
-                func.count(func.distinct(PortfolioHolding.type))
-            ).where(PortfolioHolding.user_id == user_id)
-            result = await self.session.execute(query)
-            return result.scalar() or 0
-        except Exception:
-            return 0
+        query = select(
+            func.count(func.distinct(PortfolioHolding.type))
+        ).where(PortfolioHolding.user_id == user_id)
+        result = await self.session.execute(query)
+        return result.scalar() or 0
 
     async def _count_local_investments(self, user_id: UUID) -> int:
         """Count holdings in Asia-specific instruments"""
-        try:
-            from ..portfolio.models import PortfolioHolding
+        from ..portfolio.models import PortfolioHolding
 
-            query = select(func.count(PortfolioHolding.id)).where(
-                and_(
-                    PortfolioHolding.user_id == user_id,
-                    PortfolioHolding.type.in_(
-                        ["cpf", "gold_savings", "regional_fund"]
-                    ),
-                )
+        query = select(func.count(PortfolioHolding.id)).where(
+            and_(
+                PortfolioHolding.user_id == user_id,
+                PortfolioHolding.type.in_(
+                    ["cpf", "gold_savings", "regional_fund"]
+                ),
             )
-            result = await self.session.execute(query)
-            return result.scalar() or 0
-        except Exception:
-            return 0
+        )
+        result = await self.session.execute(query)
+        return result.scalar() or 0
 
     async def _count_referrals(self, user_id: UUID) -> int:
         """Count users who signed up through this user's referral code"""
-        try:
-            query = select(func.count(User.id)).where(
-                and_(
-                    User.referred_by_user_id == user_id,
-                    User.deleted_at.is_(None),
-                )
+        query = select(func.count(User.id)).where(
+            and_(
+                User.referred_by_user_id == user_id,
+                User.deleted_at.is_(None),
             )
-            result = await self.session.execute(query)
-            return result.scalar() or 0
-        except Exception:
-            return 0
+        )
+        result = await self.session.execute(query)
+        return result.scalar() or 0
 
 
     async def _count_currencies_used(self, user_id: UUID) -> int:
         """Count distinct currencies used by user"""
-        try:
-            from ..transactions.models import Transaction
-            
-            query = select(func.count(func.distinct(Transaction.currency))).where(
-                Transaction.user_id == user_id
-            )
-            result = await self.session.execute(query)
-            return result.scalar() or 0
-        except Exception:
-            return 0
+        from ..transactions.models import Transaction
+        
+        query = select(func.count(func.distinct(Transaction.currency))).where(
+            Transaction.user_id == user_id
+        )
+        result = await self.session.execute(query)
+        return result.scalar() or 0
     
     async def update_user_level(self, user_id: UUID) -> Optional[int]:
         """Set the level to what the XP buys, up or down.
