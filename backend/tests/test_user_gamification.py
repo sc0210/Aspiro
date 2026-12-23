@@ -11,6 +11,7 @@ from uuid import uuid4
 from unittest.mock import AsyncMock, MagicMock, patch
 
 from fastapi.testclient import TestClient
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.users.models import (
@@ -140,6 +141,19 @@ class TestGamificationRepository:
         assert len(achievements) == 1
         assert achievements[0].achievement_type == AchievementType.FIRST_TRANSACTION
     
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("read", ["get_user_achievements", "get_achievement_progress"])
+    async def test_failed_read_raises_instead_of_reading_as_empty(
+        self, gamification_repo, sample_user, read
+    ):
+        # [] / {} told the page the user had no badges and nothing to earn.
+        gamification_repo.session.execute = AsyncMock(
+            side_effect=OperationalError("SELECT", {}, Exception("connection lost"))
+        )
+
+        with pytest.raises(OperationalError):
+            await getattr(gamification_repo, read)(sample_user.id)
+
     @pytest.mark.asyncio
     async def test_calculate_level_from_xp(self, gamification_repo):
         """Test level calculation from experience points"""
@@ -453,6 +467,40 @@ class TestEnhancedUserAPI:
             assert data["success"] is True
             assert data["data"]["level"] == 3
             assert data["data"]["experience_points"] == 500
+
+    @pytest.mark.parametrize("path", [
+        "/api/v1/users/me/achievements",
+        "/api/v1/users/me/achievements/progress",
+        "/api/v1/users/me/gamification",
+    ])
+    def test_failed_achievement_read_is_a_500_not_an_empty_list(
+        self, mock_current_user, path
+    ):
+        from app.main import app as fastapi_app
+        from app.modules.users.dependencies import get_current_active_user
+        from app.core.database import get_async_session, get_db
+
+        session = AsyncMock(spec=AsyncSession)
+        session.execute.side_effect = OperationalError("SELECT", {}, Exception("connection lost"))
+
+        async def failing_session():
+            yield session
+
+        fastapi_app.dependency_overrides[get_current_active_user] = lambda: mock_current_user
+        fastapi_app.dependency_overrides[get_async_session] = failing_session
+        fastapi_app.dependency_overrides[get_db] = failing_session
+        # The stats read looks the user up first; let it find them.
+        user_lookup = patch(
+            "app.modules.users.repositories.UserRepository.get_user_by_id",
+            AsyncMock(return_value=mock_current_user),
+        )
+        try:
+            with user_lookup, TestClient(fastapi_app, raise_server_exceptions=False) as c:
+                response = c.get(path)
+        finally:
+            fastapi_app.dependency_overrides.clear()
+
+        assert response.status_code == 500
 
     def test_update_regional_preferences_endpoint(self, client, mock_current_user):
         """Test regional preferences update API endpoint"""
