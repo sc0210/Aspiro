@@ -679,7 +679,7 @@ class UserManagementService:
         
         conditions = []
         if search_query:
-            conditions.append(User.email.ilike(f"%{search_query}%"))
+            conditions.append(User.email.icontains(search_query, autoescape=True))
         if is_active is not None:
             conditions.append(User.is_active == is_active)
 

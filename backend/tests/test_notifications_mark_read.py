@@ -139,3 +139,29 @@ async def test_list_filtered_by_read_state(async_session, test_user):
 
     read_items, _ = await repo.list_for_user(test_user.id, filters=_Filters(True))
     assert [n.title for n in read_items] == ["read"]
+
+
+@pytest.mark.asyncio
+async def test_search_matches_percent_and_underscore_literally(async_session, test_user):
+    """A typed % or _ is text to find, not a LIKE wildcard that matches everything."""
+    async_session.add(_make_notification(test_user.id, title="Spending up 20%"))
+    async_session.add(_make_notification(test_user.id, title="Goal reached"))
+    await async_session.flush()
+
+    class _Filters:
+        type = None
+        priority = None
+        status = None
+        category = None
+        is_read = None
+
+        def __init__(self, search):
+            self.search = search
+
+    repo = NotificationRepository(async_session)
+
+    items, total = await repo.list_for_user(test_user.id, filters=_Filters("20%"))
+    assert [n.title for n in items] == ["Spending up 20%"] and total == 1
+
+    items, total = await repo.list_for_user(test_user.id, filters=_Filters("_"))
+    assert items == [] and total == 0

@@ -52,10 +52,10 @@ class NotificationRepository(BaseRepository[Notification]):
             if filters.category:
                 stmt = stmt.where(Notification.category == filters.category)
             if filters.search:
-                # basic ILIKE on title/message
+                # case-insensitive substring; % and _ match literally
                 stmt = stmt.where(
-                    (Notification.title.ilike(f"%{filters.search}%"))
-                    | (Notification.message.ilike(f"%{filters.search}%"))
+                    Notification.title.icontains(filters.search, autoescape=True)
+                    | Notification.message.icontains(filters.search, autoescape=True)
                 )
 
         # Count before adding loading options so the subquery stays clean
