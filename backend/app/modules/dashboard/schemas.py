@@ -176,52 +176,6 @@ class DashboardStatsResponse(BaseModel):
         return data
 
 
-class MonthlyTrendDataPoint(BaseModel):
-    """Data point for monthly trends"""
-
-    date: str = Field(..., description="Date in YYYY-MM format")
-    month: str = Field(..., description="Month name (e.g., 'January 2024')")
-    income: Decimal = Field(default=0, description="Income for the month")
-    expenses: Decimal = Field(default=0, description="Expenses for the month")
-    net_savings: Decimal = Field(default=0, description="Net savings for the month")
-    transaction_count: Optional[int] = Field(
-        default=0, description="Number of transactions"
-    )
-
-    @model_validator(mode="before")
-    def clean_nan_decimals(cls, data: Any) -> Any:
-        """Clean NaN/Inf decimal values before validation"""
-        if not isinstance(data, dict):
-            return data
-
-        decimal_fields = ["income", "expenses", "net_savings"]
-
-        for field in decimal_fields:
-            if field in data and data[field] is not None:
-                value = data[field]
-                if isinstance(value, Decimal):
-                    if not value.is_finite():
-                        data[field] = Decimal("0")
-                else:
-                    try:
-                        dec_value = Decimal(str(value))
-                        if not dec_value.is_finite():
-                            data[field] = Decimal("0")
-                    except Exception:
-                        data[field] = Decimal("0")
-
-        return data
-
-
-class MonthlyTrendResponse(BaseModel):
-    """Response model for monthly trend data"""
-
-    trends: List[MonthlyTrendDataPoint] = Field(default_factory=list)
-    period: str = Field(..., description="Period analyzed (e.g., '6 months')")
-    currency: str = Field(default="USD", description="Currency code")
-    last_updated: datetime = Field(default_factory=datetime.utcnow)
-
-
 class HistoricalTrendDataPoint(BaseModel):
     """Data point for historical financial trends"""
 

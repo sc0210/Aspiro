@@ -23,8 +23,6 @@ from app.utils.date_utils import DateRangeCalculator
 from .schemas import (
     PeriodEnum,
     DashboardStatsResponse,
-    MonthlyTrendResponse,
-    MonthlyTrendDataPoint,
     HistoricalTrendResponse,
     HistoricalTrendDataPoint,
     WalletTrendResponse,
@@ -350,56 +348,6 @@ class DashboardService:
             # the frontend can't distinguish "empty account" from "stats broke" otherwise.
             logger.exception(f"Error fetching dashboard stats for user {user_id}")
             raise
-
-
-    async def get_monthly_trends(
-        self, user_id: str, months: int = 6, force_refresh: bool = False
-    ) -> MonthlyTrendResponse:
-        """Get monthly income/expense trends"""
-
-        logger.debug(f"Fetching monthly trends for user {user_id}, months {months}")
-
-        try:
-            # Get monthly trends from repository
-            trends_data = await self.transaction_repo.get_monthly_trends(
-                user_id, months
-            )
-
-            # Transform to response format
-            trends = []
-            for item in trends_data:
-                net_savings = item["income"] - item["expenses"]
-                month_date = datetime.strptime(item["month"], "%Y-%m")
-
-                trends.append(
-                    MonthlyTrendDataPoint(
-                        date=item["month"],
-                        month=month_date.strftime("%B %Y"),
-                        income=item["income"],
-                        expenses=item["expenses"],
-                        net_savings=net_savings,
-                        transaction_count=item["transaction_count"],
-                    )
-                )
-
-            response = MonthlyTrendResponse(
-                trends=trends,
-                period=f"{months} months",
-                currency="TWD",
-                last_updated=datetime.now(timezone.utc),
-            )
-
-            logger.debug(f"Successfully fetched monthly trends for user {user_id}")
-            return response
-
-        except Exception as e:
-            logger.error(f"Error fetching monthly trends for user {user_id}: {str(e)}")
-            return MonthlyTrendResponse(
-                trends=[],
-                period=f"{months} months",
-                currency="TWD",
-                last_updated=datetime.now(timezone.utc),
-            )
 
     def _get_date_range(self, period: PeriodEnum) -> Tuple[date, date]:
         """
