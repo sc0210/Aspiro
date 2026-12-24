@@ -10,6 +10,7 @@ import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { useAppMode } from '@/hooks/useAppMode';
 import { useMonthReview } from '@/hooks/useMonthReview';
+import { useReviewTopTransactions } from '@/hooks/useReviewTopTransactions';
 import { defaultReviewMonth } from '@/lib/review';
 import { MonthContextCard } from '@/components/review/MonthContextCard';
 import { MonthPicker } from '@/components/review/MonthPicker';
@@ -61,6 +62,8 @@ function DesktopReviewPage() {
         contextLoading,
         contextError,
     } = useMonthReview(monthKey);
+    // For TopTransactionsCard, which mounts after the month has loaded: ask now, not then.
+    useReviewTopTransactions(review.range);
 
     useEffect(() => {
         if (!authLoading && !isAuthenticated && !isDemo) {

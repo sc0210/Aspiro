@@ -13,6 +13,7 @@ jest.mock('@/hooks/useAppMode', () => ({ useAppMode: () => mockMode }));
 jest.mock('@/hooks/useMediaQuery', () => ({ useIsMobile: () => false }));
 jest.mock('next/navigation', () => ({ useRouter: () => ({ replace: jest.fn() }), usePathname: () => '/review' }));
 jest.mock('@/services/transactionService', () => ({ transactionService: { downloadCSV: (...a: unknown[]) => mockDownload(...a) } }));
+jest.mock('@/hooks/useReviewTopTransactions', () => ({ useReviewTopTransactions: jest.fn() }));
 jest.mock('@/hooks/useMonthReview', () => ({
   useMonthReview: () => ({
     review: { range, isEmpty: mockEmpty.value }, context: {}, isLoading: false, isError: false,
