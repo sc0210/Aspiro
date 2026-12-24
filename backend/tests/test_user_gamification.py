@@ -155,6 +155,43 @@ class TestGamificationRepository:
             await getattr(gamification_repo, read)(sample_user.id)
 
     @pytest.mark.asyncio
+    @pytest.mark.parametrize("counter", [
+        "_count_user_transactions", "_count_user_goals", "_count_completed_goals",
+        "_count_completed_emergency_goals", "_count_qr_payments",
+        "_count_ewallet_payments", "_count_expense_tracking_days",
+        "_count_completed_milestones", "_count_holdings",
+        "_count_distinct_asset_types", "_count_local_investments",
+        "_count_referrals", "_count_currencies_used",
+    ])
+    async def test_failed_counter_raises_instead_of_counting_zero(
+        self, gamification_repo, sample_user, counter
+    ):
+        # A 0 here showed every achievement with no progress made.
+        gamification_repo.session.execute = AsyncMock(
+            side_effect=OperationalError("SELECT", {}, Exception("connection lost"))
+        )
+
+        with pytest.raises(OperationalError):
+            await getattr(gamification_repo, counter)(sample_user.id)
+
+    @pytest.mark.asyncio
+    async def test_progress_read_raises_when_a_counter_fails(
+        self, gamification_repo, sample_user
+    ):
+        # The badge reads succeed; the first progress count then fails.
+        unlocked = MagicMock()
+        unlocked.scalars.return_value.all.return_value = []
+        user_res = MagicMock()
+        user_res.scalar_one_or_none.return_value = sample_user
+        gamification_repo.session.execute = AsyncMock(side_effect=[
+            unlocked, user_res,
+            OperationalError("SELECT", {}, Exception("connection lost")),
+        ])
+
+        with pytest.raises(OperationalError):
+            await gamification_repo.get_achievement_progress(sample_user.id)
+
+    @pytest.mark.asyncio
     async def test_calculate_level_from_xp(self, gamification_repo):
         """Test level calculation from experience points"""
         assert gamification_repo._calculate_level_from_xp(0) == 1
