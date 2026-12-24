@@ -199,6 +199,26 @@ class TestRefreshTokens:
         with pytest.raises(OperationalError):
             await RefreshTokenRepository(async_session).get_refresh_token("tok")
 
+    @pytest.mark.parametrize(
+        "revoke",
+        [
+            lambda tokens: tokens.revoke_refresh_token("tok"),
+            lambda tokens: tokens.revoke_user_tokens(uuid4()),
+        ],
+        ids=["one", "all"],
+    )
+    async def test_revoke_raises_on_a_database_error(self, async_session, monkeypatch, revoke):
+        # Read as False, nobody checked it: a failed revoke still reported a
+        # logout or a reset and left the old sessions live.
+        from sqlalchemy.exc import OperationalError
+
+        async def broken(*_a, **_k):
+            raise OperationalError("UPDATE", {}, Exception("connection refused"))
+
+        monkeypatch.setattr(async_session, "execute", broken)
+        with pytest.raises(OperationalError):
+            await revoke(RefreshTokenRepository(async_session))
+
     async def test_issuing_a_token_drops_the_users_dead_ones(self, repo, async_session):
         u = await self.setup_user(repo)
         other = await repo.create_user(data("rt-other@example.com"))
