@@ -13,7 +13,7 @@ import type { TransactionFilters } from './useTransactionFilters';
 // fold — a short scroll away instead of the long scroll a fixed 50-row page
 // required. The count is viewport-relative (adapts to laptop vs. tall monitor
 // vs. phone) and clamped to a sane range.
-const DEFAULT_PAGE_SIZE = 15; // SSR / pre-measurement fallback
+const DEFAULT_PAGE_SIZE = 15; // no window to measure (server)
 const APPROX_ROW_PX = 84; // effective avg row height, incl. date-group headers
 const VIEWPORT_FILL = 1.25; // pages ≈ 1.25 × viewport height (per request)
 const MIN_PAGE_SIZE = 10;
@@ -47,10 +47,13 @@ export function useTransactionData(
   // Page size adapts to the viewport (~1.25 screens per page). Recomputing on
   // resize only changes state when the row count actually crosses a threshold,
   // so React bails out of no-op updates — no explicit debounce needed.
-  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
+  // Measured on first render, not after it: starting at the default fetched page 1
+  // twice (once at 15 rows, again at the viewport's count). The tree mounts on the
+  // client only (SessionInitProvider holds it while the session loads), so this
+  // cannot mismatch the server HTML.
+  const [pageSize, setPageSize] = useState(computeViewportPageSize);
   useEffect(() => {
     const update = () => setPageSize(computeViewportPageSize());
-    update();
     window.addEventListener('resize', update);
     return () => window.removeEventListener('resize', update);
   }, []);
