@@ -84,6 +84,7 @@ if settings.database_use_nullpool:
     engine = create_async_engine(
         _db_url,
         echo=settings.DATABASE_ECHO_SQL,
+        hide_parameters=not settings.is_development,  # amounts, emails and hashes stay out of error logs
         poolclass=NullPool,
         connect_args=_connect_args,
     )
@@ -109,6 +110,7 @@ else:
     engine = create_async_engine(
         _db_url,
         echo=settings.DATABASE_ECHO_SQL,
+        hide_parameters=not settings.is_development,  # amounts, emails and hashes stay out of error logs
         # AsyncAdaptedQueuePool, NOT the sync QueuePool: create_async_engine rejects
         # QueuePool ("Pool class QueuePool cannot be used with asyncio engine") on
         # SQLAlchemy 2.0.51 (it was silently tolerated on 2.0.27). This is the async
@@ -237,15 +239,14 @@ def before_cursor_execute(conn, cursor, statement, parameters, context, executem
 
 @event.listens_for(engine.sync_engine, "after_cursor_execute")
 def after_cursor_execute(conn, cursor, statement, parameters, context, executemany):
-    """Log slow queries that exceed threshold"""
+    """Log slow queries that exceed threshold (never the parameters: they are user data)"""
     if hasattr(context, "_query_start_time"):
         total_time = (datetime.now(timezone.utc) - context._query_start_time).total_seconds() * 1000
 
         if total_time > settings.DATABASE_SLOW_QUERY_THRESHOLD_MS:
             logger.warning(
                 f"Slow query detected ({total_time:.2f}ms):\n"
-                f"SQL: {statement[:200]}...\n"
-                f"Parameters: {parameters}"
+                f"SQL: {statement[:200]}..."
             )
 
 

@@ -874,12 +874,10 @@ class TestSettingAPrice:
         Writing the whole-lot figure onto one leg double counts — 10k+20k+30k became
         66k+20k+30k under the old `.first()`. Splitting it across them would invent
         per-buy prices the lot no longer holds: it keeps one average cost, not a price
-        per buy. So the rows stay as entered and the log names the gap, because a
+        per buy. So the rows stay as entered and the log names the holding, because a
         ledger that silently disagrees with the cost basis is the worse outcome.
         """
         (lot,) = await _seed(async_session, test_user.id, [
-            # TWD, so the gap below is 60×1100 − 60,000 and not that figure through
-            # whatever USD rate the fixture database happens to carry.
             dict(symbol="0050", asset_type="etf", qty="60", avg="1000", price="1000",
                  currency="TWD"),
         ])
@@ -904,12 +902,12 @@ class TestSettingAPrice:
         assert sorted(leg.amount for leg in legs) == [
             Decimal("10000"), Decimal("20000"), Decimal("30000")
         ]
-        # 60 × 1000 → 60 × 1100, named in the holding's own currency: a TWD delta
-        # against the legs would fold in the FX drift between the booking rate and
-        # today's, and say nothing at all for a currency _to_twd cannot convert.
+        # The holding is named, the amounts are not: logs hold no user figures, and
+        # the legs still sum to the old total.
         assert any(
-            "60000 → 66000 TWD" in m for m in router_warnings
+            str(lot.id) in m and "had its amount edited" in m for m in router_warnings
         ), router_warnings
+        assert not any("66000" in m for m in router_warnings), router_warnings
         # The holding itself still took the edit.
         await async_session.refresh(lot)
         assert lot.average_cost == Decimal("1100")

@@ -94,11 +94,6 @@ async def get_spending_report(
         str(current_user.id), date_from_parsed, date_to_parsed
     )
 
-    logger.info(
-        f"Spending report generated: income=${report.total_income:.2f}, "
-        f"expenses=${report.total_expenses:.2f}, savings_rate={report.savings_rate:.1f}%"
-    )
-
     return report
 
 
@@ -184,11 +179,6 @@ async def get_goals_report(
     service = ReportsService(db)
     report = await service.get_goals_report(
         str(current_user.id), date_from_parsed, date_to_parsed
-    )
-
-    logger.info(
-        f"Goals report generated: {report.total_goals} total goals, "
-        f"{report.active_goals} active, {report.overall_progress:.1f}% progress"
     )
 
     return report

@@ -43,7 +43,6 @@ async def create_goal(
         logger.info(
             f"[GoalRouter] Received create goal request from user {current_user.id}"
         )
-        logger.info(f"[GoalRouter] Request data: {goal_data.model_dump()}")
 
         goal_service = get_goal_service(session)
         goal = await goal_service.create_goal(current_user.id, goal_data)

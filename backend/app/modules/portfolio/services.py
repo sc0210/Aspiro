@@ -335,8 +335,8 @@ class PortfolioService:
         await self.session.commit()
         await self.refresh_totals(portfolio.id, user_id)
         logger.info(
-            f"Committed holding {holding_data.symbol} to database",
-            extra={"user_id": str(user_id), "symbol": holding_data.symbol},
+            f"Committed holding {holding.id} to database",
+            extra={"user_id": str(user_id)},
         )
 
         # Fetch real current price from market data service in background, unless
@@ -727,7 +727,7 @@ class PortfolioService:
             transaction = await transaction_repo.create_flush(transaction_data, str(user_id))
             logger.info(
                 f"✅ Wallet sync transaction created: "
-                f"{transaction_data['type'].value} {amount} {holding_data.currency} "
+                f"{transaction_data['type'].value} "
                 f"wallet={transaction_data['wallet_type'].value} (id={transaction.id})"
             )
 
@@ -831,7 +831,7 @@ class PortfolioService:
                     return amount * Decimal(str(last.close)), "TWD"
             except Exception as fx_err:
                 logger.warning(f"Last stored FX lookup failed for {cur}: {fx_err}")
-        logger.warning(f"No {cur}->TWD rate; booking {amount} {cur} in its own currency")
+        logger.warning(f"No {cur}->TWD rate; booking the amount in its own currency")
         return amount, cur
 
     async def credit_sale_proceeds_to_life(
@@ -902,10 +902,7 @@ class PortfolioService:
                 "goal_id": goal_id,
             }
             transaction = await transaction_repo.create_flush(transaction_data, str(user_id))
-            logger.info(
-                f"✅ Sale proceeds synced to Life Wallet: INCOME {twd_amount} "
-                f"{display_currency} from {symbol} (id={transaction.id})"
-            )
+            logger.info(f"✅ Sale proceeds synced to Life Wallet (id={transaction.id})")
             return twd_amount, display_currency
         except Exception as e:
             logger.error(

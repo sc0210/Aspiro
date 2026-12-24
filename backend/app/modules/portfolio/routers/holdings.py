@@ -18,11 +18,6 @@ from app.core.exceptions import AspiroException
 from app.utils.datetime_helpers import business_day_of, to_utc, utc_now
 
 
-def _plain(value: Decimal) -> str:
-    """A Decimal as a person reads it in a log: 60000, not 60000.000000000000."""
-    return format(value.normalize(), "f")
-
-
 async def _sync_buy_records(session, holding_id, new_qty: Decimal, new_cost: Decimal) -> None:
     """Restate a lot's buy records to the lot as edited: an edit means the
     recorded purchase was wrong, so the records should say what the lot now says."""
@@ -556,8 +551,6 @@ async def update_holding(
                 if cost_changed  # an untouched cost stays the stored one, as on the lot
                 else previous_cost
             )
-            old_qty = previous_quantity
-            old_cost = previous_cost
 
             new_total = Decimal(str(new_qty)) * Decimal(str(new_cost))
 
@@ -658,10 +651,8 @@ async def update_holding(
                             f"{(holding.currency or 'TWD').upper()}"
                         )
                         logger.info(
-                            "Holding %s edited (qty %s→%s, cost %s→%s); corrected "
-                            "wallet transaction %s from %s to %s %s",
-                            holding.id, old_qty, new_qty, old_cost, new_cost,
-                            linked.id, previous_amount, twd_amount, display_currency,
+                            "Holding %s edited; corrected wallet transaction %s",
+                            holding.id, linked.id,
                         )
                     else:
                         # Either several purchase legs, or one with cash withdrawn
@@ -673,21 +664,13 @@ async def update_holding(
                         # average cost, not a price per buy. So leave the rows as
                         # entered and say so: which way the ledger should read here
                         # is the user's call, not a default to pick silently.
-                        # Reported in the holding's own currency. A TWD delta
-                        # against the legs would fold in FX drift — they were booked
-                        # at the rate of the day, _to_twd converts at today's — and
-                        # for a currency it cannot convert it returns the native
-                        # amount, which makes the subtraction meaningless.
                         logger.warning(
-                            "Holding %s had its amount edited (%s → %s %s) but "
+                            "Holding %s had its amount edited but "
                             "carries %d purchase leg(s) and %d offsetting income "
                             "row(s); left them as entered, so the Life Wallet still "
                             "shows the old total and no longer matches the cost "
                             "basis.",
                             holding.id,
-                            _plain(Decimal(str(old_qty)) * Decimal(str(old_cost))),
-                            _plain(new_total),
-                            (holding.currency or "TWD").upper(),
                             len(legs), len(offsetting),
                         )
 
@@ -1083,8 +1066,8 @@ async def remove_holding(
             txn.is_deleted = True
             txn.deleted_at = datetime.now(timezone.utc)
             logger.info(
-                "Holding %s deleted; withdrew linked wallet transaction %s (%s %s)",
-                holding_id, txn.id, txn.amount, txn.currency,
+                "Holding %s deleted; withdrew linked wallet transaction %s",
+                holding_id, txn.id,
             )
         if not linked_txns:
             logger.warning(
@@ -1312,10 +1295,7 @@ async def sell_holding(
         await session.refresh(transaction)
         await session.refresh(holding)
 
-        logger.info(
-            f"✅ Sold {quantity} of {holding.symbol} for {sale_price} each. "
-            f"Net proceeds: {net_proceeds}, Realized G/L: {realized_gain_loss}"
-        )
+        logger.info(f"✅ Sale {transaction.id} recorded for holding {holding.id}")
 
         # Return response
         response = SellHoldingResponse(

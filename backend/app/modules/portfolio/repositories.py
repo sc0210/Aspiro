@@ -549,12 +549,12 @@ class HoldingRepository:
 
                 if existing:
                     logger.info(
-                        f"Found existing lot for {symbol} with matching purchase date {purchase_date}, will aggregate"
+                        f"Found existing lot {existing.id} with a matching purchase date, will aggregate"
                     )
                 else:
                     # No lot with matching date found - create new lot
                     logger.info(
-                        f"No existing lot found for {symbol} with purchase date {purchase_date}, creating new lot"
+                        f"No existing lot with that purchase date, creating new lot"
                     )
             elif aggregate:
                 # No purchase date specified - check most recent lot
@@ -569,7 +569,7 @@ class HoldingRepository:
 
             if not aggregate:
                 logger.info(
-                    f"Creating new lot for {symbol}: aggregate=False (CSV import mode)"
+                    f"Creating new lot: aggregate=False (CSV import mode)"
                 )
                 existing = None  # Force creation of new lot
 
@@ -615,11 +615,7 @@ class HoldingRepository:
                 existing.updated_at = datetime.now(timezone.utc)
                 holding = existing
 
-                logger.info(
-                    f"Aggregated holding {symbol}: "
-                    f"{old_quantity} + {new_quantity} = {total_quantity} shares @ "
-                    f"${weighted_avg_cost:.2f} avg (was ${existing.average_cost:.2f})"
-                )
+                logger.info(f"Aggregated a buy into holding {existing.id}")
 
             elif existing and not aggregate:
                 # REPLACE: Update existing holding (old behavior)
@@ -640,7 +636,7 @@ class HoldingRepository:
                 existing.updated_at = datetime.now(timezone.utc)
                 holding = existing
                 logger.info(
-                    f"Replaced existing holding {existing.symbol} for portfolio {portfolio_id}"
+                    f"Replaced existing holding {existing.id} for portfolio {portfolio_id}"
                 )
 
             else:
@@ -681,7 +677,7 @@ class HoldingRepository:
                 )
                 self.session.add(holding)
                 logger.info(
-                    f"Created new holding {holding.symbol} for portfolio {portfolio_id}"
+                    f"Created a new holding in portfolio {portfolio_id}"
                 )
 
             await self.session.flush()

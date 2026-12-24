@@ -88,7 +88,7 @@ class UserService:
                 referring_user = await self.user_repo.get_user_by_referral_code(user_data.referral_code)
                 if referring_user:
                     referred_by_user_id = referring_user.id
-                    logger.info(f"New user referred by: {referring_user.email}")
+                    logger.info(f"New user referred by: {referring_user.id}")
             
             # Prepare user data for creation
             create_data = user_data.model_dump(exclude={'password', 'confirm_password', 'referral_code', 'terms_accepted'})
@@ -115,7 +115,7 @@ class UserService:
             # Note: Experience points and referral bonuses will be awarded upon approval
             # to prevent spam registrations from gaining benefits
 
-            logger.info(f"Successfully registered user (pending approval): {user.email}")
+            logger.info(f"Successfully registered user (pending approval): {user.id}")
 
             return UserResponse.model_validate(user), email_verification_required
             
@@ -215,7 +215,7 @@ class UserService:
             # Update user streak and activity
             await self._update_user_activity(user.id)
             
-            logger.info(f"Successful login for user: {user.email}")
+            logger.info(f"Successful login for user: {user.id}")
             
             return LoginResponse(
                 access_token=access_token,
@@ -492,7 +492,7 @@ class UserService:
                 # Send password reset email (would be implemented with email service)
                 await self._send_password_reset_email(user, reset_token)
                 
-                logger.info(f"Password reset requested for user: {user.email}")
+                logger.info(f"Password reset requested for user: {user.id}")
             
             return True
             
@@ -625,7 +625,7 @@ class UserService:
                 user = await self.user_repo.create_user(user_data)
                 is_new_user = True
 
-                logger.info(f"Created new Google OAuth user (pending approval): {user.email}")
+                logger.info(f"Created new Google OAuth user (pending approval): {user.id}")
 
                 # Return 403 so NextAuth rejects the sign-in
                 raise HTTPException(
@@ -763,7 +763,7 @@ class UserService:
             if user and not user.is_verified and user.is_active:
                 # Send verification email
                 await self._send_email_verification(user)
-                logger.info(f"Resent verification email to: {email}")
+                logger.info(f"Resent verification email to user: {user.id}")
             
             return True
             
@@ -789,7 +789,7 @@ class UserService:
             )
 
             await get_email_service().send_verification_email(user.email, verification_token)
-            logger.info("Verification email dispatched for user: %s", user.email)
+            logger.info("Verification email dispatched for user: %s", user.id)
             return True
 
         except Exception as e:
@@ -812,7 +812,7 @@ class UserService:
         try:
             await self._cleanup_old_verification_tokens(user.id, "password_reset")
             await get_email_service().send_password_reset_email(user.email, reset_token)
-            logger.info("Password reset email dispatched for user: %s", user.email)
+            logger.info("Password reset email dispatched for user: %s", user.id)
             return True
 
         except Exception as e:
