@@ -57,10 +57,7 @@ class IRRUpdateService:
                 .values(irr=irr, updated_at=datetime.now(timezone.utc))
             )
             await self.session.commit()
-            logger.info(
-                f"Updated IRR for {holding.symbol}: "
-                + (f"{float(irr) * 100:.2f}%" if irr is not None else "none (held under a year or no cost)")
-            )
+            logger.info(f"Updated IRR for holding {holding_id}")
             return irr
 
         except Exception as e:

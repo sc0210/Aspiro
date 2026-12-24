@@ -84,7 +84,7 @@ async def sync_historical_prices(
         symbols = list(symbol_markets.keys())
 
         logger.info(
-            f"User {current_user.email} triggered historical sync for {len(symbols)} tradable symbols ({days} days)"
+            f"User {current_user.id} triggered historical sync for {len(symbols)} tradable symbols ({days} days)"
         )
 
         # Fetch historical data
@@ -271,7 +271,7 @@ async def clear_market_data_cache(
         clear_finlab_market_cache()
         new_status = get_finlab_cache_status()
 
-        logger.info(f"User {current_user.email} cleared market data cache")
+        logger.info(f"User {current_user.id} cleared market data cache")
 
         return ApiResponse.success_response(
             data={"new_cache_status": new_status},

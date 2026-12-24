@@ -299,8 +299,8 @@ class LoanService:
         await self.session.commit()
         await self._loans.refresh(loan)
         logger.info(
-            f"Created loan {loan.id} for user {user_id}: {loan.name} "
-            f"balance={loan.current_balance}; credited life_wallet via txn {receipt_txn.id}"
+            f"Created loan {loan.id} for user {user_id}; "
+            f"credited life_wallet via txn {receipt_txn.id}"
         )
         return _enrich(loan)
 
@@ -378,11 +378,7 @@ class LoanService:
         await self._txns.refresh(txn)
         await self._loans.refresh(loan)
 
-        logger.info(
-            f"Payment recorded for loan {loan.id}: total={data.total_amount} "
-            f"principal={data.principal_portion} interest={data.interest_portion} "
-            f"new_balance={loan.current_balance}"
-        )
+        logger.info(f"Payment {txn.id} recorded for loan {loan.id}")
 
         return LoanPaymentResponse(
             transaction_id=txn.id,
@@ -469,10 +465,7 @@ class LoanService:
         await self._txns.refresh(txn)
         await self._loans.refresh(loan)
 
-        logger.info(
-            f"Payment {transaction_id} updated for loan {loan_id}: "
-            f"delta_principal={delta} new_balance={loan.current_balance}"
-        )
+        logger.info(f"Payment {transaction_id} updated for loan {loan_id}")
 
         return _payment_record(txn)
 
@@ -503,10 +496,7 @@ class LoanService:
 
         await self.session.commit()
 
-        logger.info(
-            f"Payment {transaction_id} deleted for loan {loan_id}: "
-            f"restored +{principal}, new_balance={loan.current_balance}"
-        )
+        logger.info(f"Payment {transaction_id} deleted for loan {loan_id}")
 
     # ── Summary (for dashboard Step 3) ───────────────────────────────────────
 

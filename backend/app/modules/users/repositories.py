@@ -62,12 +62,12 @@ class UserRepository:
             await self.session.commit()
             await self.session.refresh(user)
             
-            logger.info(f"Created new user: {user.email}")
+            logger.info(f"Created new user: {user.id}")
             return user
             
         except IntegrityError as e:
             await self.session.rollback()
-            logger.warning(f"Failed to create user - email exists: {user_data.get('email')}")
+            logger.warning("Failed to create user - email exists")
             raise ValueError("Email address already registered")
         except Exception as e:
             await self.session.rollback()

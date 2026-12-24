@@ -98,6 +98,12 @@ class RateLimitException(AspiroException):
 
 # Portfolio-specific exceptions
 # Exception Handlers
+def _loggable(status_code: int, text: object) -> str:
+    """Most 4xx messages are written to the user and can quote their balance or
+    shares, so they stay out. A refused sign-in or a 5xx says only why."""
+    return f" - {text}" if status_code in (401, 403) or status_code >= 500 else ""
+
+
 async def aspiro_exception_handler(
     request: Request, exc: AspiroException
 ) -> JSONResponse:
@@ -111,7 +117,7 @@ async def aspiro_exception_handler(
     )
 
     log_level(
-        f"AspiroException: {exc.error_code} - {exc.message}",
+        f"AspiroException: {exc.error_code}{_loggable(exc.status_code, exc.message)}",
         extra={
             "error_code": exc.error_code,
             "status_code": exc.status_code,
@@ -140,10 +146,9 @@ async def http_exception_handler(request: Request, exc: HTTPException) -> JSONRe
     """Handler for FastAPI HTTP exceptions"""
 
     logger.warning(
-        f"HTTPException: {exc.status_code} - {exc.detail}",
+        f"HTTPException: {exc.status_code}{_loggable(exc.status_code, exc.detail)}",
         extra={
             "status_code": exc.status_code,
-            "detail": exc.detail,
             "path": request.url.path,
             "method": request.method,
         },

@@ -325,7 +325,7 @@ async def get_dashboard_stats(
             # Surface the failure instead of rendering all-zero balances;
             # the frontend retries 5xx once and has dashboard/error.tsx.
             logger.exception(
-                f"❌ Error fetching real dashboard stats for user {current_user.email}"
+                f"❌ Error fetching real dashboard stats for user {current_user.id}"
             )
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,

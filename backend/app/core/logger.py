@@ -8,6 +8,7 @@ request tracing, and environment-specific configurations.
 import json
 import logging
 import logging.config
+import re
 from datetime import datetime
 
 from .config import get_settings
@@ -19,6 +20,14 @@ settings = get_settings()
 REQUEST_FIELDS = ("method", "path", "status_code", "error_code", "exception_type")
 
 
+# Postgres quotes the offending values here: "Key (email)=(...)", "Failing row contains (...)".
+_PG_DETAIL = re.compile(r"DETAIL:.*?(?=\n\[SQL|\nHINT:|\n\n|\Z)", re.DOTALL)
+
+
+def _without_row_values(text: str) -> str:
+    return _PG_DETAIL.sub("DETAIL: (hidden)", text)
+
+
 class JSONFormatter(logging.Formatter):
     """Custom JSON formatter for structured logging."""
 
@@ -28,7 +37,7 @@ class JSONFormatter(logging.Formatter):
             "timestamp": datetime.fromtimestamp(record.created).isoformat(),
             "level": record.levelname,
             "logger": record.name,
-            "message": record.getMessage(),
+            "message": _without_row_values(record.getMessage()),
             "module": record.module,
             "function": record.funcName,
             "line": record.lineno,
@@ -53,7 +62,7 @@ class JSONFormatter(logging.Formatter):
 
         # Add exception info if present
         if record.exc_info:
-            log_entry["exception"] = self.formatException(record.exc_info)
+            log_entry["exception"] = _without_row_values(self.formatException(record.exc_info))
 
         return json.dumps(log_entry, ensure_ascii=False)
 

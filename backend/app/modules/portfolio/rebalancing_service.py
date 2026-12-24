@@ -38,11 +38,11 @@ def safe_decimal(value: any, default: Decimal = Decimal("0")) -> Decimal:
     try:
         dec_value = Decimal(str(value)) if not isinstance(value, Decimal) else value
         if not dec_value.is_finite():
-            logger.warning(f"Non-finite Decimal value detected: {value}, using default: {default}")
+            logger.warning(f"Non-finite Decimal value detected, using default: {default}")
             return default
         return dec_value
     except (ValueError, TypeError, Exception) as e:
-        logger.warning(f"Invalid Decimal conversion for value {value}: {e}, using default: {default}")
+        logger.warning(f"Invalid Decimal conversion ({type(e).__name__}), using default: {default}")
         return default
 
 
@@ -60,11 +60,11 @@ def safe_decimal_division(numerator: Decimal, denominator: Decimal, default: Dec
     try:
         result = numerator / denominator
         if not result.is_finite():
-            logger.warning(f"Division resulted in non-finite value: {numerator}/{denominator}, using default: {default}")
+            logger.warning(f"Division resulted in non-finite value, using default: {default}")
             return default
         return result
     except Exception as e:
-        logger.warning(f"Division error {numerator}/{denominator}: {e}, using default: {default}")
+        logger.warning(f"Division error ({type(e).__name__}), using default: {default}")
         return default
 
 
@@ -181,8 +181,6 @@ class RebalancingService:
                  "target_percentage": Decimal("0"), "deviation_threshold": Decimal("5.0")}
                 for key, b in buckets.items() if key not in target_symbols
             ]
-
-        logger.info(f"Total portfolio value: {total_value}, buckets: {list(buckets)}")
 
         # Calculate current allocations and deviations
         allocations: List[CurrentAssetAllocation] = []
