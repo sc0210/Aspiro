@@ -331,11 +331,13 @@ class TransactionRepository:
 
         if filters.merchant_name:
             conditions.append(
-                Transaction.merchant_name.ilike(f"%{filters.merchant_name}%")
+                Transaction.merchant_name.icontains(filters.merchant_name, autoescape=True)
             )
 
         if filters.location:
-            conditions.append(Transaction.location.ilike(f"%{filters.location}%"))
+            conditions.append(
+                Transaction.location.icontains(filters.location, autoescape=True)
+            )
 
         if filters.tags:
             # Check if any of the provided tags exist in the transaction's tags
@@ -357,18 +359,22 @@ class TransactionRepository:
                 conditions.append(Transaction.recurring_transaction_id.is_(None))
 
         if filters.search:
-            search_term = f"%{filters.search}%"
+            # autoescape: a typed % or _ is matched literally, not as a
+            # wildcard (searching "_" used to return every row).
+            def matches(col):
+                return col.icontains(filters.search, autoescape=True)
+
             # Mirrors the fields the old client-side search covered (category
             # name, payment method, tags, amount) so switching to server-side
             # search doesn't silently drop matches the user could find before.
             search_conditions = [
-                Transaction.description.ilike(search_term),
-                Transaction.merchant_name.ilike(search_term),
-                Transaction.notes.ilike(search_term),
-                Transaction.subcategory.ilike(search_term),
-                Transaction.location.ilike(search_term),
-                cast(Transaction.payment_method, String).ilike(search_term),
-                cast(Transaction.tags, String).ilike(search_term),
+                matches(Transaction.description),
+                matches(Transaction.merchant_name),
+                matches(Transaction.notes),
+                matches(Transaction.subcategory),
+                matches(Transaction.location),
+                matches(cast(Transaction.payment_method, String)),
+                matches(cast(Transaction.tags, String)),
                 # correlate(Transaction) pins the correlation to the outer
                 # transactions row only. Without it, a caller whose own FROM
                 # already joins transaction_categories (the page-stats category
@@ -380,7 +386,7 @@ class TransactionRepository:
                     select(TransactionCategory.id)
                     .where(
                         TransactionCategory.id == Transaction.category_id,
-                        TransactionCategory.name.ilike(search_term),
+                        matches(TransactionCategory.name),
                     )
                     .correlate(Transaction)
                 ),

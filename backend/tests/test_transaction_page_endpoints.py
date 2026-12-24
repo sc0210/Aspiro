@@ -107,6 +107,27 @@ class TestStats:
         assert stats(authenticated_client, wallet_type="emergency")["stats"]["transaction_count"] == 1
         assert stats(authenticated_client, search="ramen")["stats"]["transaction_count"] == 1
 
+    @pytest.mark.parametrize("term", ["%", "_", "__"])
+    async def test_search_wildcard_characters_match_literally(self, authenticated_client, ledger, term):
+        # No row holds a % or _; as raw LIKE wildcards these matched all five.
+        assert stats(authenticated_client, search=term)["stats"]["transaction_count"] == 0
+        r = authenticated_client.get(f"{BASE}/", params={"search": term})
+        assert r.status_code == 200, r.text
+        assert r.json()["transactions"] == []
+
+    async def test_search_finds_a_literal_percent(self, authenticated_client, ledger, async_session, test_user):
+        async_session.add(
+            Transaction(
+                id=uuid.uuid4(), user_id=test_user.id, category_id=ledger["dining"].id,
+                type=TransactionType.EXPENSE, status=TransactionStatus.COMPLETED,
+                amount=Decimal("90"), currency="TWD", description="50% OFF lunch",
+                transaction_date=datetime.now(timezone.utc) - timedelta(days=1),
+                wallet_type=TransactionWalletType.LIFE, is_deleted=False,
+            )
+        )
+        await async_session.commit()
+        assert stats(authenticated_client, search="0% off")["stats"]["transaction_count"] == 1
+
     async def test_type_transfer_matches_both_legs(self, authenticated_client, ledger):
         # The legs are stored as income + expense, never type 'transfer'.
         s = stats(authenticated_client, type="transfer")["stats"]
