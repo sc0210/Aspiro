@@ -43,7 +43,7 @@ function run(overrides: Partial<JobRun>): JobRun {
   };
 }
 
-function health(jobRuns: JobRun[], schedulerEnabled = true): SystemHealth {
+function health(jobRuns: JobRun[] | null, schedulerEnabled = true): SystemHealth {
   return {
     status: 'healthy',
     app: { version: '1.0.0', commit: 'unknown', environment: 'test', uptime_seconds: 1, line_bot_enabled: false },
@@ -96,6 +96,12 @@ describe('SystemHealthPanel scheduled jobs', () => {
   it('says so when nothing has run yet', async () => {
     renderPanel(health([]));
     expect(await screen.findByText(/No runs recorded yet/)).toBeInTheDocument();
+  });
+
+  it('does not pass unreadable runs off as none recorded', async () => {
+    renderPanel(health(null));
+    expect(await screen.findByText(/Couldn't read the job runs/)).toBeInTheDocument();
+    expect(screen.queryByText(/No runs recorded yet/)).not.toBeInTheDocument();
   });
 
   it('hides the section when the scheduler is off', async () => {

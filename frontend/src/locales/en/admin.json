@@ -143,6 +143,7 @@
     },
     "jobRuns": "Scheduled jobs",
     "jobRunsEmpty": "No runs recorded yet. Each job appears here after its first run.",
+    "jobRunsUnread": "Couldn't read the job runs. Check the backend log.",
     "jobOverdue": "Overdue",
     "jobErrorHint": "{{error}} (details in the backend log)",
     "jobStatus": {

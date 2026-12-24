@@ -294,3 +294,76 @@ class TestRemovedEndpoints:
     def test_gone(self, client, seeded, method, path):  # noqa: F811
         resp = client.request(method, path, headers=seeded["admin_headers"])
         assert resp.status_code in (404, 405)
+
+
+class TestChecksThatCouldNotRun:
+    """A check that could not run used to leave the result "healthy", and an
+    unreadable job table looked like a new install with no runs yet."""
+
+    @staticmethod
+    def _service(session, monkeypatch, scheduler_status="healthy"):
+        from app.modules.admin.services import AdminMonitoringService
+
+        service = AdminMonitoringService(session)
+
+        async def scheduler_health(_enabled):
+            return {"status": scheduler_status, "enabled": True, "running": True, "jobs": []}
+
+        # The real lock check reads pg_locks, which the SQLite test DB lacks.
+        monkeypatch.setattr(service, "_scheduler_health", scheduler_health)
+        return service
+
+    @staticmethod
+    def _fail_queries_on(session, monkeypatch, table):
+        execute = session.execute
+
+        async def failing_execute(statement, *args, **kwargs):
+            if table in str(statement):
+                raise RuntimeError("query failed")
+            return await execute(statement, *args, **kwargs)
+
+        monkeypatch.setattr(session, "execute", failing_execute)
+
+    @pytest.mark.asyncio
+    async def test_all_checks_passing_is_healthy(self, async_session, monkeypatch):
+        health = await self._service(async_session, monkeypatch).get_system_health()
+
+        assert health["status"] == "healthy"
+        assert health["job_runs"] == []
+
+    @pytest.mark.asyncio
+    async def test_unknown_scheduler_degrades(self, async_session, monkeypatch):
+        service = self._service(async_session, monkeypatch, scheduler_status="unknown")
+
+        assert (await service.get_system_health())["status"] == "degraded"
+
+    @pytest.mark.asyncio
+    async def test_unreadable_job_runs_are_not_an_empty_list(self, async_session, monkeypatch):
+        service = self._service(async_session, monkeypatch)
+        self._fail_queries_on(async_session, monkeypatch, "system_settings")
+        rollbacks = []
+        rollback = async_session.rollback
+
+        async def counting_rollback():
+            rollbacks.append(1)
+            await rollback()
+
+        monkeypatch.setattr(async_session, "rollback", counting_rollback)
+
+        health = await service.get_system_health()
+
+        assert health["job_runs"] is None
+        assert health["status"] == "degraded"
+        assert rollbacks, "a failed check must clear the transaction for the next one"
+        # The checks after it still ran.
+        assert health["data_freshness"]["historical_prices"]["status"] == "empty"
+
+    @pytest.mark.asyncio
+    async def test_unknown_feed_degrades(self, async_session, monkeypatch):
+        service = self._service(async_session, monkeypatch)
+        self._fail_queries_on(async_session, monkeypatch, "currency_rates")
+
+        health = await service.get_system_health()
+
+        assert health["data_freshness"]["fx_rates"]["status"] == "unknown"
+        assert health["status"] == "degraded"

@@ -143,6 +143,7 @@
     },
     "jobRuns": "排程工作",
     "jobRunsEmpty": "尚無執行紀錄。每項工作首次執行後會顯示在這裡。",
+    "jobRunsUnread": "無法讀取執行紀錄，請查看後端日誌。",
     "jobOverdue": "逾時未執行",
     "jobErrorHint": "{{error}}（詳見後端日誌）",
     "jobStatus": {

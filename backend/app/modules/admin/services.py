@@ -373,6 +373,7 @@ class AdminMonitoringService:
         scheduler lock, each job's last recorded run, and how old the daily price
         and FX feeds are. Failures are logged, not
         returned, so driver messages (hosts, DSN fragments) stay out of the page.
+        A check that could not run degrades the result: unread is not healthy.
         """
         settings = get_settings()
 
@@ -386,6 +387,7 @@ class AdminMonitoringService:
             }
         except Exception:
             logger.warning("admin health: database check failed", exc_info=True)
+            await self._rollback_failed_check()
             database = {"status": "unhealthy"}
         if database["status"] == "healthy":
             # Informational only: the round trip above is what decides health.
@@ -396,6 +398,7 @@ class AdminMonitoringService:
                 database["size_mb"] = round(await self._get_database_size(), 1)
             except Exception:
                 logger.warning("admin health: database version check failed", exc_info=True)
+                await self._rollback_failed_check()
 
         scheduler = await self._scheduler_health(settings.ENABLE_SCHEDULER)
         job_runs = await self._job_runs() if settings.ENABLE_SCHEDULER else []
@@ -404,8 +407,9 @@ class AdminMonitoringService:
         if database["status"] != "healthy":
             overall = "unhealthy"
         elif (
-            scheduler["status"] == "unhealthy"
-            or any(f["status"] == "stale" for f in feeds.values())
+            scheduler["status"] in ("unhealthy", "unknown")
+            or job_runs is None
+            or any(f["status"] in ("stale", "unknown") for f in feeds.values())
             or any(j["status"] == "failed" or j["overdue"] for j in job_runs)
         ):
             overall = "degraded"
@@ -427,6 +431,18 @@ class AdminMonitoringService:
             "data_freshness": feeds,
             "timestamp": datetime.now(timezone.utc).isoformat(),
         }
+
+    async def _rollback_failed_check(self) -> None:
+        """Clear a failed check's statement so the checks after it still run.
+
+        On Postgres one failed statement aborts the transaction, and every later
+        query in it would fail too and read as "unknown" for an unrelated reason.
+        The session is read-only here, so rolling back loses nothing.
+        """
+        try:
+            await self.session.rollback()
+        except Exception:
+            logger.warning("admin health: rollback after a failed check failed", exc_info=True)
 
     async def _scheduler_health(self, enabled: bool) -> Dict[str, Any]:
         """Whether any worker holds the scheduler lock.
@@ -451,6 +467,7 @@ class AdminMonitoringService:
             ).scalar()
         except Exception:
             logger.warning("admin health: scheduler lock check failed", exc_info=True)
+            await self._rollback_failed_check()
             return {"status": "unknown", "enabled": True, "running": False, "jobs": []}
 
         # Job details only exist in the worker that owns the scheduler.
@@ -462,11 +479,12 @@ class AdminMonitoringService:
             "jobs": local["jobs"] if local["running"] else [],
         }
 
-    async def _job_runs(self) -> List[Dict[str, Any]]:
+    async def _job_runs(self) -> Optional[List[Dict[str, Any]]]:
         """Each scheduled job's last recorded run (written by run_tracked_job).
 
         A job that has never run has no row, so a new install lists nothing until
-        the first runs land.
+        the first runs land. None means the runs could not be read, which must not
+        look like that empty list.
         """
         try:
             rows = (
@@ -478,7 +496,8 @@ class AdminMonitoringService:
             ).all()
         except Exception:
             logger.warning("admin health: job run check failed", exc_info=True)
-            return []
+            await self._rollback_failed_check()
+            return None
 
         now = datetime.now(timezone.utc)
         runs = []
@@ -516,6 +535,7 @@ class AdminMonitoringService:
                 latest = (await self.session.execute(select(latest_expr))).scalar()
             except Exception:
                 logger.warning("admin health: %s freshness check failed", name, exc_info=True)
+                await self._rollback_failed_check()
                 feeds[name] = {"status": "unknown", "latest": None, "age_days": None}
                 continue
             if latest is None:
