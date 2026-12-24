@@ -113,6 +113,13 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         logger.warning(f"Database initialization skipped: {e}")
 
+    # yfinance brings in pandas: 0.6 s of import. Left to its first use, that is
+    # inside a price refresh, where it froze every request on this worker.
+    try:
+        import yfinance  # noqa: F401
+    except Exception as e:
+        logger.warning(f"yfinance not loaded, price refreshes will fail: {e}")
+
     # Start background scheduler for price updates.
     # Gated by ENABLE_SCHEDULER, on by default: the dev stack and the self-hosted
     # stack (docker-compose.pi.yml) both run it. docker-compose.prodlocal.yml turns

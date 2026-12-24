@@ -60,8 +60,8 @@ x-logging: &default-logging
     max-file: "3"
 
 # mem_limit on every service, sized for an 8 GB host so that one runaway process is
-# killed alone instead of taking the box down: postgres 1g, backend 2g (3 workers idle
-# near 100 MB together, but a FinLab refresh loads ~100 MB tables and once OOM'd a
+# killed alone instead of taking the box down: postgres 1g, backend 2g (3 workers hold
+# about 500 MB together with pandas loaded, but a FinLab refresh loads ~100 MB tables and once OOM'd a
 # 512 MB host), migrate 1g, frontend 768m, caddy, cloudflared and tailscale 256m each
 # (all idle under 30 MB). That is about 4.5 GB, leaving the rest for the OS, Postgres's
 # page cache and `aspiro update` image builds, which run outside these limits.
