@@ -119,3 +119,34 @@ async def test_finance_report_email_is_off_until_turned_on(authenticated_client)
     assert data_of(authenticated_client.patch(f"{BASE}/preferences", json={"finance_report_email": True}))[
         "finance_report_email"] is True
     assert data_of(authenticated_client.get(f"{BASE}/preferences"))["finance_report_email"] is True
+
+
+async def test_total_counts_past_the_page(authenticated_client, async_session, test_user):
+    for i in range(3):
+        async_session.add(note(test_user.id, title=f"n{i}"))
+    await async_session.commit()
+
+    meta = authenticated_client.get(f"{BASE}/?limit=2").json()["meta"]
+    assert meta["total"] == 3 and meta["has_next"] is True
+
+
+async def test_a_failed_count_raises_instead_of_reading_as_the_page(async_session, test_user):
+    # It answered with the page length, so a page of 20 read as all there is.
+    from sqlalchemy.exc import OperationalError
+
+    from app.modules.notifications.repositories import NotificationRepository
+
+    async_session.add(note(test_user.id))
+    await async_session.flush()
+    repo = NotificationRepository(async_session)
+    real_execute, calls = async_session.execute, []
+
+    async def count_fails(stmt, *args, **kwargs):
+        calls.append(stmt)
+        if len(calls) == 2:  # the page, then the count
+            raise OperationalError("SELECT count(*)", {}, Exception("connection lost"))
+        return await real_execute(stmt, *args, **kwargs)
+
+    async_session.execute = count_fails
+    with pytest.raises(OperationalError):
+        await repo.list_for_user(test_user.id)
