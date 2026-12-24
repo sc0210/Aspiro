@@ -99,9 +99,9 @@ class RateLimitException(AspiroException):
 # Portfolio-specific exceptions
 # Exception Handlers
 def _loggable(status_code: int, text: object) -> str:
-    """A 4xx message is written to the user and can quote their balance or shares;
-    the status and path say enough in a log. A 5xx message describes our fault."""
-    return f" - {text}" if status_code >= 500 else ""
+    """Most 4xx messages are written to the user and can quote their balance or
+    shares, so they stay out. A refused sign-in or a 5xx says only why."""
+    return f" - {text}" if status_code in (401, 403) or status_code >= 500 else ""
 
 
 async def aspiro_exception_handler(

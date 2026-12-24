@@ -5,9 +5,9 @@ from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
 import pytest
+from fastapi import HTTPException, Request
 
-from app.core import database
-from app.core.exceptions import _loggable
+from app.core import database, exceptions
 from app.core.logger import JSONFormatter
 
 
@@ -38,6 +38,12 @@ def test_database_errors_are_logged_without_row_values():
     assert "[SQL: INSERT INTO users" in out
 
 
-@pytest.mark.parametrize("status_code, logged", [(400, False), (500, True)])
-def test_only_server_error_messages_are_logged(status_code, logged):
-    assert ("120 shares" in _loggable(status_code, "You have 120 shares")) is logged
+@pytest.mark.asyncio
+@pytest.mark.parametrize("status_code, logged", [(400, False), (403, True), (500, True)])
+async def test_only_messages_without_user_figures_are_logged(status_code, logged, monkeypatch):
+    lines = []
+    monkeypatch.setattr(exceptions.logger, "warning", lambda msg, **kw: lines.append(f"{msg} {kw}"))
+    request = Request({"type": "http", "method": "POST", "path": "/sell", "headers": []})
+    await exceptions.http_exception_handler(request, HTTPException(status_code, "the message"))
+    assert "/sell" in lines[0]
+    assert ("the message" in lines[0]) is logged

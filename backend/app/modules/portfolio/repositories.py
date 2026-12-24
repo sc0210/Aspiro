@@ -554,7 +554,7 @@ class HoldingRepository:
                 else:
                     # No lot with matching date found - create new lot
                     logger.info(
-                        f"No existing lot with that purchase date, creating new lot"
+                        "No existing lot with that purchase date, creating new lot"
                     )
             elif aggregate:
                 # No purchase date specified - check most recent lot
@@ -569,7 +569,7 @@ class HoldingRepository:
 
             if not aggregate:
                 logger.info(
-                    f"Creating new lot: aggregate=False (CSV import mode)"
+                    "Creating new lot: aggregate=False (CSV import mode)"
                 )
                 existing = None  # Force creation of new lot
 
