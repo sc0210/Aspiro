@@ -600,16 +600,11 @@ class DashboardService:
                 "total_gain_loss_percentage": total_gain_loss_percentage,
                 "top_performers": top_performers,
             }
-        except Exception as e:
-            logger.error(f"Error fetching portfolio summary: {str(e)}")
-            logger.exception(e)
-            return {
-                "total_value": Decimal("0"),
-                "total_gain_loss": Decimal("0"),
-                "day_change": Decimal("0"),
-                "total_gain_loss_percentage": 0.0,
-                "top_performers": [],
-            }
+        except Exception:
+            # Propagate, as get_dashboard_stats does: zeros here put a flat day
+            # and a 0% return on the dashboard as though they were real.
+            logger.exception(f"Error fetching portfolio summary for user {user_id}")
+            raise
 
     async def get_historical_trends(
         self,
@@ -928,20 +923,11 @@ class DashboardService:
             )
             return response
 
-        except Exception as e:
-            logger.error(
-                f"Error fetching historical trends for user {user_id}: {str(e)}"
-            )
-            logger.exception(e)
-            # Return empty response on error
-            return HistoricalTrendResponse(
-                data_points=[],
-                period=period.value,
-                start_date=start_date,
-                end_date=end_date,
-                currency="TWD",
-                last_updated=datetime.now(timezone.utc),
-            )
+        except Exception:
+            # Propagate so the router answers 500: an empty series read as
+            # "no history yet" and hid the chart's failure state.
+            logger.exception(f"Error fetching historical trends for user {user_id}")
+            raise
 
     async def get_wallet_trends(
         self,
@@ -1383,15 +1369,8 @@ class DashboardService:
             )
             return response
 
-        except Exception as e:
-            logger.error(f"Error fetching wallet trends for user {user_id}: {str(e)}")
-            logger.exception(e)
-            # Return empty response on error
-            return WalletTrendResponse(
-                data_points=[],
-                period=period.value,
-                start_date=start_date,
-                end_date=end_date,
-                currency="TWD",
-                last_updated=datetime.now(timezone.utc),
-            )
+        except Exception:
+            # Propagate so the router answers 500 and peer comparison can leave
+            # this peer out: an empty series read as "no history yet".
+            logger.exception(f"Error fetching wallet trends for user {user_id}")
+            raise
