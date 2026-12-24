@@ -542,9 +542,16 @@ class UserService:
                     detail="Invalid or expired reset token"
                 )
 
-            success = await self.user_repo.update_user_password(
-                verification_token.user_id, reset_data.new_password
-            )
+            # Sign every session out before the password changes, so a failure
+            # never leaves a new password with the old sessions still live.
+            try:
+                await self.refresh_token_repo.revoke_user_tokens(verification_token.user_id)
+                success = await self.user_repo.update_user_password(
+                    verification_token.user_id, reset_data.new_password
+                )
+            except Exception as e:
+                logger.error(f"Error resetting password: {type(e).__name__}")
+                success = False
             if not success:
                 # The link is spent by now, so say what to do next.
                 raise HTTPException(
@@ -552,13 +559,8 @@ class UserService:
                     detail="Failed to reset password. Please request a new reset link.",
                 )
 
-            if success:
-                # Revoke all refresh tokens
-                await self.refresh_token_repo.revoke_user_tokens(verification_token.user_id)
-                
-                logger.info(f"Password reset for user: {verification_token.user_id}")
-            
-            return success
+            logger.info(f"Password reset for user: {verification_token.user_id}")
+            return True
             
         except HTTPException:
             raise

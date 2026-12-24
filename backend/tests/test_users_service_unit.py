@@ -335,6 +335,26 @@ class TestRefreshToken:
         svc.refresh_token_repo.revoke_refresh_token.assert_awaited_once_with("old-refresh-token")
 
     @pytest.mark.asyncio
+    async def test_failed_revoke_issues_no_new_token(self):
+        mock_user = make_mock_user()
+        stored_token = MagicMock(is_active=True, is_expired=False, user_id=mock_user.id)
+
+        svc = make_service()
+        svc.refresh_token_repo.get_refresh_token = AsyncMock(return_value=stored_token)
+        svc.refresh_token_repo.revoke_refresh_token = AsyncMock(side_effect=Exception("DB error"))
+        svc.refresh_token_repo.create_refresh_token = AsyncMock()
+        svc.user_repo.get_user_by_id = AsyncMock(return_value=mock_user)
+
+        with patch("app.modules.users.services.jwt_manager") as mock_jm:
+            mock_jm.verify_token.return_value = {"sub": str(mock_user.id)}
+            with pytest.raises(HTTPException) as exc:
+                await svc.refresh_token(TokenRefreshRequest(refresh_token="old-refresh-token"))
+
+        # 500, not 401: the frontend keeps the session through an outage.
+        assert exc.value.status_code == 500
+        svc.refresh_token_repo.create_refresh_token.assert_not_awaited()
+
+    @pytest.mark.asyncio
     async def test_refresh_invalid_jwt_raises_401(self):
         svc = make_service()
 
@@ -603,6 +623,48 @@ class TestResetPassword:
         assert result is True
         svc.email_verification_repo.use_verification_token.assert_awaited_once()
         svc.refresh_token_repo.revoke_user_tokens.assert_awaited_once()
+
+    @pytest.mark.asyncio
+    async def test_sessions_are_revoked_before_the_password_changes(self):
+        mock_token = MagicMock(is_used=False, is_expired=False, user_id=uuid4())
+        calls = []
+
+        svc = make_service()
+        svc.email_verification_repo.get_verification_token = AsyncMock(return_value=mock_token)
+        svc.email_verification_repo.use_verification_token = AsyncMock()
+        svc.refresh_token_repo.revoke_user_tokens = AsyncMock(side_effect=lambda *_: calls.append("revoke"))
+        svc.user_repo.update_user_password = AsyncMock(side_effect=lambda *_: calls.append("password") or True)
+
+        with patch("app.modules.users.services.password_validator") as mock_pv:
+            mock_pv.validate_password_strength.return_value = {"is_valid": True, "feedback": []}
+            await svc.reset_password(
+                ResetPasswordRequest(token="t", new_password="NewPass456!", confirm_password="NewPass456!")
+            )
+
+        assert calls == ["revoke", "password"]
+
+    @pytest.mark.asyncio
+    async def test_failed_revoke_keeps_the_old_password(self):
+        # Changed with the revoke failed, the reset reported success while every
+        # old session (perhaps the one the reset was meant to end) stayed live.
+        mock_token = MagicMock(is_used=False, is_expired=False, user_id=uuid4())
+
+        svc = make_service()
+        svc.email_verification_repo.get_verification_token = AsyncMock(return_value=mock_token)
+        svc.email_verification_repo.use_verification_token = AsyncMock()
+        svc.refresh_token_repo.revoke_user_tokens = AsyncMock(side_effect=Exception("DB error"))
+        svc.user_repo.update_user_password = AsyncMock(return_value=True)
+
+        with patch("app.modules.users.services.password_validator") as mock_pv:
+            mock_pv.validate_password_strength.return_value = {"is_valid": True, "feedback": []}
+            with pytest.raises(HTTPException) as exc:
+                await svc.reset_password(
+                    ResetPasswordRequest(token="t", new_password="NewPass456!", confirm_password="NewPass456!")
+                )
+
+        assert exc.value.status_code == 500
+        assert "new reset link" in exc.value.detail
+        svc.user_repo.update_user_password.assert_not_awaited()
 
     @pytest.mark.asyncio
     async def test_reset_password_invalid_token_raises_400(self):
