@@ -8,6 +8,7 @@
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MobileReview } from '@/components/review/MobileReview';
+import { useReviewTopTransactions } from '@/hooks/useReviewTopTransactions';
 import { buildMonthReview, monthRange } from '@/lib/review';
 
 const review = buildMonthReview(
@@ -16,8 +17,10 @@ const review = buildMonthReview(
     undefined,
 );
 
+jest.mock('@/hooks/useReviewTopTransactions', () => ({ useReviewTopTransactions: jest.fn() }));
+let mockLoading = false;
 jest.mock('@/hooks/useMonthReview', () => ({
-    useMonthReview: () => ({ review, context: undefined, contextLoading: false, contextError: false, isLoading: false, isError: false }),
+    useMonthReview: () => ({ review, context: undefined, contextLoading: false, contextError: false, isLoading: mockLoading, isError: false }),
 }));
 jest.mock('@/hooks/useAppMode', () => ({ useAppMode: () => ({ isAuthenticated: false, isDemo: true, isLoading: false }) }));
 jest.mock('@/components/layout/DashboardLayout', () => ({
@@ -55,4 +58,12 @@ it('shows the spending side first, and the income side on the switch', () => {
     expect(screen.getByText('biggest income')).toBeInTheDocument();
     expect(screen.queryByText('where it went')).not.toBeInTheDocument();
     expect(screen.getByText('the year around it')).toBeInTheDocument();
+});
+
+it('asks for the biggest rows while the month is still loading', () => {
+    mockLoading = true;
+    render(<MobileReview />);
+
+    expect(screen.queryByText('biggest expense')).not.toBeInTheDocument();
+    expect(useReviewTopTransactions).toHaveBeenCalledWith(review.range);
 });

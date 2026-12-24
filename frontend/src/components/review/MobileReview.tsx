@@ -10,6 +10,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { BiggerScreenHint } from '@/components/dashboard/BiggerScreenHint';
 import { useAppMode } from '@/hooks/useAppMode';
 import { useMonthReview } from '@/hooks/useMonthReview';
+import { useReviewTopTransactions } from '@/hooks/useReviewTopTransactions';
 import { defaultReviewMonth } from '@/lib/review';
 import { MonthPicker } from '@/components/review/MonthPicker';
 import { ReviewHero } from '@/components/review/ReviewHero';
@@ -34,6 +35,8 @@ export function MobileReview() {
     const router = useRouter();
     const [monthKey, setMonthKey] = useState(() => defaultReviewMonth());
     const { review, context, contextLoading, contextError, isLoading, isError } = useMonthReview(monthKey);
+    // For TopTransactionsCard, which mounts after the month has loaded: ask now, not then.
+    useReviewTopTransactions(review.range);
     const [side, setSide] = useState<'expense' | 'income'>('expense');
 
     useEffect(() => {
