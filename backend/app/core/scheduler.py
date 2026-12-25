@@ -25,7 +25,8 @@ from app.modules.portfolio.price_update_service import PriceUpdateService
 from app.modules.portfolio.historical_price_service import HistoricalPriceService
 from app.modules.portfolio.models import PortfolioHolding
 from app.modules.users.models import User
-from app.modules.portfolio.market_data_service import holding_price_market, resolve_symbol_market
+from app.modules.portfolio.market_data_service import resolve_symbol_market
+from app.modules.portfolio.symbols import holding_price_market
 
 logger = logging.getLogger(__name__)
 

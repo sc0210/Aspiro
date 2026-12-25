@@ -36,7 +36,7 @@ from .schemas import (
 )
 from .manual_pricing import is_manually_priced
 from .return_calculator import lot_irr
-from .symbols import canonical_symbol, looks_like_stripped_tw_code
+from .symbols import canonical_symbol, holding_price_market, looks_like_stripped_tw_code
 from app.utils.datetime_helpers import (
     business_day_of,
     business_now,
@@ -217,6 +217,14 @@ class PortfolioService:
 
         goal_id = getattr(holding_data, "goal_id", None)
 
+        price_market = holding_price_market(holding_data.market or "US", holding_data.type)
+        feed_priced = (
+            holding_data.type.lower() not in PortfolioSettings.SKIP_PRICE_FETCH_TYPES
+            and not is_manually_priced(
+                holding_data.symbol, holding_data.type, holding_data.currency
+            )
+        )
+
         # Create holding data
         holding_create_data = {
             "portfolio_id": portfolio.id,
@@ -243,11 +251,7 @@ class PortfolioService:
             # Priced at what was paid, not quoted: no freshness stamp for a lot a
             # feed prices, so every price gate treats it as due until the first
             # real quote. A manually priced lot's price is the user's own.
-            "last_price_update_at": (
-                utc_now()
-                if holding_data.type.lower() in PortfolioSettings.SKIP_PRICE_FETCH_TYPES
-                else None
-            ),
+            "last_price_update_at": None if feed_priced else utc_now(),
             "item_metadata": {},
             "goal_id": goal_id,
         }
@@ -316,7 +320,7 @@ class PortfolioService:
         # what every other holder of the symbol shows, and a new lot otherwise sat
         # at its purchase price until a fetch. Same transaction as the buy.
         needs_fetch = True
-        if holding_data.type.lower() not in PortfolioSettings.SKIP_PRICE_FETCH_TYPES:
+        if feed_priced:
             from app.modules.portfolio.price_update_service import PriceUpdateService
 
             price_service = PriceUpdateService(self.session)
@@ -341,8 +345,8 @@ class PortfolioService:
 
         # Fetch real current price from market data service in background, unless
         # the shared quote just priced the lot and is still fresh.
-        # Skip for crypto and cash - these are manually updated
-        if needs_fetch and holding_data.type.lower() not in PortfolioSettings.SKIP_PRICE_FETCH_TYPES:
+        # Skip for manually priced lots.
+        if needs_fetch and feed_priced:
             # Use background task for external API call to avoid blocking the request
             from app.core.background_tasks import run_in_background
 
@@ -365,7 +369,7 @@ class PortfolioService:
                     current_price = await asyncio.wait_for(
                         market_data_service.get_current_price(
                             symbol=holding_data.symbol,
-                            market=holding_create_data["market"],
+                            market=price_market,
                         ),
                         timeout=PortfolioSettings.PRICE_UPDATE_TIMEOUT_SECONDS,
                     )
@@ -384,7 +388,7 @@ class PortfolioService:
                             )
 
                             previous_close = await market_data_service.get_previous_close(
-                                holding_data.symbol, holding_create_data["market"]
+                                holding_data.symbol, price_market
                             )
                             # Stored as the shared quote too, for every holder.
                             await PriceUpdateService(bg_session).apply_quote(
@@ -392,7 +396,7 @@ class PortfolioService:
                                 current_price,
                                 previous_close,
                                 utc_now(),
-                                market=holding_create_data["market"],
+                                market=price_market,
                                 currency=holding_data.currency,
                             )
                             bg_holding = await HoldingRepository(bg_session).get_by_id(
@@ -1337,7 +1341,7 @@ class AnalyticsService:
                 usd_unpriced = False
                 for h in holdings:
                     wallet = getattr(h.wallet_type, "value", h.wallet_type)
-                    if str(wallet).lower() != "portfolio" or is_manually_priced(h.symbol, h.type):
+                    if str(wallet).lower() != "portfolio" or is_manually_priced(h.symbol, h.type, h.currency):
                         continue
                     v = float(h.total_value or 0)
                     currency = (h.currency or "TWD").upper()

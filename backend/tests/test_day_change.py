@@ -194,6 +194,34 @@ async def test_resolve_day_change_batches_and_applies_the_rule():
 
 @pytest.mark.unit
 @pytest.mark.asyncio
+async def test_a_crypto_lot_labelled_us_is_not_measured_on_us_sessions():
+    """Priced on a Sunday, it read as Friday's US price, against Thursday's bar.
+    A price nobody refreshed since is stale, and has no "today"."""
+    btc = dict(
+        symbol="BTC-USD", market="US", type="crypto", currency="USD",
+        previous_close=Decimal("75100"),
+        last_price_update_at=datetime(2026, 11, 15, 8, 0, tzinfo=timezone.utc),
+    )
+
+    old = {**btc, "previous_close": None,
+           "last_price_update_at": datetime(2025, 10, 21, 14, 45, tzinfo=timezone.utc)}
+    btc_days = [("2026-11-12", 70000.0), ("2026-11-13", 72000.0), ("2026-11-14", 74000.0)]
+
+    class BtcRepo(FakeRepo):
+        async def get_batch_price_history(self, symbols, start, end):
+            return {"BTC-USD": bars(*btc_days)}
+
+        async def get_market_days(self, start, end):
+            return {"US": days("2026-11-12", "2026-11-13"), "CRYPTO": days(*[d for d, _ in btc_days])}
+
+    with patch.object(day_change, "HistoricalPriceRepository", BtcRepo):
+        fresh, stale = await resolve_day_change(None, [btc, old], date(2026, 11, 15))
+    assert (fresh.previous_close, fresh.price_stale) == (Decimal("74000"), False)
+    assert (stale.previous_close, stale.price_stale) == (None, True)
+
+
+@pytest.mark.unit
+@pytest.mark.asyncio
 async def test_a_failed_history_read_falls_back_to_the_stored_quotes():
     """The dashboard summary dropped to NT$0 when this query raised."""
     FakeRepo.calls, FakeRepo.fail = [], True

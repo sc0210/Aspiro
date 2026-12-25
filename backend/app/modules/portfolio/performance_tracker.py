@@ -54,7 +54,9 @@ class PerformanceTracker:
         # those would read as flat until the day their typed value jumps.
         def measured(lot) -> bool:
             wallet = getattr(lot.wallet_type, "value", lot.wallet_type)
-            return str(wallet).lower() == "portfolio" and not is_manually_priced(lot.symbol, lot.type)
+            return str(wallet).lower() == "portfolio" and not is_manually_priced(
+                lot.symbol, lot.type, lot.currency
+            )
 
         trades, reconciliation = build_trades(lots, ledger, business_day_of, include=measured)
 

@@ -217,7 +217,6 @@
   "edit": "編輯持股",
   "editHoldingFields": {
     "currentPriceWithCurrency": "目前價格 ({{currency}})",
-    "manualPriceHint": "加密貨幣手動輸入價格（自動更新已停用）",
     "purchaseDate": "購買日期"
   },
   "editModal": {

@@ -127,7 +127,6 @@ DEFAULT_FINLAB_WINDOW_DAYS = 400
 # whatever the caller passed. The spellings themselves live in `symbols`, which
 # also decides which one gets stored.
 from .symbols import (
-    CRYPTO_ASSET_TYPES,
     _TW_SUFFIXES,
     is_tw_code,
     to_bare_tw_symbol,
@@ -224,20 +223,6 @@ def finlab_close_is_current(bar_date, now=None) -> bool:
     if settled is None:
         return False
     return bar_date >= settled.astimezone(tz).date()
-
-
-def holding_price_market(market: Optional[str], asset_type: Any) -> Optional[str]:
-    """The market a holding's prices are fetched and stored under.
-
-    A crypto-typed holding is CRYPTO whatever market the user picked. A US label
-    on BTC-USD stored Bitcoin's weekend bars as US sessions, and the US calendar
-    built from those bars made every US stock look two sessions stale on a
-    Monday. Decided by asset type, never by ticker: BTC is also a US-listed fund.
-    """
-    kind = getattr(asset_type, "value", asset_type)
-    if kind and str(kind).strip().lower() in CRYPTO_ASSET_TYPES:
-        return "CRYPTO"
-    return market
 
 
 def resolve_symbol_market(symbol: str, candidate_markets) -> str:

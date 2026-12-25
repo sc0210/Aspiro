@@ -129,13 +129,16 @@ def price_session_date(market: Optional[str], stamp: Optional[datetime]) -> Opti
     """The trading day a price stamped at `stamp` belongs to, in the market's zone.
 
     A price fetched before a day's open (or on a weekend) is the previous
-    session's close, so it belongs to that session. None when unknown.
+    session's close, so it belongs to that session. Crypto's day is the UTC day,
+    as its daily bars are. None when unknown.
     """
     key = session_market(market)
-    if stamp is None or key not in _OPENS:
+    if stamp is None or key not in _OPENS.keys() | _ALWAYS_OPEN:
         return None
     if stamp.tzinfo is None:
         stamp = stamp.replace(tzinfo=timezone.utc)
+    if key in _ALWAYS_OPEN:
+        return stamp.astimezone(timezone.utc).date()
     tz, _ = _SESSIONS[key]
     local = stamp.astimezone(tz)
     day = local.date()

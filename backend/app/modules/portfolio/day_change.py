@@ -29,7 +29,7 @@ from app.utils.market_sessions import price_session_date, session_market
 
 from .historical_price_repository import HistoricalPriceRepository
 from .manual_pricing import is_manually_priced
-from .symbols import symbol_lookup_variants
+from .symbols import holding_price_market, symbol_lookup_variants
 
 logger = logging.getLogger(__name__)
 
@@ -209,9 +209,12 @@ async def resolve_day_change(
     bases = []
     for h, vs in zip(holdings, variants):
         holding_type = _get(h, "type")
-        manual = is_manually_priced(_get(h, "symbol"), getattr(holding_type, "value", holding_type))
-        session_day = price_session_date(_get(h, "market"), _get(h, "last_price_update_at"))
-        market_days = days_by_market.get(session_market(_get(h, "market")))
+        manual = is_manually_priced(
+            _get(h, "symbol"), getattr(holding_type, "value", holding_type), _get(h, "currency")
+        )
+        market = holding_price_market(_get(h, "market"), holding_type)
+        session_day = price_session_date(market, _get(h, "last_price_update_at"))
+        market_days = days_by_market.get(session_market(market))
         bases.append(DayChangeBase(
             previous_close=choose_previous_close(
                 _get(h, "previous_close"), freshest_series(prices_by_symbol, vs),

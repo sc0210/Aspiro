@@ -169,7 +169,7 @@ async def _seed_lots(session, lots, *, user_id=None):
             id=uuid.uuid4(), portfolio_id=portfolio.id, user_id=user_id,
             symbol=lot["symbol"], name=lot["symbol"], quantity=qty, average_cost=avg,
             current_price=price, previous_close=lot.get("prev"),
-            currency="TWD", market=lot.get("market", "TW"), type=lot.get("type", "stock"),
+            currency=lot.get("currency", "TWD"), market=lot.get("market", "TW"), type=lot.get("type", "stock"),
             exchange="X", total_cost=qty * avg, total_value=qty * price,
             purchase_date=date(2026, 9, 1), is_active=True,
             last_price_update_at=lot.get("stamp"),
@@ -304,6 +304,42 @@ class TestPerUserRefresh:
             stats = await service.update_portfolio_prices(user_id, force=True)
         assert fetch.call_count == 0
         assert stats["total"] == 0 and stats["skipped"] == 1
+
+    @pytest.mark.asyncio
+    async def test_a_gain_past_the_column_is_capped(self, async_session):
+        """Postgres refused the whole UPDATE, so no holder of the symbol got a price.
+        SQLite does not enforce the precision; the stored value shows the cap."""
+        user_id, (tiny, normal) = await _seed_lots(async_session, [
+            dict(symbol="AAPL", market="US", avg="1", price="1"),
+            dict(symbol="AAPL", market="US", avg="200", price="200"),
+        ])
+        service = PriceUpdateService(async_session)
+        with patch.object(service, "_fetch_live_quote", new_callable=AsyncMock,
+                          return_value=(Decimal("250"), None)):
+            await service.update_portfolio_prices(user_id, force=True)
+        for lot in (tiny, normal):
+            await async_session.refresh(lot)
+        assert tiny.gain_loss_percentage == Decimal("9999.9999")
+        assert normal.gain_loss_percentage == Decimal("25")
+
+    @pytest.mark.asyncio
+    async def test_only_quoted_crypto_in_usd_is_priced(self, async_session):
+        """The quote is in USD: a lot kept in TWD must keep the price its owner set."""
+        old = datetime(2025, 10, 21, tzinfo=ZoneInfo("UTC"))
+        crypto = dict(symbol="BTC-USD", type="crypto", market="US", price="100", stamp=old)
+        user_id, (usd, twd, unlisted) = await _seed_lots(async_session, [
+            dict(crypto, currency="USD"),
+            dict(crypto, currency="TWD"),
+            dict(crypto, symbol="PEPE-USD", currency="USD"),
+        ])
+        service = PriceUpdateService(async_session)
+        with patch.object(service, "_fetch_live_quote", new_callable=AsyncMock,
+                          return_value=(Decimal("250"), Decimal("240"))) as fetch:
+            await service.update_portfolio_prices(user_id)
+        fetch.assert_awaited_once_with("BTC-USD", "CRYPTO")
+        for lot in (usd, twd, unlisted):
+            await async_session.refresh(lot)
+        assert [lot.current_price for lot in (usd, twd, unlisted)] == [250, 100, 100]
 
 
 class TestRefreshTransactionOwnership:
@@ -842,12 +878,13 @@ class TestScheduledMarketJob:
             )
             async_session.add(portfolio)
             await async_session.flush()
-            for symbol, label in holdings:
+            for symbol, label, *crypto in holdings:
                 async_session.add(PortfolioHolding(
                     id=uuid.uuid4(), portfolio_id=portfolio.id, user_id=user.id,
                     symbol=symbol, name=symbol, quantity=Decimal("1"),
                     average_cost=Decimal("1"), current_price=Decimal("1"),
-                    currency="TWD", market=label, type="stock", exchange="X",
+                    currency="USD" if crypto else "TWD", market=label,
+                    type="crypto" if crypto else "stock", exchange="X",
                     total_cost=Decimal("1"), total_value=Decimal("1"),
                     purchase_date=date(2026, 9, 1), is_active=True,
                 ))
@@ -908,6 +945,14 @@ class TestScheduledMarketJob:
     async def test_lowercase_crypto_label_routes_to_the_crypto_job(self, async_session):
         holdings = [[("BTC-USD", "crypto")]]
         assert (await self._job_prices(async_session, "CRYPTO", holdings))[0] == ["BTC-USD"]
+        assert (await self._job_prices(async_session, "US", holdings))[0] == []
+
+    @pytest.mark.asyncio
+    async def test_a_crypto_lot_labelled_us_is_priced_by_the_crypto_job(self, async_session):
+        """It was skipped by every job: two lots kept their 2025 prices for a year."""
+        holdings = [[("BTC-USD", "US", "crypto")]]
+        fetched, stats = await self._job_prices(async_session, "CRYPTO", holdings)
+        assert fetched == ["BTC-USD"] and stats["updated"] == 1
         assert (await self._job_prices(async_session, "US", holdings))[0] == []
 
 

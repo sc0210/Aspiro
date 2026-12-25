@@ -19,6 +19,11 @@ export function todayIn(market: string, now: Date): string {
   return zone ? new Intl.DateTimeFormat('en-CA', { timeZone: zone }).format(now) : localDateString(now);
 }
 
+/** Crypto trades around the clock, whatever market label its holding carries. */
+function isCrypto(h: PortfolioHolding): boolean {
+  return h.type === 'crypto' || h.type === 'cryptocurrency';
+}
+
 export interface MarketSummary {
   market: string;
   state: 'open' | 'closed';
@@ -26,11 +31,13 @@ export interface MarketSummary {
   lastSession?: string;
 }
 
-/** One line per market the holdings trade on: open now, or closed since when. */
+/** One line per market the holdings trade on: open now, or closed since when.
+ *  Crypto has no such line: it never closes. */
 export function marketSummaries(holdings: PortfolioHolding[]): MarketSummary[] {
   const byMarket = new Map<string, MarketSummary>();
   for (const h of holdings) {
     if (h.marketState !== 'open' && h.marketState !== 'closed') continue; // manual, unknown
+    if (isCrypto(h)) continue;
     const market = sessionMarket(h.market);
     const current = byMarket.get(market) ?? { market, state: 'closed' as const };
     if (h.marketState === 'open') current.state = 'open';
@@ -75,11 +82,13 @@ export function fxInUse(holdings: PortfolioHolding[], fetched?: Record<string, n
  * Whether the day change can be called "today": yes while a market it covers is
  * trading or when its prices are from today's session; otherwise it is the last
  * session's move (on a Saturday, Friday's), and it says so. Returns the weekday
- * of that session in the viewer's language, or null for "today".
+ * of that session in the viewer's language, or null for "today". Crypto is
+ * always trading, so it only decides for a portfolio that holds nothing else.
  */
 export function lastSessionWeekday(holdings: PortfolioHolding[], locale: string, now: Date = new Date()): string | null {
   const counted = holdings.filter(
-    (h) => (!h.walletType || h.walletType === 'portfolio') && h.previousClose != null && h.previousClose > 0,
+    (h) => (!h.walletType || h.walletType === 'portfolio') && h.previousClose != null && h.previousClose > 0
+      && !isCrypto(h),
   );
   if (counted.length === 0 || counted.some((h) => h.marketState === 'open')) return null;
   const sessions = counted.map((h) => h.priceSession).filter((d): d is string => Boolean(d));

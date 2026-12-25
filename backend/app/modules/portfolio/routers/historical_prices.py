@@ -123,7 +123,8 @@ async def fetch_all_holdings_historical_prices(
             )
 
         # Extract symbols and markets (a crypto lot is CRYPTO, whatever its label)
-        from ..market_data_service import holding_price_market, resolve_symbol_market
+        from ..market_data_service import resolve_symbol_market
+        from ..symbols import holding_price_market
 
         candidates: dict = {}
         for holding in holdings:

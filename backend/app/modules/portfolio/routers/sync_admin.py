@@ -71,7 +71,8 @@ async def sync_historical_prices(
         # Build symbol-market mapping from tradable holdings only
         # A crypto lot is stored under CRYPTO, whatever market its holder picked.
         # Lots that disagree resolve the way the nightly sync does.
-        from ..market_data_service import holding_price_market, resolve_symbol_market
+        from ..market_data_service import resolve_symbol_market
+        from ..symbols import holding_price_market
 
         candidates: dict = {}
         for holding in tradable_holdings:

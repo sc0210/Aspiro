@@ -17,6 +17,7 @@ from .manual_pricing import is_manually_priced
 from .symbols import (
     canonical_symbol,
     canonical_symbol_for_asset,
+    holding_price_market,
     is_tw_code,
     looks_like_stripped_tw_code,
 )
@@ -425,15 +426,15 @@ class HoldingResponse(BaseModel):
     @property
     def manually_priced(self) -> bool:
         """No feed prices this holding, so its price is the user's to set."""
-        return is_manually_priced(self.symbol, self.type)
+        return is_manually_priced(self.symbol, self.type, self.currency)
 
     @computed_field(alias="marketState")
     @property
     def market_state(self) -> str:
         """open | closed | manual | unknown — what the page shows beside the price."""
-        if is_manually_priced(self.symbol, self.type):
+        if is_manually_priced(self.symbol, self.type, self.currency):
             return "manual"
-        trading = is_trading(self.market)
+        trading = is_trading(holding_price_market(self.market, self.type))
         if trading is None:
             return "unknown"
         return "open" if trading else "closed"
@@ -443,9 +444,11 @@ class HoldingResponse(BaseModel):
     def price_session(self) -> Optional[date]:
         """The trading day the stored price belongs to, so "today" is said only
         when it is today's session; None when unknown."""
-        if is_manually_priced(self.symbol, self.type):
+        if is_manually_priced(self.symbol, self.type, self.currency):
             return None
-        return price_session_date(self.market, self.last_price_update_at)
+        return price_session_date(
+            holding_price_market(self.market, self.type), self.last_price_update_at
+        )
 
     model_config = ConfigDict(
         from_attributes=True,
