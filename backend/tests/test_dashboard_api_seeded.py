@@ -142,3 +142,18 @@ async def test_a_failed_read_is_a_500_not_an_empty_chart(authenticated_client, w
     monkeypatch.setattr(target, _boom)
     r = authenticated_client.get(f"{BASE}{path}", params={"period": "30d"})
     assert r.status_code == 500, r.text[:300]
+
+
+@pytest.mark.parametrize("path,target", [
+    ("/wallet-trends",
+     "app.modules.transactions.repositories.TransactionRepository.twd_rates_for_conditions"),
+    ("/historical-trends",
+     "app.modules.transactions.repositories.TransactionRepository.twd_rates_for_conditions"),
+    ("/stats", "app.modules.portfolio.day_change.resolve_day_change"),
+])
+async def test_a_read_failing_inside_the_service_is_a_500(authenticated_client, world, monkeypatch, path, target):
+    """The service caught these itself and answered empty or zero, so the
+    router's 500 above only fired when the whole method was replaced."""
+    monkeypatch.setattr(target, _boom)
+    r = authenticated_client.get(f"{BASE}{path}", params={"period": "30d"})
+    assert r.status_code == 500, r.text[:300]

@@ -70,48 +70,6 @@ class TestGetDateRange:
         assert (today - date_from).days >= 89
 
 
-# ─── DashboardService.get_monthly_trends ─────────────────────────────────────
-
-class TestGetMonthlyTrends:
-
-    @pytest.mark.asyncio
-    async def test_fetches_from_repo_on_cache_miss(self):
-        svc = make_service()
-
-        trends = [
-            {
-                "month": "2026-01",
-                "income": Decimal("2000"),
-                "expenses": Decimal("1500"),
-                "net_amount": Decimal("500"),
-                "transaction_count": 15,
-            },
-            {
-                "month": "2026-02",
-                "income": Decimal("2100"),
-                "expenses": Decimal("1400"),
-                "net_amount": Decimal("700"),
-                "transaction_count": 18,
-            },
-        ]
-        svc.transaction_repo.get_monthly_trends = AsyncMock(return_value=trends)
-
-        result = await svc.get_monthly_trends("user-id", months=6)
-
-        assert len(result.trends) == 2
-        assert result.trends[0].income == Decimal("2000")
-
-    @pytest.mark.asyncio
-    async def test_returns_empty_on_repo_error(self):
-        svc = make_service()
-        svc.transaction_repo.get_monthly_trends = AsyncMock(
-            side_effect=Exception("DB error")
-        )
-
-        result = await svc.get_monthly_trends("user-id")
-        assert result.trends == []
-
-
 # ─── DashboardService._get_goals_summary ─────────────────────────────────────
 
 class TestGetGoalsSummary:

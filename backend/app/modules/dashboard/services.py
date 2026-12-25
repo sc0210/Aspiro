@@ -23,8 +23,6 @@ from app.utils.date_utils import DateRangeCalculator
 from .schemas import (
     PeriodEnum,
     DashboardStatsResponse,
-    MonthlyTrendResponse,
-    MonthlyTrendDataPoint,
     HistoricalTrendResponse,
     HistoricalTrendDataPoint,
     WalletTrendResponse,
@@ -351,56 +349,6 @@ class DashboardService:
             logger.exception(f"Error fetching dashboard stats for user {user_id}")
             raise
 
-
-    async def get_monthly_trends(
-        self, user_id: str, months: int = 6, force_refresh: bool = False
-    ) -> MonthlyTrendResponse:
-        """Get monthly income/expense trends"""
-
-        logger.debug(f"Fetching monthly trends for user {user_id}, months {months}")
-
-        try:
-            # Get monthly trends from repository
-            trends_data = await self.transaction_repo.get_monthly_trends(
-                user_id, months
-            )
-
-            # Transform to response format
-            trends = []
-            for item in trends_data:
-                net_savings = item["income"] - item["expenses"]
-                month_date = datetime.strptime(item["month"], "%Y-%m")
-
-                trends.append(
-                    MonthlyTrendDataPoint(
-                        date=item["month"],
-                        month=month_date.strftime("%B %Y"),
-                        income=item["income"],
-                        expenses=item["expenses"],
-                        net_savings=net_savings,
-                        transaction_count=item["transaction_count"],
-                    )
-                )
-
-            response = MonthlyTrendResponse(
-                trends=trends,
-                period=f"{months} months",
-                currency="TWD",
-                last_updated=datetime.now(timezone.utc),
-            )
-
-            logger.debug(f"Successfully fetched monthly trends for user {user_id}")
-            return response
-
-        except Exception as e:
-            logger.error(f"Error fetching monthly trends for user {user_id}: {str(e)}")
-            return MonthlyTrendResponse(
-                trends=[],
-                period=f"{months} months",
-                currency="TWD",
-                last_updated=datetime.now(timezone.utc),
-            )
-
     def _get_date_range(self, period: PeriodEnum) -> Tuple[date, date]:
         """
         Calculate date range for the given period using standardized date utilities.
@@ -600,16 +548,11 @@ class DashboardService:
                 "total_gain_loss_percentage": total_gain_loss_percentage,
                 "top_performers": top_performers,
             }
-        except Exception as e:
-            logger.error(f"Error fetching portfolio summary: {str(e)}")
-            logger.exception(e)
-            return {
-                "total_value": Decimal("0"),
-                "total_gain_loss": Decimal("0"),
-                "day_change": Decimal("0"),
-                "total_gain_loss_percentage": 0.0,
-                "top_performers": [],
-            }
+        except Exception:
+            # Propagate, as get_dashboard_stats does: zeros here put a flat day
+            # and a 0% return on the dashboard as though they were real.
+            logger.exception(f"Error fetching portfolio summary for user {user_id}")
+            raise
 
     async def get_historical_trends(
         self,
@@ -928,20 +871,11 @@ class DashboardService:
             )
             return response
 
-        except Exception as e:
-            logger.error(
-                f"Error fetching historical trends for user {user_id}: {str(e)}"
-            )
-            logger.exception(e)
-            # Return empty response on error
-            return HistoricalTrendResponse(
-                data_points=[],
-                period=period.value,
-                start_date=start_date,
-                end_date=end_date,
-                currency="TWD",
-                last_updated=datetime.now(timezone.utc),
-            )
+        except Exception:
+            # Propagate so the router answers 500: an empty series read as
+            # "no history yet" and hid the chart's failure state.
+            logger.exception(f"Error fetching historical trends for user {user_id}")
+            raise
 
     async def get_wallet_trends(
         self,
@@ -1383,15 +1317,8 @@ class DashboardService:
             )
             return response
 
-        except Exception as e:
-            logger.error(f"Error fetching wallet trends for user {user_id}: {str(e)}")
-            logger.exception(e)
-            # Return empty response on error
-            return WalletTrendResponse(
-                data_points=[],
-                period=period.value,
-                start_date=start_date,
-                end_date=end_date,
-                currency="TWD",
-                last_updated=datetime.now(timezone.utc),
-            )
+        except Exception:
+            # Propagate so the router answers 500 and peer comparison can leave
+            # this peer out: an empty series read as "no history yet".
+            logger.exception(f"Error fetching wallet trends for user {user_id}")
+            raise
