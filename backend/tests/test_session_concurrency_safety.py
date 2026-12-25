@@ -245,6 +245,7 @@ class TestAdminStatsSessionSafety:
         result = Mock()
         result.one.return_value = row
         result.scalar.return_value = 0
+        result.first.return_value = (99, 1)
 
         async def _execute(*args, **kwargs):
             async with tracker.guard("execute"):
@@ -262,6 +263,7 @@ class TestAdminStatsSessionSafety:
 
         tracker.assert_serial()
         assert stats["database_size_mb"] == 1.0
+        assert stats["cache_hit_rate"] == pytest.approx(0.99)
 
 
 @pytest.mark.unit
