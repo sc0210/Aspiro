@@ -13,6 +13,7 @@ from ._shared import (  # noqa: F401  explicit re-import for underscore-prefixed
 from sqlalchemy import select, and_, func
 
 from ..models import PortfolioHolding
+from ..symbols import CRYPTO_ASSET_TYPES, holding_price_market
 
 from app.core.exceptions import AspiroException
 from app.utils.datetime_helpers import business_day_of, to_utc, utc_now
@@ -208,7 +209,7 @@ async def add_holding(
         skip_symbols = ["SAVINGS", "CRYPTO", "CASH"]
         should_fetch = (
             holding_data.symbol.upper() not in skip_symbols
-            and holding_data.type in ["stock", "etf", "crypto"]
+            and holding_data.type in ["stock", "etf", *CRYPTO_ASSET_TYPES]
         )
 
         if should_fetch:
@@ -228,7 +229,7 @@ async def add_holding(
             background_tasks.add_task(
                 fetch_historical_data_background,
                 symbol=holding_data.symbol,
-                market=market,
+                market=holding_price_market(market, holding_data.type),
                 days=90,
             )
             logger.info(
@@ -408,7 +409,7 @@ async def update_holding(
         # A price can be set by hand only where no feed sets it: the next price
         # refresh would silently overwrite it on a quoted holding.
         if holding_updates.current_price is not None and not is_manually_priced(
-            original_holding.symbol, original_holding.type
+            original_holding.symbol, original_holding.type, original_holding.currency
         ):
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
@@ -492,7 +493,8 @@ async def update_holding(
 
         # A price belongs to the security, not the lot: every unit of USDT-LEND
         # is worth the same, and the holding view reads one price for all lots.
-        # So a hand-set price lands on each active lot of the symbol.
+        # So a hand-set price lands on each active lot of the symbol in the same
+        # currency: a TWD price on a BTC lot kept in USD is ~30x too high.
         if holding_updates.current_price is not None:
             lots = (
                 await session.execute(
@@ -501,6 +503,7 @@ async def update_holding(
                             PortfolioHolding.portfolio_id == holding.portfolio_id,
                             PortfolioHolding.user_id == current_user.id,
                             PortfolioHolding.symbol == holding.symbol,
+                            PortfolioHolding.currency == holding.currency,
                             PortfolioHolding.is_active == True,  # noqa: E712
                         )
                     )

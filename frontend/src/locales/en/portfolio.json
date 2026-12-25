@@ -218,7 +218,6 @@
   "edit": "Edit Holding",
   "editHoldingFields": {
     "currentPriceWithCurrency": "Current Price ({{currency}})",
-    "manualPriceHint": "Manual price for crypto holdings (auto-update is disabled)",
     "purchaseDate": "Purchase Date"
   },
   "editModal": {

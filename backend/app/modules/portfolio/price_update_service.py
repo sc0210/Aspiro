@@ -20,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, and_, case, func, or_, update, text
 
 from .manual_pricing import MANUALLY_PRICED_TYPES, is_manually_priced
+from .symbols import CRYPTO_ASSET_TYPES, QUOTED_CRYPTO_PAIRS, holding_price_market
 from .models import PortfolioHolding, SecurityQuote
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
@@ -142,6 +143,18 @@ SCHEDULED_MARKETS = frozenset({"TW", "US", "CRYPTO"})
 def scheduled_job_market(market: str) -> str:
     market = (market or "").upper()
     return market if market in SCHEDULED_MARKETS else "US"
+
+
+def _feed_priced():
+    """`manual_pricing.is_manually_priced`, negated, as a filter on lots."""
+    return or_(
+        PortfolioHolding.type.notin_(sorted(MANUALLY_PRICED_TYPES)),
+        and_(
+            PortfolioHolding.type.in_(sorted(CRYPTO_ASSET_TYPES)),
+            PortfolioHolding.symbol.in_(sorted(QUOTED_CRYPTO_PAIRS)),
+            PortfolioHolding.currency == "USD",
+        ),
+    )
 
 
 class PriceUpdateService:
@@ -287,7 +300,7 @@ class PriceUpdateService:
             update(PortfolioHolding)
             .where(PortfolioHolding.symbol == symbol)
             .where(PortfolioHolding.is_active == True)  # noqa: E712
-            .where(PortfolioHolding.type.notin_(sorted(MANUALLY_PRICED_TYPES)))
+            .where(_feed_priced())
             .where(
                 or_(
                     PortfolioHolding.last_price_update_at.is_(None),
@@ -305,8 +318,13 @@ class PriceUpdateService:
                 total_cost=cost,
                 total_value=value,
                 gain_loss=value - cost,
+                # shortcut: capped at what NUMERIC(8, 4) holds, widen the column if a
+                # real gain passes 9,999%. Uncapped, one lot with a tiny cost fails
+                # this statement, and with it the price of everyone's lot.
                 gain_loss_percentage=case(
-                    (cost > 0, (value - cost) / cost * 100), else_=0
+                    (cost <= 0, 0),
+                    (value >= cost * 100, Decimal("9999.9999")),
+                    else_=(value - cost) / cost * 100,
                 ),
                 last_price_update_at=quote_time,
             )
@@ -414,7 +432,7 @@ class PriceUpdateService:
             return {"total": 0, "updated": 0, "cached": 0, "failed": 0}
 
         # Holdings no feed prices keep the price the user set (manual_pricing).
-        tradable = [r for r in rows if not is_manually_priced(r.symbol, r.type)]
+        tradable = [r for r in rows if not is_manually_priced(r.symbol, r.type, r.currency)]
         stats: Dict[str, Any] = {
             "total": len(tradable),
             "updated": 0,
@@ -433,7 +451,7 @@ class PriceUpdateService:
         oldest: Dict[str, Optional[datetime]] = {}
         lots_per_symbol: Dict[str, int] = {}
         for r in tradable:
-            markets.setdefault(r.symbol, set()).add(r.market)
+            markets.setdefault(r.symbol, set()).add(holding_price_market(r.market, r.type))
             currencies.setdefault(r.symbol, r.currency or "TWD")
             lots_per_symbol[r.symbol] = lots_per_symbol.get(r.symbol, 0) + 1
             stamp = r.last_price_update_at
@@ -545,12 +563,12 @@ class PriceUpdateService:
         # 1. Collect all unique (symbol, market) pairs from active tradable holdings
         result = await self.session.execute(
             select(
-                PortfolioHolding.symbol, PortfolioHolding.market,
+                PortfolioHolding.symbol, PortfolioHolding.market, PortfolioHolding.type,
                 PortfolioHolding.user_id, PortfolioHolding.currency,
             )
             .join(User, User.id == PortfolioHolding.user_id)
             .where(PortfolioHolding.is_active == True)
-            .where(PortfolioHolding.type.notin_(sorted(MANUALLY_PRICED_TYPES)))
+            .where(_feed_priced())
             # Blocked accounts' holdings would otherwise still be fetched every run.
             .where(User.is_active == True, User.deleted_at.is_(None))
             .distinct()
@@ -566,9 +584,11 @@ class PriceUpdateService:
         currency_by_symbol: Dict[str, str] = {}
         for row in result.fetchall():
             # Holdings no feed prices keep the price the user set (manual_pricing).
-            if is_manually_priced(row.symbol, None):
+            if is_manually_priced(row.symbol, row.type, row.currency):
                 continue
-            markets_by_symbol.setdefault(row.symbol, set()).add(row.market)
+            markets_by_symbol.setdefault(row.symbol, set()).add(
+                holding_price_market(row.market, row.type)
+            )
             currency_by_symbol.setdefault(row.symbol, getattr(row, "currency", None) or "TWD")
             users_by_symbol.setdefault(row.symbol, set()).add(row.user_id)
 
@@ -617,7 +637,7 @@ class PriceUpdateService:
                     - func.count(PortfolioHolding.last_price_update_at),
                 )
                 .where(PortfolioHolding.is_active == True)
-                .where(PortfolioHolding.type.notin_(sorted(MANUALLY_PRICED_TYPES)))
+                .where(_feed_priced())
                 .where(PortfolioHolding.symbol.in_([s for s, _ in symbol_market_pairs]))
                 .group_by(PortfolioHolding.symbol)
             )

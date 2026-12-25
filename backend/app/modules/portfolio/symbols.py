@@ -24,7 +24,7 @@ concern.
 """
 
 import re
-from typing import Iterable, List, Optional
+from typing import Any, Iterable, List, Optional
 
 # Yahoo's exchange suffixes for the two Taiwan boards: ".TW" is TWSE (上市),
 # ".TWO" is TPEx (上櫃). Neither is part of the code the exchange publishes.
@@ -55,6 +55,9 @@ CRYPTO_ASSET_TYPES = frozenset({"crypto", "cryptocurrency"})
 
 # The quote currency Yahoo pairs are keyed by.
 _CRYPTO_QUOTE = "USD"
+
+# The pairs a feed prices. Yahoo has no MATIC-USD data (checked 2026-12-25).
+QUOTED_CRYPTO_PAIRS = frozenset(f"{base}-{_CRYPTO_QUOTE}" for base in _CRYPTO_BASES - {"MATIC"})
 
 # Taiwan listed codes are four digits or more — 4 for a stock ("2330"), 5-6 for
 # an ETF, which always leads with "00" ("0050", "00713", "006208"). Nothing on
@@ -135,6 +138,20 @@ def canonical_symbol_for_asset(symbol: Optional[str], asset_type: Optional[str])
         return base
 
     return f"{base}-{_CRYPTO_QUOTE}"
+
+
+def holding_price_market(market: Optional[str], asset_type: Any) -> Optional[str]:
+    """The market a holding's prices are fetched and stored under.
+
+    A crypto-typed holding is CRYPTO whatever market the user picked. A US label
+    on BTC-USD stored Bitcoin's weekend bars as US sessions, and the US calendar
+    built from those bars made every US stock look two sessions stale on a
+    Monday. Decided by asset type, never by ticker: BTC is also a US-listed fund.
+    """
+    kind = getattr(asset_type, "value", asset_type)
+    if kind and str(kind).strip().lower() in CRYPTO_ASSET_TYPES:
+        return "CRYPTO"
+    return market
 
 
 def is_crypto_pair(symbol: Optional[str]) -> bool:

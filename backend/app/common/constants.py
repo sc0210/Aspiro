@@ -48,8 +48,9 @@ class PortfolioSettings:
     PRICE_UPDATE_TIMEOUT_SECONDS = 10
     PRICE_UPDATE_RETRY_ATTEMPTS = 3
 
-    # Asset types to skip for automatic price fetching
-    SKIP_PRICE_FETCH_TYPES = ['crypto', 'cash', 'commodity', 'lending']
+    # Asset types to skip for automatic price fetching. Crypto depends on the coin
+    # and currency: see portfolio/manual_pricing.
+    SKIP_PRICE_FETCH_TYPES = ['cash', 'commodity', 'lending']
 
 
 # ============================================================================

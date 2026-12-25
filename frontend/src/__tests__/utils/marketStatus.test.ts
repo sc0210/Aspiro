@@ -38,6 +38,17 @@ describe('marketStatus', () => {
     expect(lastSessionWeekday([h({ marketState: 'closed', priceSession: '2026-05-16' })], 'en', saturday)).toBeNull();
   });
 
+  it('does not let round-the-clock crypto speak for the US market it is labelled with', () => {
+    const saturday = new Date('2026-05-16T12:00:00');
+    const held = [
+      h({ market: 'US', type: 'etf', marketState: 'closed', priceSession: '2026-05-15' }),
+      h({ market: 'US', type: 'crypto', marketState: 'open', priceSession: '2026-05-16' }),
+    ];
+    expect(marketSummaries(held)).toEqual([{ market: 'US', state: 'closed', lastSession: '2026-05-15' }]);
+    expect(lastSessionWeekday(held, 'en', saturday)).toBe('Fri');
+    expect(lastSessionWeekday(held.slice(1), 'en', saturday)).toBeNull();
+  });
+
   it("asks \"is it today\" in the market's own zone", () => {
     // 2026-05-15 Fri 23:00 New York = Sat 11:00 Taipei: a Friday US session is
     // still today in New York, so a Taipei viewer sees "today" until it is over there.

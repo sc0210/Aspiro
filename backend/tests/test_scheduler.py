@@ -70,7 +70,7 @@ def test_resolve_symbol_market(symbol, markets, expected):
     ],
 )
 def test_holding_price_market(market, asset_type, expected):
-    from app.modules.portfolio.market_data_service import holding_price_market
+    from app.modules.portfolio.symbols import holding_price_market
 
     assert holding_price_market(market, asset_type) == expected
 

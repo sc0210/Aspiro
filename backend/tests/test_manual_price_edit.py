@@ -34,25 +34,34 @@ from app.modules.transactions.models import (
 
 class TestWhichHoldingsAreManuallyPriced:
     @pytest.mark.parametrize(
-        "symbol, asset_type",
+        "symbol, asset_type, currency",
         [
-            ("USDT-LEND", "crypto"),
-            ("USDT-LEND", None),  # the symbol alone is enough
-            ("USDC", "lending"),
-            ("BTC-USD", "crypto"),
-            ("TWD-SAVINGS", "stock"),
-            ("CASH", None),
+            ("USDT-LEND", "crypto", "USD"),
+            ("USDT-LEND", None, "USD"),  # the symbol alone is enough
+            ("USDC", "lending", "USD"),
+            ("TWD-SAVINGS", "stock", "TWD"),
+            ("CASH", None, "TWD"),
+            ("BTC-USD", "crypto", "TWD"),  # a USD quote would misprice it ~30x
+            ("BTC-USD", "crypto", None),
+            ("MATIC-USD", "crypto", "USD"),  # the feed has no data
+            ("PEPE-USD", "crypto", "USD"),  # not a pair we know
         ],
     )
-    def test_holdings_no_feed_prices(self, symbol, asset_type):
-        assert is_manually_priced(symbol, asset_type)
+    def test_holdings_no_feed_prices(self, symbol, asset_type, currency):
+        assert is_manually_priced(symbol, asset_type, currency)
 
     @pytest.mark.parametrize(
-        "symbol, asset_type",
-        [("AAPL", "stock"), ("0050", "etf"), ("VT", None)],
+        "symbol, asset_type, currency",
+        [
+            ("AAPL", "stock", "USD"),
+            ("0050", "etf", "TWD"),
+            ("VT", None, "USD"),
+            ("BTC-USD", "crypto", "USD"),
+            ("ETH-USD", "cryptocurrency", "usd"),
+        ],
     )
-    def test_quoted_holdings(self, symbol, asset_type):
-        assert not is_manually_priced(symbol, asset_type)
+    def test_quoted_holdings(self, symbol, asset_type, currency):
+        assert not is_manually_priced(symbol, asset_type, currency)
 
     def test_the_response_says_so_in_camel_case(self):
         now = datetime.now(timezone.utc)
@@ -68,6 +77,37 @@ class TestWhichHoldingsAreManuallyPriced:
 
         assert lend.model_dump(by_alias=True)["manuallyPriced"] is True
         assert stock.model_dump(by_alias=True)["manuallyPriced"] is False
+
+        # Labelled US, but it trades on weekends, by the UTC day.
+        btc = HoldingResponse(
+            symbol="BTC-USD", type="crypto", market="US",
+            **{**common, "last_price_update_at": now},
+        ).model_dump(by_alias=True)
+        assert (btc["manuallyPriced"], btc["marketState"], btc["priceSession"]) == (False, "open", now.date())
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "currency, price", [("USD", Decimal("250")), ("TWD", Decimal("100"))]
+)
+async def test_a_new_crypto_lot_takes_the_shared_quote_only_in_usd(
+    async_session, test_user, currency, price
+):
+    from app.modules.portfolio.price_update_service import PriceUpdateService
+    from app.modules.portfolio.services import PortfolioService
+
+    now = datetime.now(timezone.utc)
+    await PriceUpdateService(async_session).store_quote(
+        "BTC-USD", Decimal("250"), None, now, market="CRYPTO", currency="USD"
+    )
+    holding = await PortfolioService(async_session).add_holding(
+        test_user.id,
+        HoldingCreate(
+            symbol="btc", name="Bitcoin", type="crypto", quantity=Decimal("1"),
+            average_cost=Decimal("100"), currency=currency, exchange="Crypto", market="US",
+        ),
+    )
+    assert holding.current_price == price
 
 
 def test_cost_and_price_keep_ten_decimal_places():
@@ -948,6 +988,26 @@ class TestSettingAPrice:
         # lots, so a lot left at 1.00 would disagree with the card above it.
         assert other.current_price == Decimal("1.05")
         assert other.total_value == pytest.approx(Decimal("4200"))
+
+    async def test_a_price_typed_in_one_currency_leaves_the_other_currencys_lots(
+        self, async_session, test_user
+    ):
+        """A TWD price on the USD lot, which the feed prices, is ~30x too high."""
+        twd, usd = await _seed(async_session, test_user.id, [
+            dict(symbol="BTC-USD", asset_type="crypto", qty="1", avg="100", price="100", currency="TWD"),
+            dict(symbol="BTC-USD", asset_type="crypto", qty="1", avg="3", price="3", currency="USD"),
+        ])
+
+        await update_holding(
+            holding_id=twd.id,
+            holding_updates=HoldingUpdate(current_price=Decimal("120")),
+            current_user=test_user,
+            session=async_session,
+        )
+
+        for lot in (twd, usd):
+            await async_session.refresh(lot)
+        assert (twd.current_price, usd.current_price) == (Decimal("120"), Decimal("3"))
 
     async def test_a_quoted_holding_refuses_a_hand_set_price(self, async_session, test_user):
         (lot,) = await _seed(async_session, test_user.id, [

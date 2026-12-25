@@ -31,6 +31,7 @@ from app.utils.market_sessions import (
 )
 
 from .performance_tracker import FX_SERIES
+from .symbols import holding_price_market
 
 logger = logging.getLogger(__name__)
 
@@ -45,7 +46,9 @@ def settled_quote_day(holding, now: Optional[datetime] = None) -> Optional[date]
     (NASDAQ, TWSE) map to their session; markets with no modelled session
     (crypto, SG, ...) give None and keep their existing pricing.
     """
-    market = session_market(getattr(holding, "market", None))
+    market = session_market(
+        holding_price_market(getattr(holding, "market", None), getattr(holding, "type", None))
+    )
     tz = session_timezone(market)
     stamped = getattr(holding, "last_price_update_at", None)
     if tz is None or stamped is None or not holding.current_price:

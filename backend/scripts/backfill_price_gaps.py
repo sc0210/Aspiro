@@ -54,6 +54,7 @@ from app.modules.portfolio.market_data_service import (  # noqa: E402
 )
 from app.modules.portfolio.symbols import (  # noqa: E402
     canonical_symbol,
+    holding_price_market,
     to_bare_tw_symbol,
     to_yahoo_tw_symbol,
 )
@@ -124,7 +125,9 @@ async def _load_symbols(session, only: list, include_closed: bool = False) -> di
             continue
         if only and row.symbol.upper() not in only:
             continue
-        markets.setdefault(row.symbol, set()).add(row.market)
+        markets.setdefault(row.symbol, set()).add(
+            holding_price_market(row.market, row.type)
+        )
 
     return {
         symbol: resolve_symbol_market(symbol, candidates)
