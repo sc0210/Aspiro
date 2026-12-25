@@ -417,8 +417,13 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.14"
+      # CVE-2026-137940 (pillow ImageMath integer divide crash) has no fixed
+      # release: 13.0.0 is the latest, and older versions carry more advisories.
+      # Nothing here uses ImageMath. Drop the ignore when pillow is upgraded.
       - name: pip-audit (backend)
-        run: pipx run pip-audit -r backend/requirements.txt
+        run: >-
+          pipx run pip-audit -r backend/requirements.txt
+          --ignore-vuln CVE-2026-137940
       - uses: actions/setup-node@v7
         if: ${{ !cancelled() }}
         with:
