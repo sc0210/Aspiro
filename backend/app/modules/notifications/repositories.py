@@ -1,12 +1,12 @@
-from datetime import timezone
 """
 Notification repositories using BaseRepository patterns.
 
 Provides efficient, eager-loaded queries to avoid N+1 patterns.
 """
 
+from datetime import datetime, timezone
 from typing import Optional, List, Tuple
-from sqlalchemy import select, func, and_
+from sqlalchemy import select, func, and_, update
 from sqlalchemy.orm import selectinload
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -73,12 +73,9 @@ class NotificationRepository(BaseRepository[Notification]):
         result = await self.db.execute(stmt)
         items = result.scalars().unique().all()
 
-        total = 0
-        try:
-            total_res = await self.db.execute(total_stmt)
-            total = int(total_res.scalar_one())
-        except Exception:
-            total = len(items)
+        # A failed count raises: answering with the page length instead told
+        # the caller this page was everything (meta.total, has_next false).
+        total = int((await self.db.execute(total_stmt)).scalar_one())
 
         return items, total
 
@@ -103,8 +100,6 @@ class NotificationRepository(BaseRepository[Notification]):
         if not obj:
             return None
 
-        from datetime import datetime
-
         obj.status = NotificationStatus.READ
         obj.read_at = datetime.now(timezone.utc)
         await self.db.flush()
@@ -115,9 +110,6 @@ class NotificationRepository(BaseRepository[Notification]):
 
     async def mark_all_read_for_user(self, user_id) -> int:
         # Bulk update for efficiency
-        from sqlalchemy import update
-        from datetime import datetime
-
         stmt = (
             update(Notification)
             .where(Notification.user_id == user_id)
