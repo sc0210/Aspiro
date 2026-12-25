@@ -291,24 +291,8 @@ class UserRepository:
                     'updated_at': datetime.now(timezone.utc)
                 }
             else:
-                # Failed login - increment failed attempts
-                user = await self.get_user_by_id(user_id)
-                if not user:
-                    return False
-                
-                failed_attempts = user.failed_login_attempts + 1
-                update_data = {
-                    'failed_login_attempts': failed_attempts,
-                    'updated_at': datetime.now(timezone.utc)
-                }
-                
-                # Lock account if too many failed attempts
-                from .security import account_security
-                if account_security.should_lock_account(failed_attempts):
-                    lockout_duration = account_security.calculate_lockout_duration(failed_attempts)
-                    update_data['account_locked_until'] = datetime.now(timezone.utc) + lockout_duration
-                    logger.warning(f"Locked user account {user_id} due to {failed_attempts} failed attempts")
-            
+                return await self._record_failed_login(user_id)
+
             query = (
                 update(User)
                 .where(and_(User.id == user_id, User.deleted_at.is_(None)))
@@ -324,7 +308,44 @@ class UserRepository:
             await self.session.rollback()
             logger.error(f"Error updating login info for user {user_id}: {str(e)}")
             return False
-    
+
+    async def _record_failed_login(self, user_id: UUID) -> bool:
+        """Count one wrong password, and lock the account once the policy says so.
+
+        The count is incremented in the database, not read and written back. The
+        caller loaded the user before its bcrypt check, so a guess counted by a
+        parallel request meanwhile was overwritten: ten guesses sent at once were
+        counted as one, and the lockout never came.
+        """
+        from .security import account_security
+
+        now = datetime.now(timezone.utc)
+        failed_attempts = (
+            await self.session.execute(
+                update(User)
+                .where(and_(User.id == user_id, User.deleted_at.is_(None)))
+                .values(failed_login_attempts=User.failed_login_attempts + 1, updated_at=now)
+                .returning(User.failed_login_attempts)
+            )
+        ).scalar_one_or_none()
+        if failed_attempts is None:
+            return False
+
+        # The row stays locked by the UPDATE until commit, so each request sees
+        # its own count and the lock follows the highest one.
+        if account_security.should_lock_account(failed_attempts):
+            lockout_duration = account_security.calculate_lockout_duration(failed_attempts)
+            await self.session.execute(
+                update(User)
+                .where(User.id == user_id)
+                .values(account_locked_until=now + lockout_duration)
+            )
+            logger.warning(f"Locked user account {user_id} due to {failed_attempts} failed attempts")
+
+        await self.session.commit()
+        return True
+
+
 class RefreshTokenRepository:
     """Repository for refresh token operations"""
     
