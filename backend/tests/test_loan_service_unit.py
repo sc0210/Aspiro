@@ -13,8 +13,10 @@ from unittest.mock import AsyncMock, MagicMock, call, patch
 
 from app.modules.loans.service import (
     LoanService,
+    _enrich,
     _months_remaining,
     _months_remaining_by_term,
+    _next_payment_date,
 )
 from app.modules.loans.models import LoanAccountType, LoanStatus, DebtAccount
 from app.modules.loans.schemas import DebtAccountCreate
@@ -487,3 +489,41 @@ class TestUpdatePaymentOverpayment:
         assert loan.current_balance == Decimal("3000.00")
         assert txn.principal_portion == Decimal("1000.00")
         svc.session.commit.assert_not_awaited()
+
+
+class TestNextPaymentDate:
+    """On the due day the next payment is today, not a month away.
+
+    The reminder said "Payment due today" and linked to /loans, where the card
+    then showed next month's date because this helper skipped today.
+    """
+
+    def test_due_today_is_today(self):
+        assert _next_payment_date(15, today=date(2026, 10, 15)) == date(2026, 10, 15)
+
+    def test_later_this_month(self):
+        assert _next_payment_date(20, today=date(2026, 10, 15)) == date(2026, 10, 20)
+
+    def test_passed_this_month_moves_to_next(self):
+        assert _next_payment_date(14, today=date(2026, 10, 15)) == date(2026, 11, 14)
+
+    def test_december_rolls_into_january(self):
+        assert _next_payment_date(5, today=date(2026, 12, 26)) == date(2027, 1, 5)
+
+    def test_short_month_clamps_and_counts_the_last_day(self):
+        assert _next_payment_date(31, today=date(2026, 2, 28)) == date(2026, 2, 28)
+        assert _next_payment_date(31, today=date(2026, 3, 1)) == date(2026, 3, 31)
+
+    def test_loan_response_shows_today_on_the_due_day(self):
+        loan = DebtAccount(
+            id=uuid.uuid4(), user_id=uuid.uuid4(), name="Car Loan",
+            account_type=LoanAccountType.PERSONAL_LOAN,
+            principal_amount=Decimal("500000"), current_balance=Decimal("400000"),
+            interest_rate=Decimal("2.5"), minimum_payment=Decimal("10000"),
+            payment_due_day=15, start_date=date(2026, 1, 15), currency="TWD",
+            status=LoanStatus.ACTIVE, is_deleted=False,
+            created_at=datetime(2026, 1, 15, tzinfo=timezone.utc),
+            updated_at=datetime(2026, 1, 15, tzinfo=timezone.utc),
+        )
+        with patch("app.modules.loans.service.business_today", return_value=date(2026, 10, 15)):
+            assert _enrich(loan).next_payment_date == date(2026, 10, 15)

@@ -65,9 +65,8 @@ export function paceVsLastMonth(spent: number, lastMonthToDate: number): number 
 }
 
 /**
- * A loan's next due date and the days until it, today counting as 0 (the
- * backend's next_payment_date is strictly after today, so a payment due today
- * read as a month away). Paid: the latest payment falls after the midpoint
+ * A loan's next due date and the days until it, today counting as 0, as the
+ * backend's next_payment_date does. Paid: the latest payment falls after the midpoint
  * between the previous due date and this one, so a late payment for last cycle
  * does not count for this one. A due date already passed unpaid is not
  * chased: someone who never records loan payments would see every loan overdue.
