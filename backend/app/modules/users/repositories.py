@@ -419,26 +419,24 @@ class RefreshTokenRepository:
             token: Refresh token string to revoke
             
         Returns:
-            True if token was revoked successfully
+            True if a stored token was revoked, False if none matched
+
+        A database error raises: no caller checked the False it used to read
+        as, so a failed revoke still reported a logout and left the token live.
         """
+        token_hash = security_utils.hash_token(token)
+        query = (
+            update(RefreshToken)
+            .where(RefreshToken.token_hash == token_hash)
+            .values(is_active=False)
+        )
         try:
-            token_hash = security_utils.hash_token(token)
-            
-            query = (
-                update(RefreshToken)
-                .where(RefreshToken.token_hash == token_hash)
-                .values(is_active=False)
-            )
-            
             result = await self.session.execute(query)
             await self.session.commit()
-            
-            return result.rowcount > 0
-            
-        except Exception as e:
+        except Exception:
             await self.session.rollback()
-            logger.error(f"Error revoking refresh token: {str(e)}")
-            return False
+            raise
+        return result.rowcount > 0
     
     async def revoke_user_tokens(self, user_id: UUID, exclude_token: Optional[str] = None) -> bool:
         """
@@ -449,31 +447,29 @@ class RefreshTokenRepository:
             exclude_token: Optional token to exclude from revocation
             
         Returns:
-            True if tokens were revoked successfully
+            True once the user's tokens are revoked
+
+        A database error raises, so a password reset or "sign out everywhere"
+        cannot report success while every old session stays signed in.
         """
+        conditions = [RefreshToken.user_id == user_id, RefreshToken.is_active == True]
+        if exclude_token:
+            exclude_hash = security_utils.hash_token(exclude_token)
+            conditions.append(RefreshToken.token_hash != exclude_hash)
+
+        query = (
+            update(RefreshToken)
+            .where(and_(*conditions))
+            .values(is_active=False)
+        )
         try:
-            conditions = [RefreshToken.user_id == user_id, RefreshToken.is_active == True]
-            
-            if exclude_token:
-                exclude_hash = security_utils.hash_token(exclude_token)
-                conditions.append(RefreshToken.token_hash != exclude_hash)
-            
-            query = (
-                update(RefreshToken)
-                .where(and_(*conditions))
-                .values(is_active=False)
-            )
-            
             result = await self.session.execute(query)
             await self.session.commit()
-            
-            logger.info(f"Revoked {result.rowcount} refresh tokens for user {user_id}")
-            return True
-            
-        except Exception as e:
+        except Exception:
             await self.session.rollback()
-            logger.error(f"Error revoking user tokens: {str(e)}")
-            return False
+            raise
+        logger.info(f"Revoked {result.rowcount} refresh tokens for user {user_id}")
+        return True
     
 def _typed_token_hash(token: str, token_type: str) -> str:
     """Hash an emailed token together with its purpose.
