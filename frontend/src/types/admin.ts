@@ -10,9 +10,9 @@ export interface SystemStats {
   total_transactions: number;
   total_portfolio_value_usd: number;
   database_size_mb: number;
-  cache_hit_rate: number;
+  /** Postgres buffer cache hit ratio, 0..1; null before the database has read a block. */
+  cache_hit_rate: number | null;
   uptime_seconds: number;
-  active_sessions: number;
 }
 
 export interface AdminUser {
