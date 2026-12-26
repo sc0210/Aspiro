@@ -131,10 +131,7 @@ async def goal_money(
     if ids is not None:
         conditions.append(Transaction.goal_id.in_(ids))
     signed = await repo.signed_amount_twd(conditions)
-    # Spent is what left for good: a goal expense that bought no holding. A
-    # holding's buy leg and a sale's proceeds only move money between the
-    # goal's cash and its investments.
-    is_spend = and_(Transaction.holding_id.is_(None), Transaction.type != TransactionType.INCOME)
+    is_spend = _is_spend()
     flows = (
         select(Transaction.goal_id, is_spend, func.coalesce(func.sum(signed), 0))
         .where(and_(*conditions))
@@ -196,6 +193,29 @@ async def goal_money(
         )
         for goal_id in {*reserved, *spent, *legacy, *invested}
     }
+
+
+def _is_spend():
+    """What left for good: a goal expense that bought no holding.
+
+    A holding's buy leg and a sale's proceeds only move money between the
+    goal's cash and its investments.
+    """
+    return and_(Transaction.holding_id.is_(None), Transaction.type != TransactionType.INCOME)
+
+
+async def goal_spending(db: AsyncSession, user_id, goal_id) -> list[Transaction]:
+    """The expenses behind a goal's spent figure, newest first."""
+    result = await db.execute(
+        select(Transaction)
+        .where(
+            *TransactionRepository(db).counted_conditions(_uuid(user_id)),
+            Transaction.goal_id == _uuid(goal_id),
+            _is_spend(),
+        )
+        .order_by(Transaction.transaction_date.desc(), Transaction.created_at.desc())
+    )
+    return list(result.scalars().all())
 
 
 async def reserved_total(db: AsyncSession, user_id) -> Decimal:

@@ -23,12 +23,14 @@ export const RETURN_TO_PARAM = 'returnTo';
 
 /** Where an edit lands when it has nothing better to go on. */
 const TRANSACTIONS_LIST = '/transactions';
+/** The pages that open an entry for editing and may be returned to. */
+const RETURN_PATHS = [TRANSACTIONS_LIST, '/goals'];
 
 /**
  * A `returnTo` is a user-supplied string that becomes a navigation, so it is checked
- * rather than trusted: an in-app transactions path and nothing else. This rejects
+ * rather than trusted: one of RETURN_PATHS and nothing else. This rejects
  * absolute URLs, protocol-relative `//host` (which a browser treats as absolute), and
- * any path outside the list — so a crafted link cannot turn "save" into a redirect off
+ * any other path — so a crafted link cannot turn "save" into a redirect off
  * the site or deeper into the app.
  */
 export function safeReturnTo(raw: string | null | undefined): string {
@@ -44,7 +46,7 @@ export function safeReturnTo(raw: string | null | undefined): string {
     if (value.includes('\\')) return TRANSACTIONS_LIST; // backslash tricks
 
     const [path] = value.split('?');
-    if (path !== TRANSACTIONS_LIST) return TRANSACTIONS_LIST;
+    if (!RETURN_PATHS.includes(path)) return TRANSACTIONS_LIST;
 
     return value;
 }

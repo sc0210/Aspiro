@@ -173,6 +173,53 @@ async def test_an_open_split_row_cannot_be_linked_to_a_loan(async_session, coupl
     assert (await _row(async_session, txn_id)).description == "Weekly groceries"
 
 
+async def test_an_open_split_row_can_leave_its_goal_but_not_move_to_one(async_session, couple):
+    from app.modules.goals.reservations import goal_money
+    from app.modules.goals.schemas import GoalContributionCreate, GoalCreate
+    from app.modules.goals.service import GoalService
+    from app.modules.transactions.repositories import (
+        RecurringTransactionRepository, TransactionCategoryRepository,
+    )
+    from app.modules.transactions.schemas import TransactionUpdate
+    from app.modules.transactions.services import TransactionService
+
+    c = couple
+    alice = c["alice"].id
+    await _expense(async_session, c, amount="20000", type=TransactionType.INCOME, category_id=c["salary"].id)
+    goals = GoalService(async_session)
+    ids = []
+    for title in ("Wedding", "House"):
+        goal = await goals.create_goal(alice, GoalCreate(title=title, category="other", target_amount=Decimal("5000")))
+        ids.append(goal.id)
+        await goals.reserve(goal.id, alice, GoalContributionCreate(amount=Decimal("2000")))
+    wedding, house = ids
+
+    txn_id = await _expense(async_session, c, goal_id=wedding)
+    sid = uuid.UUID((await c["svc"].split_transaction(alice, _body(c, txn_id))).id)
+    await c["svc"].respond(c["bob"].id, sid, "accept", None, "life")
+    txs = TransactionService(TransactionRepository(async_session), TransactionCategoryRepository(async_session),
+                             RecurringTransactionRepository(async_session))
+
+    async def held():
+        money = await goal_money(async_session, alice)
+        return [(money[g].reserved, money[g].spent) for g in (wedding, house)]
+
+    assert await held() == [(1500, 500), (2000, 0)]
+    with pytest.raises(BusinessLogicException) as err:  # cancelling later could take more than House holds
+        await txs.update_transaction(str(txn_id), str(alice), TransactionUpdate(goal_id=str(house)))
+    assert err.value.details["fields"] == ["goal_id"] and "leave a goal" in str(err.value)
+    assert await held() == [(1500, 500), (2000, 0)]
+    await txs.update_transaction(str(txn_id), str(alice), TransactionUpdate(goal_id=""))
+    assert await held() == [(2000, 0), (2000, 0)]
+    row = await _row(async_session, txn_id)
+    assert (row.goal_id, row.amount) == (None, Decimal("500"))
+    assert await _rows(async_session, c["bob"]) == [Decimal("500")]  # the partner's side did not move
+
+    with pytest.raises(BusinessLogicException) as err:
+        await txs.update_transaction(str(txn_id), str(alice), TransactionUpdate(goal_id=str(wedding)))
+    assert err.value.details["fields"] == ["goal_id"]
+
+
 
 async def test_a_change_to_a_zero_share_keeps_your_expense_at_zero(async_session, couple):
     """Bob takes all of it: Alice's expense stays, at 0, not deleted."""

@@ -19,6 +19,7 @@ from .schemas import (
     GoalContributionCreate,
     GoalContributionResponse,
     GoalContributionUpdate,
+    GoalSpendingResponse,
     LifeCashResponse,
 )
 from .service import get_goal_service
@@ -234,6 +235,21 @@ async def list_goal_contributions(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Goal not found")
     return ApiResponse.success_response(
         data=[GoalContributionResponse.model_validate(r) for r in rows]
+    )
+
+
+@router.get("/{goal_id}/spending", response_model=ApiResponse[List[GoalSpendingResponse]])
+async def list_goal_spending(
+    goal_id: UUID,
+    current_user: CurrentUser,
+    session: AsyncSession = Depends(get_db),
+):
+    """The expenses paid from a goal, newest first."""
+    rows = await get_goal_service(session).list_spending(goal_id, current_user.id)
+    if rows is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Goal not found")
+    return ApiResponse.success_response(
+        data=[GoalSpendingResponse.model_validate(r) for r in rows]
     )
 
 

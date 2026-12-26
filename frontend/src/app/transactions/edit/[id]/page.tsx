@@ -773,7 +773,7 @@ export default function EditTransactionPage() {
           variant="flat"
           title={t('transactions:edit', 'Edit Transaction')}
           backHref={returnTo}
-          backLabel={t('transactions:form.backToList', 'Back to Transactions')}
+          backLabel={returnTo.startsWith('/goals') ? t('transactions:form.backToGoals') : t('transactions:form.backToList', 'Back to Transactions')}
           className="mb-3 animate-none"
         />
         <Card padding="none" radius="xl" shadow="none" className="p-4 sm:p-6">

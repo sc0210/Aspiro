@@ -4,7 +4,7 @@ Goals Pydantic Schemas
 Validation schemas for goals API endpoints.
 """
 
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from enum import Enum
 from functools import partial
@@ -251,6 +251,18 @@ class GoalContributionResponse(BaseModel):
     notes: Optional[str] = Field(None, max_length=10000)
     transaction_id: Optional[UUID4] = Field(None, serialization_alias="transactionId")
     created_at: datetime = Field(serialization_alias="createdAt")
+
+    model_config = ConfigDict(from_attributes=True, populate_by_name=True)
+
+
+class GoalSpendingResponse(BaseModel):
+    """One expense paid from a goal, in its own currency."""
+
+    id: UUID4
+    description: Optional[str] = None
+    amount: Decimal
+    currency: str
+    transaction_date: date = Field(serialization_alias="transactionDate")
 
     model_config = ConfigDict(from_attributes=True, populate_by_name=True)
 

@@ -8,6 +8,7 @@ not edited here.
 
 from datetime import datetime, timezone
 from decimal import Decimal
+from uuid import uuid4
 
 import pytest
 
@@ -134,3 +135,27 @@ def test_api_list_edit_delete(api):
     body = api.get(f"/api/v1/goals/{goal['id']}").json()["data"]
     assert D(str(body["currentAmount"])) == D("2500")
     assert api.delete(f"{base}/{rows[0]['id']}").status_code == 404
+
+
+async def test_spending_lists_what_the_spent_figure_is_made_of(async_session, goals, txns, funded, cat):
+    goal = await _goal(goals, funded)
+    await _reserve(goals, funded, goal, "4000")
+    await _pay(txns, funded, cat, "1200", goal=goal)
+    await _pay(txns, funded, cat, "300", goal=goal)
+    await _pay(txns, funded, cat, "50")  # not from the goal
+
+    rows = await goals.list_spending(goal, funded)
+    _, money = await _state(async_session, funded, goal)
+    assert sorted(r.amount for r in rows) == [D("300"), D("1200")]
+    assert sum(r.amount for r in rows) == money.spent
+    assert await goals.list_spending(goal, uuid4()) is None
+
+
+def test_api_spending(api):
+    assert _post_txn(api).status_code in (200, 201)
+    goal = api.post("/api/v1/goals/", json={
+        "title": "Japan trip", "category": "vacation", "targetAmount": 60000, "currency": "TWD",
+    }).json()["data"]
+    r = api.get(f"/api/v1/goals/{goal['id']}/spending")
+    assert (r.status_code, r.json()["data"]) == (200, [])
+    assert api.get("/api/v1/goals/00000000-0000-0000-0000-000000000000/spending").status_code == 404

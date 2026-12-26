@@ -229,6 +229,7 @@
     "errCategory": "請選擇分類",
     "errSameWallet": "來源與目標錢包不能相同",
     "backToList": "返回交易記錄",
+    "backToGoals": "返回理財目標",
     "moreOptions": "選填項目",
     "loanPickHint": "請選擇這筆款項償還的貸款，否則不會減少任何貸款餘額。",
     "noActiveLoans": "目前沒有可連結的貸款。",
