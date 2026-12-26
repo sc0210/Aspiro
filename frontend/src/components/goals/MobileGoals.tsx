@@ -5,6 +5,7 @@ import dynamic from 'next/dynamic';
 import { canMoveGoalCash, goalHorizonRisk, goalProgressAmount } from '@/lib/goals/goalMoney';
 import { LifeCashSummary } from '@/components/goals/LifeCashSummary';
 import { GoalPlanCard } from '@/components/goals/GoalPlanCard';
+import { PurchaseCheckCard } from '@/components/goals/PurchaseCheckCard';
 import { createLinkDefaults } from '@/lib/goals/createLink';
 import { useRouter } from 'next/navigation';
 import { useTranslation } from 'react-i18next';
@@ -190,6 +191,8 @@ export function MobileGoals() {
                 <LifeCashSummary compact />
 
                 <GoalPlanCard compact goals={planGoals} />
+
+                <PurchaseCheckCard />
 
                 {model.count === 0 ? (
                     <div className="rounded-3xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 p-8 text-center space-y-3">

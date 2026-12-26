@@ -604,5 +604,56 @@
     "wedding": "婚禮",
     "baby": "寶寶第一年",
     "hint": "會帶入台灣常見的金額和期限，請改成你自己的。買房可以到「買房 vs 租房」頁用實際房價算出頭期款。"
+  },
+  "purchase": {
+    "title": "大筆開銷試算",
+    "subtitle": "想買車、辦婚禮或裝潢？看看往後 24 個月的現金夠不夠。",
+    "amount": "金額",
+    "month": "什麼時候付",
+    "monthlyCost": "之後每月多出的支出",
+    "failed": "讀不到現金餘額，請稍後再試。",
+    "verdict": {
+      "ok": "付得起",
+      "dips": "付得起，但會動到預備金",
+      "short": "現金不夠"
+    },
+    "okBody": "付完後現金最低剩 {{amount}}（{{date}}），預備金不受影響。",
+    "dipsBody": "{{date}}起，現金會低於 {{amount}} 的預備金。",
+    "shortBody": "{{date}}時最多會缺 {{amount}}，需要賣投資或借錢。",
+    "payback_other": "照每月結餘，要 {{count}} 個月才能把這筆錢存回來，還沒達成的目標也會跟著往後延。",
+    "noPayback": "買了之後每月沒有結餘，這筆錢不會自己存回來。",
+    "tableCaption": "買與不買的現金比較",
+    "colMonth": "月份",
+    "colWithout": "不買",
+    "colWith": "買了之後",
+    "basis": "試算依據",
+    "cash": "現金（生活＋緊急）",
+    "income": "每月收入",
+    "spending": "每月支出（含貸款）",
+    "useRecords": "改回紀錄的金額",
+    "plans": "已知的未來收支",
+    "plansHint": "例如提前還貸款、年終獎金。每月支出不含買進投資，定期定額請加在這裡。",
+    "itemName": "名稱",
+    "itemAmount": "金額",
+    "itemFlow": "類型",
+    "itemMonth": "月份",
+    "flow": {
+      "out-once": "支出一次",
+      "out-monthly": "每月支出",
+      "in-once": "收入一次",
+      "in-monthly": "每月收入"
+    },
+    "add": "加入",
+    "remove": "移除{{name}}",
+    "monthlyFrom": "{{date}}起每月",
+    "past": "{{date}}，已過，不計入",
+    "footnote": "預備金以 {{months}} 個月支出計算。收入和支出預設為近 6 個月的中位數，可以自己改。現金包含目標保留的錢，不含投資；未來收支只存在這台裝置。",
+    "needSpending": "先在下面填每月支出，才能判斷預備金夠不夠。",
+    "anyway": {
+      "dips": "就算不買，這段期間的現金也會低於預備金。",
+      "short": "就算不買，這段期間的現金也會用完。"
+    },
+    "thisMonth": "本月，記帳後請移除，以免重複計算",
+    "monthlyRunning": "{{date}}起每月。如果上面的每月收支已包含，請移除"
   }
 }

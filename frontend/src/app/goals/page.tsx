@@ -10,6 +10,7 @@ import { useGoals, useDeleteGoal, Goal, CreateGoalData } from '@/hooks/useGoals'
 import { usePortfolio } from '@/hooks/usePortfolio';
 import { LifeCashSummary } from '@/components/goals/LifeCashSummary';
 import { GoalPlanCard } from '@/components/goals/GoalPlanCard';
+import { PurchaseCheckCard } from '@/components/goals/PurchaseCheckCard';
 import { createLinkDefaults } from '@/lib/goals/createLink';
 import { goalProgressAmount } from '@/lib/goals/goalMoney';
 import { AssetGoalCard } from '@/components/goals/AssetGoalCard';
@@ -411,6 +412,8 @@ function DesktopGoalsPage() {
 
                 {/* When each goal lands at the pace the user really saves */}
                 {!isLoading && !showError && <GoalPlanCard goals={allActiveGoals} />}
+
+                <PurchaseCheckCard />
 
                 {/* Filters */}
                 <div data-tour="goals-filters" className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:gap-3 bg-white dark:bg-gray-800 p-3 sm:p-4 rounded-lg border border-gray-200 dark:border-gray-700">
