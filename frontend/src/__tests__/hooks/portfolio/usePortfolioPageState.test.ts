@@ -73,21 +73,18 @@ describe('usePortfolioFilters', () => {
 describe('usePortfolioModals', () => {
   it('opens a modal with its data and clears the data on close', () => {
     const { result } = renderHook(() => usePortfolioModals());
-    const h = holding();
-
-    act(() => result.current.openSellModal(h));
-    expect(result.current.modals.sell).toBe(true);
-    expect(result.current.modalData.sellingHolding).toBe(h);
+    act(() => result.current.openEditGoalModal(goal));
+    expect(result.current.modals.editGoal).toBe(true);
+    expect(result.current.modalData.editingGoal).toBe(goal);
     expect(result.current.isAnyModalOpen).toBe(true);
 
-    act(() => result.current.closeModal('sell'));
-    expect(result.current.modals.sell).toBe(false);
-    expect(result.current.modalData.sellingHolding).toBeNull();
+    act(() => result.current.closeModal('editGoal'));
+    expect(result.current.modals.editGoal).toBe(false);
+    expect(result.current.modalData.editingGoal).toBeNull();
     expect(result.current.isAnyModalOpen).toBe(false);
   });
 
   it.each([
-    ['buy', 'buyingSymbol', (m: ReturnType<typeof usePortfolioModals>) => m.openBuyModal('AAPL'), 'AAPL'],
     ['editGoal', 'editingGoal', (m: ReturnType<typeof usePortfolioModals>) => m.openEditGoalModal(goal), goal],
     ['contributeGoal', 'contributeGoal', (m: ReturnType<typeof usePortfolioModals>) => m.openContributeModal(goal), goal],
     ['holdingDetail', 'holdingDetailData', (m: ReturnType<typeof usePortfolioModals>) => m.openHoldingDetailModal(holding()), expect.objectContaining({ id: 'h1' })],
@@ -103,12 +100,10 @@ describe('usePortfolioModals', () => {
   it('opens the data-less modals, toggles, and closes everything', () => {
     const { result } = renderHook(() => usePortfolioModals());
     act(() => {
-      result.current.openBuyModal();
       result.current.openImportExportModal();
       result.current.openDebugPanel();
     });
-    expect(result.current.modalData.buyingSymbol).toBeNull();
-    expect(result.current.modals).toMatchObject({ buy: true, importExport: true, debug: true });
+    expect(result.current.modals).toMatchObject({ importExport: true, debug: true });
 
     act(() => result.current.toggleModal('debug'));
     expect(result.current.modals.debug).toBe(false);

@@ -631,7 +631,7 @@ class PortfolioService:
           deposit  → EXPENSE in Life Wallet   (cash leaving daily funds)
           withdraw → INCOME  in Life Wallet   (cash returning to daily funds)
 
-        Non-cash holdings (stock, ETF, crypto, bond) in portfolio wallet:
+        Non-cash holdings (stock, ETF, crypto, bond, fund, ...) in portfolio wallet:
           buy → EXPENSE in Life Wallet  (capital deployed to buy an asset)
 
         Skipped:
@@ -641,7 +641,12 @@ class PortfolioService:
         wallet_type = holding_data.wallet_type or "portfolio"
         asset_type = (holding_data.type or "").lower()
         is_cash = asset_type == "cash"
-        is_investable = asset_type in ("stock", "etf", "crypto", "bond")
+        # Every type the buy forms offer but cash: a sale credits Life whatever the
+        # type, so a buy that skipped the debit made money out of nothing.
+        is_investable = asset_type in (
+            "stock", "etf", "crypto", "cryptocurrency", "bond",
+            "mutual_fund", "reit", "commodity", "lending",
+        )
 
         if goal_id is not None:
             # Paid with a goal's reserve: always a Life expense, whatever the

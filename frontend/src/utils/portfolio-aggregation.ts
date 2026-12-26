@@ -107,7 +107,8 @@ export function aggregateHoldingsBySymbol(holdings: PortfolioHolding[]): Portfol
       aggregated.push(lots[0]);
     } else {
       // Multiple lots, aggregate them
-      const totalQuantity = lots.reduce((sum, lot) => sum + lot.quantity, 0);
+      // To the 8 decimals the backend stores: 0.1 + 0.2 as floats is more than is held.
+      const totalQuantity = Number(lots.reduce((sum, lot) => sum + lot.quantity, 0).toFixed(8));
 
       // Use pre-calculated totalCost and totalValue from holdings instead of recalculating
       // This preserves currency conversions and backend calculations
@@ -196,4 +197,13 @@ export function aggregateHoldingsBySymbol(holdings: PortfolioHolding[]): Portfol
   });
 
   return aggregated;
+}
+
+/**
+ * The id to sell by. An aggregated row's own id is synthetic; any of its lots
+ * stands for the position, and the backend sells across them oldest first.
+ */
+export function sellableId(holding: PortfolioHolding): string {
+  const lotIds = holding.metadata?.lotIds as string[] | undefined;
+  return holding.id.startsWith('aggregated-') && lotIds?.length ? lotIds[0] : holding.id;
 }

@@ -136,11 +136,7 @@ function DesktopPortfolioPage() {
   // ============================================================
   // Holding CRUD Operations (delete, update lot, update symbol)
   // ============================================================
-  const holdingOps = usePortfolioHoldingOperations(
-    filters.memoizedFilters,
-    modals,
-    aggregatedHoldings,
-  );
+  const holdingOps = usePortfolioHoldingOperations(filters.memoizedFilters);
 
   // ============================================================
   // User Actions (holding clicks, goal actions, chart interactions)
@@ -350,13 +346,12 @@ function DesktopPortfolioPage() {
             onRetryAnalytics={() => { void refetchAnalytics(); }}
             filters={filters}
             editState={editState}
-            modals={modals}
             onHoldingClick={actions.handleHoldingClick as never}
             onDeleteHolding={holdingOps.handleDeleteHolding}
             onUpdateLot={holdingOps.handleUpdateLot}
             onUpdateSymbol={holdingOps.handleUpdateSymbol}
-            onAddInvestment={holdingOps.handleAddInvestment}
-            onSellFromWallet={holdingOps.handleSellFromWallet}
+            onAddInvestment={() => router.push('/portfolio/add')}
+            onSellFromWallet={() => router.push('/portfolio/add?side=sell')}
           />
         </div>
 
@@ -365,7 +360,6 @@ function DesktopPortfolioPage() {
           modals={modals}
           onRefreshPortfolio={refetchAll}
           rawHoldings={portfolioData?.holdings || []}
-          sellableHoldings={aggregatedHoldings}
         />
 
         {/* Delete Confirmation Dialog */}

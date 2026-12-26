@@ -490,7 +490,7 @@ class TestCashInPortfolioPerformanceSkipsSync:
 class TestUnknownAssetTypeSkipsSync:
 
     @pytest.mark.asyncio
-    @pytest.mark.parametrize("asset_type", ["reit", "commodity", "option", ""])
+    @pytest.mark.parametrize("asset_type", ["forex", "option", ""])
     async def test_unknown_type_skips(self, asset_type):
         svc = _make_service()
         h   = _holding(asset_type=asset_type, wallet_type="portfolio")

@@ -14,7 +14,7 @@ import path from 'path';
 const SRC = path.join(__dirname, '..', '..');
 // The edit page renders its groups through TransactionFormFields.
 const FILES = [
-  'app/transactions/add/page.tsx',
+  'components/transactions/AddTransactionForm.tsx',
   'components/transactions/TransactionFormFields.tsx',
 ];
 

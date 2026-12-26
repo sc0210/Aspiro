@@ -1,6 +1,7 @@
 'use client';
 
 import { lazy, Suspense, useCallback } from 'react';
+import { useRouter } from 'next/navigation';
 import { useTranslation } from 'react-i18next';
 import { HoldingsList } from '@/components/portfolio/HoldingsList';
 import { usePrivacy } from '@/contexts/PrivacyContext';
@@ -21,9 +22,9 @@ const AllocationSkeleton = () => (
 import type { Holding } from '@/components/portfolio/HoldingsList';
 import type { PortfolioFiltersState } from '@/hooks/portfolio/usePortfolioFilters';
 import type { PortfolioEditState } from '@/hooks/portfolio/usePortfolioEdit';
-import type { PortfolioModalsState } from '@/hooks/portfolio/usePortfolioModals';
 
 import { Card } from '@/components/ui/Card';
+import { sellableId } from '@/utils/portfolio-aggregation';
 import { QueryErrorCard } from '@/components/ui/QueryErrorCard';
 interface AnalyticsData {
   allocation: {
@@ -52,8 +53,6 @@ interface PortfolioHoldingsSectionProps {
   filters: PortfolioFiltersState;
   /** Edit state from usePortfolioEdit */
   editState: PortfolioEditState;
-  /** Modals state from usePortfolioModals */
-  modals: PortfolioModalsState;
   /** Callback when a holding is clicked for detail view */
   onHoldingClick?: (holding: Holding) => void;
   /** Callback when update prices button is clicked */
@@ -72,7 +71,7 @@ interface PortfolioHoldingsSectionProps {
   onUpdateSymbol?: (symbol: string, updates: { name?: string; sector?: string }) => Promise<void>;
   /** Callback to open buy modal from holdings list */
   onAddInvestment?: () => void;
-  /** Callback to open sell modal from wallet quick-action */
+  /** Callback for the wallet's Sell quick-action */
   onSellFromWallet?: () => void;
 }
 
@@ -98,7 +97,6 @@ interface PortfolioHoldingsSectionProps {
  *   holdings={aggregatedHoldings}
  *   filters={filters}
  *   editState={editState}
- *   modals={modals}
  *   onHoldingClick={handleHoldingClick}
  * />
  * ```
@@ -112,7 +110,6 @@ export function PortfolioHoldingsSection({
   onRetryAnalytics,
   filters,
   editState,
-  modals,
   onHoldingClick: _onHoldingClick,
   onUpdatePrices: _onUpdatePrices,
   isUpdatingPrices: _isUpdatingPrices = false,
@@ -131,19 +128,16 @@ export function PortfolioHoldingsSection({
   // re-render of this section. As inline arrows they did not: ticking one
   // checkbox re-renders here, rebuilds both arrows, and every row sees new
   // props — which silently undid the memo on the exact interaction it was
-  // added for. Both `selectAll` and `openSellModal` are already useCallback'd
-  // in their own hooks; only these adapters were unstable.
+  // added for.
   const { selectAll } = editState;
-  const { openSellModal } = modals;
+  const router = useRouter();
   const handleSelectionChange = useCallback(
     (selected: string[]) => selectAll(selected),
     [selectAll],
   );
-  // `as never` bridges the two Holding shapes, exactly as the inline arrow did;
-  // this change is about the callback's identity, not its body.
   const handleSellHolding = useCallback(
-    (holding: Holding) => openSellModal(holding as never),
-    [openSellModal],
+    (holding: Holding) => router.push(`/portfolio/add?side=sell&holding=${sellableId(holding as never)}`),
+    [router],
   );
 
   const hasAnyHoldings = holdings.length > 0;

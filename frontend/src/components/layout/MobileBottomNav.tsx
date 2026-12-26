@@ -286,7 +286,7 @@ function MoreSheet({ open, onClose, isDemoMode, onExitDemo }: MoreSheetProps) {
  * replace the tabs, which otherwise left the form half the screen.
  */
 export const isFullScreenForm = (path: string | null) =>
-  !!path && /^\/transactions\/(add|edit\/[^/]+)\/?$/.test(path);
+  !!path && /^\/(transactions\/(add|edit\/[^/]+)|portfolio\/add)\/?$/.test(path);
 
 export function MobileBottomNav() {
   const pathname = usePathname();

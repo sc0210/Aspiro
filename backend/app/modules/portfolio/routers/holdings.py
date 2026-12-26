@@ -1190,6 +1190,16 @@ async def sell_holding(
         # FIFO allocation across lots determines the cost basis of the sale.
         allocation = allocate_fifo(lots, quantity)
         cost_basis = allocation.cost_basis
+        # The rule a purchase-date edit already follows, from the other side.
+        if transaction_date is not None and any(
+            c.lot.purchase_date is not None
+            and business_day_of(to_utc(c.lot.purchase_date)) > business_day_of(transaction_date)
+            for c in allocation.consumptions
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="These shares were bought after that day. Pick a later sale date or a smaller quantity.",
+            )
 
         # Calculate transaction amounts
         total_proceeds = quantity * sale_price

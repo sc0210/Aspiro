@@ -1035,6 +1035,9 @@ interface DateRowProps {
   onChange: (day: string) => void;
   /** Shown, not changed: the shortcuts go and the input is read-only. */
   readOnly?: boolean;
+  /** The latest day the picker allows. */
+  max?: string;
+  required?: boolean;
 }
 
 /**
@@ -1043,7 +1046,7 @@ interface DateRowProps {
  * trip for either. Local days, never toISOString(), which is the previous day in
  * Taipei until 08:00.
  */
-export function DateRow({ id, value, onChange, readOnly = false }: DateRowProps) {
+export function DateRow({ id, value, onChange, readOnly = false, max, required }: DateRowProps) {
   const { t } = useTranslation(['transactions']);
   const days = [
     { offset: 0, label: t('transactions:form.today', 'Today') },
@@ -1076,6 +1079,8 @@ export function DateRow({ id, value, onChange, readOnly = false }: DateRowProps)
           id={id}
           type="date"
           value={value}
+          max={max}
+          required={required}
           readOnly={readOnly}
           onChange={(e) => onChange(e.target.value)}
           className={cn(FIELD_INPUT, 'min-w-[9.5rem] flex-1 sm:flex-none sm:w-[9.5rem] shrink-0 px-2.5 min-h-12 lg:min-h-0 lg:h-10 py-0 read-only:bg-gray-100 dark:read-only:bg-gray-800/60')}

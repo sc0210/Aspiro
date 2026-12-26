@@ -180,12 +180,6 @@
       "symbol": "代號",
       "symbolPlaceholder": "例如 006208、AAPL、BTC",
       "totalCost": "總成本",
-      "types": {
-        "bond": "債券",
-        "crypto": "加密貨幣",
-        "etf": "ETF",
-        "stock": "股票"
-      },
       "units": "單位",
       "errSellTooMany": "你只持有 {{max}} 單位",
       "holdingsLoadFailed": "無法載入你的持股。",

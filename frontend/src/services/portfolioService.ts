@@ -575,20 +575,22 @@ class PortfolioService {
         return {
           success: true,
           message: response.message || 'Holding sold successfully',
+          // Decimals arrive as JSON strings: `.toFixed` on one threw after the sale was
+          // saved, so the dialog showed an error and invited selling twice.
           data: {
             transactionId: (response.data as Record<string, unknown>).transaction_id as string,
             holdingId: (response.data as Record<string, unknown>).holding_id as string,
             symbol: (response.data as Record<string, unknown>).symbol as string,
-            quantitySold: (response.data as Record<string, unknown>).quantity_sold as number,
-            salePrice: (response.data as Record<string, unknown>).sale_price as number,
-            totalProceeds: (response.data as Record<string, unknown>).total_proceeds as number,
-            fees: (response.data as Record<string, unknown>).fees as number,
-            taxes: (response.data as Record<string, unknown>).taxes as number,
-            netProceeds: (response.data as Record<string, unknown>).net_proceeds as number,
-            realizedGainLoss: (response.data as Record<string, unknown>).realized_gain_loss as number,
-            realizedGainLossPercentage: (response.data as Record<string, unknown>).realized_gain_loss_percentage as number,
-            remainingQuantity: (response.data as Record<string, unknown>).remaining_quantity as number,
-            cashWalletBalance: (response.data as Record<string, unknown>).cash_wallet_balance as number,
+            quantitySold: Number((response.data as Record<string, unknown>).quantity_sold),
+            salePrice: Number((response.data as Record<string, unknown>).sale_price),
+            totalProceeds: Number((response.data as Record<string, unknown>).total_proceeds),
+            fees: Number((response.data as Record<string, unknown>).fees),
+            taxes: Number((response.data as Record<string, unknown>).taxes),
+            netProceeds: Number((response.data as Record<string, unknown>).net_proceeds),
+            realizedGainLoss: Number((response.data as Record<string, unknown>).realized_gain_loss),
+            realizedGainLossPercentage: Number((response.data as Record<string, unknown>).realized_gain_loss_percentage),
+            remainingQuantity: Number((response.data as Record<string, unknown>).remaining_quantity),
+            cashWalletBalance: Number((response.data as Record<string, unknown>).cash_wallet_balance),
             transactionDate: (response.data as Record<string, unknown>).transaction_date as string,
           }
         };
