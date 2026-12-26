@@ -163,6 +163,22 @@ class TestUpdates:
         await async_session.refresh(u)
         assert u.account_locked_until is None and u.failed_login_attempts == 0
 
+    async def test_a_guess_counted_by_a_parallel_request_is_kept(self, repo, async_session, async_engine):
+        """Login loads the user, then runs bcrypt; another request can count a
+        guess in between. Writing back loaded + 1 lost that guess."""
+        from sqlalchemy.ext.asyncio import AsyncSession
+
+        u = await repo.create_user(data("race@example.com", failed_login_attempts=3))
+        assert (await repo.get_user_by_email("race@example.com")).failed_login_attempts == 3
+
+        async with AsyncSession(async_engine, expire_on_commit=False) as other:
+            assert await UserRepository(other).update_login_info(u.id, "2.2.2.2", success=False)
+
+        assert await repo.update_login_info(u.id, "1.1.1.1", success=False) is True
+        await async_session.refresh(u)
+        assert u.failed_login_attempts == 5
+        assert u.account_locked_until is not None  # the fifth guess locks
+
     async def test_deleted_at_hides_the_user(self, repo):
         u = await repo.create_user(data("d@example.com"))
         await repo.update_user(u.id, {"deleted_at": NOW()})
