@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 from sqlalchemy.pool import NullPool, AsyncAdaptedQueuePool
 
 from app.core.config import get_settings
+from app.core.exceptions import AspiroException
 from app.database.base import Base
 
 logger = logging.getLogger(__name__)
@@ -163,7 +164,12 @@ async def get_db() -> AsyncGenerator[AsyncSession, None]:
         except Exception as e:
             await session.rollback()
             from fastapi.exceptions import RequestValidationError, HTTPException
-            if not isinstance(e, (RequestValidationError, HTTPException)):
+            # A refused request (4xx) is not a database error. Its handler logs it,
+            # without the message, which can quote the user's balance.
+            refused = isinstance(e, (RequestValidationError, HTTPException)) or (
+                isinstance(e, AspiroException) and e.status_code < 500
+            )
+            if not refused:
                 if settings.database_use_nullpool:
                     logger.error(f"Database session error: {e}")
                 else:
