@@ -11,7 +11,7 @@ PortfolioTransaction instead of the field-less Transaction — is covered
 structurally; FIFO math by test_portfolio_cost_basis; the query below.)
 """
 
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from uuid import uuid4
 
@@ -19,12 +19,14 @@ import pytest
 
 from app.modules.portfolio.cost_basis import allocate_fifo
 from app.modules.portfolio.models import (
+    HistoricalPrice,
     HoldingWalletType,
     Portfolio,
     PortfolioHolding,
     PortfolioTransaction,
 )
-from app.modules.portfolio.repositories import HoldingRepository, TransactionRepository
+from app.modules.portfolio.repositories import HoldingRepository
+from app.modules.portfolio.services import PortfolioService
 
 
 def _lot(portfolio_id, user_id, *, qty, avg, purchase_date, wallet=HoldingWalletType.PORTFOLIO, active=True):
@@ -158,8 +160,8 @@ class TestGetSellableLots:
 
 @pytest.mark.asyncio
 @pytest.mark.database
-class TestSumRealizedPnl:
-    def _sell(self, portfolio_id, user_id, *, gain, capital_gain_set=True):
+class TestRealizedGainTwd:
+    def _sell(self, portfolio_id, user_id, *, gain, currency="USD", twd=None):
         return PortfolioTransaction(
             id=uuid4(),
             portfolio_id=portfolio_id,
@@ -170,40 +172,61 @@ class TestSumRealizedPnl:
             quantity=Decimal("1"),
             price=Decimal("150"),
             total_amount=Decimal("150"),
-            currency="USD",
-            transaction_date=datetime(2025, 3, 1),
+            currency=currency,
+            transaction_date=datetime(2025, 3, 3, 4),
             cost_basis_method="FIFO",
             cost_basis=Decimal("100"),
-            capital_gain=Decimal(gain) if capital_gain_set else None,
+            capital_gain=None if gain is None else Decimal(gain),
+            item_metadata={} if twd is None else {"capital_gain_twd": twd},
         )
 
-    async def test_sums_capital_gain_and_counts(self, async_session, test_user):
+    async def _seed(self, session, user, sells):
         portfolio = Portfolio(
-            id=uuid4(), user_id=test_user.id, name="P", currency="USD", is_active=True,
+            id=uuid4(), user_id=user.id, name="P", currency="TWD", is_active=True,
         )
-        async_session.add(portfolio)
-        async_session.add_all([
-            self._sell(portfolio.id, test_user.id, gain="650"),
-            self._sell(portfolio.id, test_user.id, gain="-120"),
-            # A buy and a NULL-capital_gain sell must be ignored.
-            PortfolioTransaction(
-                id=uuid4(), portfolio_id=portfolio.id, user_id=test_user.id,
-                symbol="AAPL", type="buy", quantity=Decimal("1"), price=Decimal("100"),
-                total_amount=Decimal("100"), currency="USD",
-                transaction_date=datetime(2025, 1, 1),
-            ),
-            self._sell(portfolio.id, test_user.id, gain="0", capital_gain_set=False),
+        session.add(portfolio)
+        session.add_all([self._sell(portfolio.id, user.id, **s) for s in sells])
+        return portfolio
+
+    async def test_totals_in_twd_and_counts(self, async_session, test_user):
+        async_session.add(HistoricalPrice(
+            symbol="TWD=X", market="FX", date=date(2025, 3, 3), close=Decimal("33"),
+            source="yahoo", currency="TWD",
+        ))
+        portfolio = await self._seed(async_session, test_user, [
+            {"gain": "650", "twd": "21000.50"},  # stored at the sale: used as is
+            {"gain": "-120"},                    # not stored: the sale day's rate
+            {"gain": "40", "currency": "TWD"},
+            {"gain": None},                      # no gain recorded: ignored
         ])
+        async_session.add(PortfolioTransaction(
+            id=uuid4(), portfolio_id=portfolio.id, user_id=test_user.id,
+            symbol="AAPL", type="buy", quantity=Decimal("1"), price=Decimal("100"),
+            total_amount=Decimal("100"), currency="USD",
+            transaction_date=datetime(2025, 1, 1),
+        ))
         await async_session.commit()
 
-        repo = TransactionRepository(async_session)
-        total, count = await repo.sum_realized_pnl(test_user.id)
+        total, count = await PortfolioService(async_session).realized_gain_twd(test_user.id)
 
-        assert total == Decimal("530")  # 650 + (-120)
-        assert count == 2  # buy and NULL-gain sell excluded
+        assert total == Decimal("17080.50")  # 21000.50 - 120 * 33 + 40
+        assert count == 3
+
+    async def test_a_sell_with_no_rate_is_not_counted_as_twd(
+        self, async_session, test_user, monkeypatch
+    ):
+        await self._seed(async_session, test_user, [
+            {"gain": "650"}, {"gain": "40", "currency": "TWD"},
+        ])
+        await async_session.commit()
+        service = PortfolioService(async_session)
+        real = service._to_twd
+
+        async def no_usd_rate(amount, currency, **kw):
+            return (amount, currency) if currency == "USD" else await real(amount, currency, **kw)
+
+        monkeypatch.setattr(service, "_to_twd", no_usd_rate)
+        assert await service.realized_gain_twd(test_user.id) == (Decimal("40"), 1)
 
     async def test_zero_when_no_sells(self, async_session, test_user):
-        repo = TransactionRepository(async_session)
-        total, count = await repo.sum_realized_pnl(test_user.id)
-        assert total == Decimal("0")
-        assert count == 0
+        assert await PortfolioService(async_session).realized_gain_twd(test_user.id) == (Decimal("0"), 0)

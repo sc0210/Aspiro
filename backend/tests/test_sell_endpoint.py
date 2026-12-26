@@ -17,7 +17,7 @@ the handler coroutine directly with the async session and a stub user. Same tric
 used for add_holding() in test_wallet_bridge_atomicity.py.
 """
 
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from uuid import uuid4
 
@@ -26,17 +26,20 @@ from fastapi import HTTPException
 from sqlalchemy import func, select
 
 from app.modules.portfolio.models import (
+    HistoricalPrice,
     HoldingWalletType,
     Portfolio,
     PortfolioHolding,
     PortfolioTransaction,
 )
 from app.modules.portfolio.routers.holdings import sell_holding
+from app.modules.portfolio.services import PortfolioService
 from app.modules.transactions.models import (
     Transaction,
     TransactionType,
     TransactionWalletType,
 )
+from app.utils.exchange_rate_service import ExchangeRateService
 
 pytestmark = [pytest.mark.asyncio, pytest.mark.database]
 
@@ -251,6 +254,53 @@ class TestAuditTrail:
         assert txn.quantity == Decimal("15")
         # Both consumed lots are named, so the sale is reconstructible.
         assert len(txn.lot_ids) == 2
+
+    async def test_a_usd_sale_keeps_its_gain_in_twd(self, async_session, test_user):
+        """Each lot's cost at its own purchase day's rate, the net proceeds at the
+        sale day's: a price that never moved still gains what the dollar did."""
+        uid = test_user.id
+        async_session.add_all([
+            HistoricalPrice(symbol="TWD=X", market="FX", date=day, close=Decimal(rate),
+                            source="yahoo", currency="TWD")
+            for day, rate in [(date(2026, 1, 1), "30"), (date(2026, 1, 2), "31"),
+                              (date(2026, 3, 2), "33")]
+        ])
+        _, lots = await _seed(async_session, uid, [("10", "100", 1), ("10", "100", 2)])
+        for lot in lots:
+            lot.currency = "USD"
+        await async_session.commit()
+
+        result = await _sell(async_session, test_user, lots[0].id,
+                             quantity=Decimal("15"), price=Decimal("100"), fees=Decimal("10"),
+                             transaction_date=datetime(2026, 3, 2, 4, tzinfo=timezone.utc))
+
+        assert result.data["realized_gain_loss"] == Decimal("-10")  # USD: the fee
+        # 1490 * 33 - (1000 * 30 + 500 * 31)
+        assert await PortfolioService(async_session).realized_gain_twd(uid) == (Decimal("3670.00"), 1)
+
+    async def test_a_lot_with_no_purchase_day_rate_shows_no_currency_gain(
+        self, async_session, test_user, monkeypatch
+    ):
+        """Its cost takes the sale day's rate, not today's: both sides of a
+        backdated sale must use the same one."""
+        async def todays_rate(self, *args, **kwargs):
+            return Decimal("36")
+
+        monkeypatch.setattr(ExchangeRateService, "get_exchange_rate", todays_rate)
+        uid = test_user.id
+        async_session.add(HistoricalPrice(
+            symbol="TWD=X", market="FX", date=date(2026, 3, 2), close=Decimal("33"),
+            source="yahoo", currency="TWD",
+        ))
+        _, (lot,) = await _seed(async_session, uid, [("10", "100", 1)])
+        lot.currency = "USD"
+        await async_session.commit()
+
+        await _sell(async_session, test_user, lot.id,
+                    quantity=Decimal("10"), price=Decimal("100"),
+                    transaction_date=datetime(2026, 3, 2, 4, tzinfo=timezone.utc))
+
+        assert await PortfolioService(async_session).realized_gain_twd(uid) == (Decimal("0.00"), 1)
 
     async def test_sale_credits_life_wallet_income(self, async_session, test_user):
         """The bridge, asserted through the endpoint rather than the service."""
