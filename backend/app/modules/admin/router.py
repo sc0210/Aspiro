@@ -590,8 +590,7 @@ async def get_system_stats(
     - Total portfolios and holdings
     - Total transactions
     - Database size and table statistics
-    - Cache hit rate
-    - Active sessions
+    - Postgres buffer cache hit rate (null before any block read)
     """
     # Check permission manually since we're not using RequirePermission dependency
     if not current_admin.has_permission(AdminPermission.VIEW_SYSTEM_STATS):

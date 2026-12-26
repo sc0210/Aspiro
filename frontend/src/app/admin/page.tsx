@@ -210,7 +210,11 @@ export default function AdminPage() {
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
               <SystemHealthCard title={t('admin:stats.uptime')} value={formatUptime(stats.uptime_seconds || 0)} subtitle={t('admin:stats.runningSmoothly')} icon={ServerIcon} status="success" />
-              <SystemHealthCard title={t('admin:stats.cacheHitRate')} value={`${((stats.cache_hit_rate || 0) * 100).toFixed(1)}%`} subtitle={stats.cache_hit_rate >= 0.8 ? 'Optimal' : 'Needs attention'} icon={CpuChipIcon} status={stats.cache_hit_rate >= 0.8 ? 'success' : 'warning'} />
+              {stats.cache_hit_rate == null ? (
+                <SystemHealthCard title={t('admin:stats.cacheHitRate')} value="—" subtitle="No reads yet" icon={CpuChipIcon} status="info" />
+              ) : (
+                <SystemHealthCard title={t('admin:stats.cacheHitRate')} value={`${(stats.cache_hit_rate * 100).toFixed(1)}%`} subtitle={stats.cache_hit_rate >= 0.8 ? 'Optimal' : 'Needs attention'} icon={CpuChipIcon} status={stats.cache_hit_rate >= 0.8 ? 'success' : 'warning'} />
+              )}
               <SystemHealthCard title={t('admin:stats.dbSize')} value={`${(stats.database_size_mb || 0).toFixed(2)} MB`} subtitle={t('admin:stats.totalStorage')} icon={CircleStackIcon} status="info" />
             </div>
 

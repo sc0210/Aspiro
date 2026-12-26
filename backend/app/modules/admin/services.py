@@ -86,6 +86,7 @@ class AdminMonitoringService:
         )
         tx_count = await self.session.execute(select(func.count(Transaction.id)))
         db_size = await self._get_database_size()
+        cache_hit_rate = await self._get_buffer_hit_rate()
 
         return {
             "total_users": user_row.total or 0,
@@ -97,9 +98,8 @@ class AdminMonitoringService:
             "total_transactions": tx_count.scalar() or 0,
             "total_portfolio_value_usd": float(portfolio_row.total_value),
             "database_size_mb": db_size,
-            "cache_hit_rate": 0.85,
+            "cache_hit_rate": cache_hit_rate,
             "uptime_seconds": int(time.time() - _APP_START_TIME),
-            "active_sessions": 0,
         }
 
     async def get_database_statistics(self) -> Dict[str, Any]:
@@ -551,6 +551,23 @@ class AdminMonitoringService:
                 "stale_after_days": STALE_AFTER_DAYS[name],
             }
         return feeds
+
+    async def _get_buffer_hit_rate(self) -> Optional[float]:
+        """Share of block reads Postgres served from its buffer cache, 0..1.
+
+        None until the database has read a block at all: with no reads there
+        is no rate, and 0 would read as "everything missed the cache".
+        """
+        row = (await self.session.execute(text(
+            "SELECT blks_hit, blks_read FROM pg_stat_database"
+            " WHERE datname = current_database()"
+        ))).first()
+        if row is None:
+            return None
+        hit, read = int(row[0] or 0), int(row[1] or 0)
+        if hit + read == 0:
+            return None
+        return hit / (hit + read)
 
     async def _get_database_size(self) -> float:
         """Get current database size in MB"""

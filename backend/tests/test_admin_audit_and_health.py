@@ -367,3 +367,44 @@ class TestChecksThatCouldNotRun:
 
         assert health["data_freshness"]["fx_rates"]["status"] == "unknown"
         assert health["status"] == "degraded"
+
+
+class TestCacheHitRate:
+    """The overview's cache hit rate was a hard-coded 0.85, so it read "Optimal"
+    whatever Postgres was doing. It is now the buffer hit ratio of this database."""
+
+    @staticmethod
+    async def _rate(first_row):
+        from unittest.mock import AsyncMock, Mock
+
+        from app.modules.admin.services import AdminMonitoringService
+
+        result = Mock()
+        result.first.return_value = first_row
+        session = AsyncMock()
+        session.execute.return_value = result
+        return await AdminMonitoringService(session)._get_buffer_hit_rate()
+
+    @pytest.mark.asyncio
+    async def test_is_hits_over_all_block_reads(self):
+        assert await self._rate((900, 100)) == pytest.approx(0.9)
+
+    @pytest.mark.asyncio
+    async def test_a_cold_cache_reads_low_not_optimal(self):
+        assert await self._rate((10, 90)) == pytest.approx(0.1)
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("row", [(0, 0), (None, None), None])
+    async def test_no_block_reads_yet_is_unknown_not_zero(self, row):
+        assert await self._rate(row) is None
+
+    @pytest.mark.asyncio
+    async def test_a_failed_read_raises(self):
+        from unittest.mock import AsyncMock
+
+        from app.modules.admin.services import AdminMonitoringService
+
+        session = AsyncMock()
+        session.execute.side_effect = RuntimeError("stats view unavailable")
+        with pytest.raises(RuntimeError):
+            await AdminMonitoringService(session)._get_buffer_hit_rate()
