@@ -226,6 +226,15 @@ describe('TransactionList', () => {
       });
     });
 
+    it('shows why the server refused the delete', async () => {
+      mockMutateAsync.mockRejectedValue(Object.assign(new Error('Withdraw the split first'), { status: 400 }));
+      render(<TransactionList transactions={[makeTransaction()]} />);
+      openDay();
+      fireEvent.click(screen.getByText('Delete'));
+      fireEvent.click(screen.getAllByText('Delete')[0]);
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Withdraw the split first'));
+    });
+
     it('closes the modal after confirmed deletion', async () => {
       mockMutateAsync.mockResolvedValue({});
       render(<TransactionList transactions={[makeTransaction()]} />);
