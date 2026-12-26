@@ -614,5 +614,57 @@
     "wedding": "Wedding",
     "baby": "Baby's first year",
     "hint": "Fills in a typical Taiwan amount and date: change them to fit yours. For a home, the Housing page can size it from a real price."
+  },
+  "purchase": {
+    "title": "Can I afford it?",
+    "subtitle": "A car, a wedding, a renovation: see whether your cash holds up over the next 24 months.",
+    "amount": "Price",
+    "month": "When you pay",
+    "monthlyCost": "Extra cost every month after",
+    "failed": "Could not read your cash balance. Please try again later.",
+    "verdict": {
+      "ok": "You can afford it",
+      "dips": "Affordable, but it uses your reserve",
+      "short": "Not enough cash"
+    },
+    "okBody": "Your cash bottoms out at {{amount}} ({{date}}) and your reserve stays whole.",
+    "dipsBody": "From {{date}}, cash falls below your {{amount}} reserve.",
+    "shortBody": "You would be up to {{amount}} short by {{date}}, so you would have to sell investments or borrow.",
+    "payback_one": "At what you have left each month, it takes {{count}} month to save this back, and unfinished goals wait that much longer.",
+    "payback_other": "At what you have left each month, it takes {{count}} months to save this back, and unfinished goals wait that much longer.",
+    "noPayback": "Nothing is left over each month after buying it, so this money does not come back by itself.",
+    "tableCaption": "Cash with and without the purchase",
+    "colMonth": "Month",
+    "colWithout": "Without it",
+    "colWith": "If you buy it",
+    "basis": "Based on",
+    "cash": "Cash (Life + Emergency)",
+    "income": "Monthly income",
+    "spending": "Monthly spending (with loans)",
+    "useRecords": "Use my records",
+    "plans": "Known plans",
+    "plansHint": "For example paying off a loan early or a year-end bonus. Monthly spending leaves out buying investments, so add a regular investment here.",
+    "itemName": "Name",
+    "itemAmount": "Amount",
+    "itemFlow": "Type",
+    "itemMonth": "Month",
+    "flow": {
+      "out-once": "Pay once",
+      "out-monthly": "Pay monthly",
+      "in-once": "Receive once",
+      "in-monthly": "Receive monthly"
+    },
+    "add": "Add",
+    "remove": "Remove {{name}}",
+    "monthlyFrom": "Monthly from {{date}}",
+    "past": "{{date}}, past, not counted",
+    "footnote": "The reserve is {{months}} months of spending. Income and spending start as the median of the last 6 months and can be changed. Cash includes money goals have reserved, not investments. Known plans are kept on this device only.",
+    "needSpending": "Enter your monthly spending below first, so the reserve can be worked out.",
+    "anyway": {
+      "dips": "Cash falls below the reserve in this period even without buying it.",
+      "short": "Cash runs out in this period even without buying it."
+    },
+    "thisMonth": "This month. Remove it once recorded, or it counts twice",
+    "monthlyRunning": "Monthly from {{date}}. Remove it if the monthly figures above already include it"
   }
 }
