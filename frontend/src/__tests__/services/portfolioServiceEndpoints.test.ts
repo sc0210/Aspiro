@@ -171,9 +171,10 @@ describe('updateHoldingsBySymbol', () => {
 
 describe('sellHolding', () => {
   const sale = {
-    transaction_id: 't1', holding_id: 'h1', symbol: 'VT', quantity_sold: 2, sale_price: 110,
-    total_proceeds: 220, fees: 1, taxes: 2, net_proceeds: 217, realized_gain_loss: 17,
-    realized_gain_loss_percentage: 8.5, remaining_quantity: 3, cash_wallet_balance: 5000,
+    // Strings, as the API sends decimals.
+    transaction_id: 't1', holding_id: 'h1', symbol: 'VT', quantity_sold: '2', sale_price: '110.00',
+    total_proceeds: '220.00', fees: '1', taxes: '2', net_proceeds: '217.00', realized_gain_loss: '17.00',
+    realized_gain_loss_percentage: '8.5', remaining_quantity: '3', cash_wallet_balance: '5000',
     transaction_date: '2026-10-20',
   };
 

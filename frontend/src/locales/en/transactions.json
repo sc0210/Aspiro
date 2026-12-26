@@ -180,12 +180,6 @@
       "symbol": "Symbol",
       "symbolPlaceholder": "e.g. 006208, AAPL, BTC",
       "totalCost": "Total Cost",
-      "types": {
-        "bond": "Bond",
-        "crypto": "Crypto",
-        "etf": "ETF",
-        "stock": "Stock"
-      },
       "units": "units",
       "errSellTooMany": "You hold only {{max}} units",
       "holdingsLoadFailed": "Couldn't load your holdings.",

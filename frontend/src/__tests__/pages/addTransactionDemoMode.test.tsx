@@ -1,18 +1,21 @@
 import React from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import AddTransactionPage from '@/app/transactions/add/page';
+import AddInvestmentPage from '@/app/portfolio/add/page';
 import { useDemo } from '@/contexts/DemoContext';
 import { useModeAwareUI } from '@/hooks/useAppMode';
 import { transactionService } from '@/services/transactionService';
+import { portfolioService } from '@/services/portfolioService';
 import toast from 'react-hot-toast';
 
 const mockPush = jest.fn();
+let mockQuery = '';
 
 jest.mock('next/navigation', () => ({
   useRouter: () => ({ push: mockPush, replace: jest.fn() }),
   usePathname: () => '/transactions/add',
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => new URLSearchParams(mockQuery),
 }));
 
 jest.mock('@/contexts/DemoContext', () => ({
@@ -63,6 +66,7 @@ jest.mock('@/services/portfolioService', () => ({
   portfolioService: {
     getPortfolio: jest.fn().mockResolvedValue({ success: true, data: { holdings: [] } }),
     sellHolding: jest.fn(),
+    addHolding: jest.fn(),
   },
 }));
 
@@ -284,5 +288,128 @@ describe('AddTransactionPage — demo mode', () => {
     await user.click(screen.getByRole('button', { name: /^Food$/i }));
     await user.type(screen.getByPlaceholderText("What's this for?"), 'Tea{Enter}');
     await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/transactions'));
+  });
+});
+
+describe('AddTransactionPage — investments', () => {
+  beforeEach(() => jest.clearAllMocks());
+
+  it('sells with fees, tax and notes, on the chosen day', async () => {
+    const user = userEvent.setup();
+    setupDemoMode(false);
+    (portfolioService.getPortfolio as jest.Mock).mockResolvedValue({
+      success: true,
+      // Two lots of one symbol sell as one position.
+      data: { holdings: ['h1', 'h2'].map((id) => ({ id, symbol: 'VT', name: 'VT', quantity: 2.5, currentPrice: 150, currency: 'USD', walletType: 'portfolio' })) },
+    });
+    (portfolioService.sellHolding as jest.Mock).mockResolvedValue({
+      success: true, data: { quantitySold: 4, symbol: 'VT', netProceeds: 593, realizedGainLoss: 1 },
+    });
+    render(<AddTransactionPage />);
+    await user.click(screen.getByRole('button', { name: /investment/i }));
+    await user.click(screen.getByRole('button', { name: 'Sell Asset' }));
+    await user.click(await screen.findByRole('button', { name: /VT/ }));
+    await user.clear(screen.getByLabelText(/Quantity to Sell/));
+    await user.type(screen.getByLabelText(/Quantity to Sell/), '4');
+    await user.type(screen.getByLabelText(/Brokerage Fee/), '5');
+    await user.type(screen.getByLabelText(/Transaction Tax/), '2');
+    await user.type(screen.getByLabelText(/Notes/), 'trim');
+    expect(screen.getByText('593')).toBeInTheDocument(); // 4 x the 150 market price - 7
+    // A past day has its own price: today's is neither shown nor sent for it.
+    fireEvent.change(screen.getByLabelText('Date'), { target: { value: '2026-05-20' } });
+    await user.click(screen.getByRole('button', { name: 'Record Sale' }));
+    expect(screen.getByRole('alert')).toHaveTextContent("Enter that day's price.");
+    expect(portfolioService.sellHolding).not.toHaveBeenCalled();
+    await user.type(screen.getByLabelText(/Price \/ Unit/), '100');
+    expect(screen.getByText('393')).toBeInTheDocument(); // 4 x 100 - 7
+    await user.click(screen.getByRole('button', { name: 'Record Sale' }));
+    await waitFor(() => expect(portfolioService.sellHolding).toHaveBeenCalledWith({
+      holdingId: 'h1', quantity: 4, price: 100, fees: 5, taxes: 2, notes: 'trim',
+      transactionDate: '2026-05-20T00:00:00.000Z',
+    }));
+  });
+
+  const buy = async (user: ReturnType<typeof userEvent.setup>, symbol: string) => {
+    setupDemoMode(false);
+    (portfolioService.addHolding as jest.Mock).mockResolvedValue({ success: true });
+    render(<AddTransactionPage />);
+    await user.click(screen.getByRole('button', { name: /investment/i }));
+    await user.type(screen.getByLabelText(/^Symbol/), symbol);
+    await user.type(screen.getByLabelText(/^Quantity/), '3');
+  };
+  const submitBuy = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(screen.getByRole('button', { name: 'Buy & Add to Portfolio' }));
+    await waitFor(() => expect(portfolioService.addHolding).toHaveBeenCalled());
+    return (portfolioService.addHolding as jest.Mock).mock.calls[0][0];
+  };
+
+  it('fills the exchange from the ticker, and keeps a picked one', async () => {
+    const user = userEvent.setup();
+    await buy(user, '00679B');
+    await user.type(screen.getByLabelText(/Price \/ Unit/), '30');
+    expect(screen.getByLabelText('Exchange')).toHaveValue('TWSE');
+    await user.clear(screen.getByLabelText(/^Symbol/));
+    await user.type(screen.getByLabelText(/^Symbol/), 'AAPL');
+    expect(screen.getByLabelText('Exchange')).toHaveValue('NYSE');
+    await user.selectOptions(screen.getByLabelText('Exchange'), 'NASDAQ');
+    await user.selectOptions(screen.getByLabelText(/^Sector/), 'Technology');
+    expect(await submitBuy(user)).toMatchObject({
+      symbol: 'AAPL', exchange: 'NASDAQ', sector: 'Technology', currency: 'USD', averageCost: 30,
+    });
+  });
+
+  it('buys more of a holding as it is held, in a lot of its own', async () => {
+    const user = userEvent.setup();
+    (portfolioService.getPortfolio as jest.Mock).mockResolvedValue({
+      success: true,
+      data: { holdings: [{ id: 'h1', symbol: 'D05.SI', name: 'DBS', quantity: 5, currency: 'SGD', type: 'etf', exchange: 'SGX', sector: 'Financial Services', walletType: 'portfolio' }] },
+    });
+    await buy(user, 'D05.SI');
+    await user.type(screen.getByLabelText(/Price \/ Unit/), '40');
+    expect(screen.getByLabelText('Exchange')).toHaveValue('SGX');
+    expect(await submitBuy(user)).toMatchObject({
+      name: 'DBS', type: 'etf', exchange: 'SGX', currency: 'SGD', sector: 'Financial Services',
+    });
+    expect((portfolioService.addHolding as jest.Mock).mock.calls[0][1]).toBeUndefined();
+  });
+
+  it('needs a date', async () => {
+    const user = userEvent.setup();
+    (portfolioService.getPortfolio as jest.Mock).mockResolvedValue({ success: true, data: { holdings: [] } });
+    await buy(user, 'AAPL');
+    await user.type(screen.getByLabelText(/Price \/ Unit/), '40');
+    fireEvent.change(screen.getByLabelText('Date'), { target: { value: '' } });
+    expect(screen.getByLabelText('Date')).toBeInvalid();
+    await user.click(screen.getByRole('button', { name: 'Buy & Add to Portfolio' }));
+    expect(portfolioService.addHolding).not.toHaveBeenCalled();
+  });
+
+  it('offers no cash: that is a transfer', async () => {
+    await buy(userEvent.setup(), 'AAPL');
+    expect(screen.getByRole('button', { name: 'REIT' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Cash/Savings' })).not.toBeInTheDocument();
+  });
+
+  // /portfolio/add is this same form, without the type picker.
+  it('opened from a holding on the portfolio, sells that holding and returns there', async () => {
+    const user = userEvent.setup();
+    setupDemoMode(false);
+    mockQuery = 'side=sell&holding=b2';
+    const lot = (id: string, symbol: string) => ({ id, symbol, name: symbol, quantity: 2, averageCost: 100, currentPrice: 150, currency: 'TWD', type: 'etf', walletType: 'portfolio' });
+    (portfolioService.getPortfolio as jest.Mock).mockResolvedValue({
+      success: true, data: { holdings: [lot('a1', '0050'), lot('b1', '006208'), lot('b2', '006208'), { ...lot('c1', 'CASH-TWD'), type: 'cash' }] },
+    });
+    (portfolioService.sellHolding as jest.Mock).mockResolvedValue({
+      success: true, data: { quantitySold: 4, symbol: '006208', netProceeds: 600, realizedGainLoss: 200 },
+    });
+    render(<AddInvestmentPage />);
+    expect(await screen.findByRole('button', { name: /006208/ })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByRole('button', { name: /^Expense/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /CASH-TWD/ })).not.toBeInTheDocument();
+    expect(screen.getByText(/\+200 \(\+50\.00%\)/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Record Sale' }));
+    await waitFor(() => expect(portfolioService.sellHolding).toHaveBeenCalledWith(expect.objectContaining({ holdingId: 'b1', quantity: 4 })));
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/portfolio'));
+    mockQuery = '';
   });
 });

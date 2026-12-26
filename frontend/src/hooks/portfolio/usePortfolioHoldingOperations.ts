@@ -9,15 +9,12 @@ import { invalidateDashboardData, QUERY_KEYS } from '@/hooks/useDataSynchronizat
 import { toTWD } from '@/utils/formatters';
 import toast from 'react-hot-toast';
 import type { PortfolioFilters } from './usePortfolioFilters';
-import type { PortfolioModalsState } from './usePortfolioModals';
 
 /**
  * Manages CRUD operations on individual holdings and lots:
  * - Delete a holding (with life-wallet guard)
  * - Update an individual lot (date / quantity / cost)
  * - Update symbol-level metadata (name, sector)
- * - Open the sell modal from the wallet quick-action button
- * - Open the buy modal from the holdings list empty action
  */
 interface CachedPortfolio {
   holdings?: Array<{
@@ -44,8 +41,6 @@ interface CachedPortfolio {
 
 export function usePortfolioHoldingOperations(
   memoizedFilters: PortfolioFilters,
-  modals: PortfolioModalsState,
-  aggregatedHoldings: Array<{ symbol: string }>,
 ) {
   const { t } = useTranslation(['portfolio']);
   const { data: session } = useSession();
@@ -202,23 +197,6 @@ export function usePortfolioHoldingOperations(
     }
   };
 
-  /** Open sell modal without pre-selecting a holding (wallet quick-action) */
-  const handleSellFromWallet = () => {
-    const hasInvestments = aggregatedHoldings.some(
-      h => !h.symbol.toUpperCase().startsWith('CASH-'),
-    );
-    if (hasInvestments) {
-      modals.openSellModal(null as never); // Let user choose inside the modal
-    } else {
-      toast.error(t('portfolio:toast.noHoldingsToSell'));
-    }
-  };
-
-  /** Open buy modal from holdings list */
-  const handleAddInvestment = () => {
-    modals.openBuyModal();
-  };
-
   return {
     handleDeleteHolding,
     handleConfirmDelete,
@@ -226,8 +204,6 @@ export function usePortfolioHoldingOperations(
     pendingDeleteId,
     handleUpdateLot,
     handleUpdateSymbol,
-    handleSellFromWallet,
-    handleAddInvestment,
     isDeleting: deleteHoldingMutation.isPending,
   };
 }

@@ -304,6 +304,17 @@ class TestGuards:
                              quantity=Decimal("15"), price=Decimal("150"))
         assert result.data["quantity_sold"] == Decimal("15")
 
+    async def test_a_sale_dated_before_the_purchase_is_rejected(self, async_session, test_user):
+        """Only the lots the sale takes count: the older one alone may go."""
+        uid = test_user.id
+        _, (old, new) = await _seed(async_session, uid, [("10", "100", 1), ("10", "200", 20)])
+        between = datetime(2026, 1, 10, tzinfo=timezone.utc)
+
+        with pytest.raises(HTTPException) as err:
+            await _sell(async_session, test_user, old.id, quantity=Decimal("11"), transaction_date=between)
+        assert err.value.status_code == 400
+        await _sell(async_session, test_user, old.id, quantity=Decimal("10"), transaction_date=between)
+
     async def test_unauthenticated_caller_is_rejected(
         self, async_session, test_user
     ):

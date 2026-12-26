@@ -90,7 +90,7 @@ describe('isFullScreenForm', () => {
     expect(isFullScreenForm('/transactions/edit/abc-123')).toBe(true);
     expect(isFullScreenForm('/transactions')).toBe(false);
     expect(isFullScreenForm('/transactions/monthly-summary')).toBe(false);
-    expect(isFullScreenForm('/portfolio/add')).toBe(false);
+    expect(isFullScreenForm('/portfolio/add')).toBe(true);
     expect(isFullScreenForm(null)).toBe(false);
   });
 });

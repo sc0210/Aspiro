@@ -52,10 +52,6 @@ describe('usePortfolioHoldingOperations — Fix 7+8', () => {
     sortBy: 'value' as const,
     sortOrder: 'desc' as const,
   };
-  const modals = {
-    openSellModal: jest.fn(),
-    openBuyModal: jest.fn(),
-  } as unknown as Parameters<typeof usePortfolioHoldingOperations>[1];
 
   // Only the five methods these hooks call. Typing this as a real QueryClient
   // required stubbing ~30 members, and lost the jest.Mock surface the
@@ -96,7 +92,7 @@ describe('usePortfolioHoldingOperations — Fix 7+8', () => {
     const confirmSpy = jest.spyOn(window, 'confirm');
 
     const { result } = renderHook(() =>
-      usePortfolioHoldingOperations(defaultFilters, modals, [])
+      usePortfolioHoldingOperations(defaultFilters)
     );
 
     queryClientMock.getQueryData.mockReturnValue({
@@ -113,7 +109,7 @@ describe('usePortfolioHoldingOperations — Fix 7+8', () => {
 
   it('handleCancelDelete clears pendingDeleteId', () => {
     const { result } = renderHook(() =>
-      usePortfolioHoldingOperations(defaultFilters, modals, [])
+      usePortfolioHoldingOperations(defaultFilters)
     );
 
     queryClientMock.getQueryData.mockReturnValue({
@@ -129,7 +125,7 @@ describe('usePortfolioHoldingOperations — Fix 7+8', () => {
 
   it('life-wallet holding shows toast error and does NOT set pendingDeleteId', () => {
     const { result } = renderHook(() =>
-      usePortfolioHoldingOperations(defaultFilters, modals, [])
+      usePortfolioHoldingOperations(defaultFilters)
     );
 
     queryClientMock.getQueryData.mockReturnValue({
@@ -147,7 +143,7 @@ describe('usePortfolioHoldingOperations — Fix 7+8', () => {
     useMutation.mockReturnValue({ mutate: mutateMock, isPending: false });
 
     const { result } = renderHook(() =>
-      usePortfolioHoldingOperations(defaultFilters, modals, [])
+      usePortfolioHoldingOperations(defaultFilters)
     );
 
     queryClientMock.getQueryData.mockReturnValue({

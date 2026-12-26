@@ -96,3 +96,8 @@ describe('aggregateHoldingsBySymbol — goal lots', () => {
     expect(house.id).toBe('house-1');
   });
 });
+
+it('adds fractional lots to what is held, not a float above it', () => {
+  // 0.30000000000000004 made "sell all" ask for more than the backend has.
+  expect(aggregateHoldingsBySymbol([lot({ quantity: 0.1 }), lot({ quantity: 0.2 })])[0].quantity).toBe(0.3);
+});

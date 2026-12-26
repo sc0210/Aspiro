@@ -34,7 +34,6 @@ const toastMock = toast as unknown as { success: jest.Mock; error: jest.Mock };
 const filters = { type: 'all', walletType: 'all', sortBy: 'value' as const, sortOrder: 'desc' as const };
 // The global next-auth mock signs in test@example.com; the hook keys on it.
 const KEY = ['portfolio', filters, 'test@example.com'];
-const modals = { openSellModal: jest.fn(), openBuyModal: jest.fn() } as unknown as Parameters<typeof usePortfolioHoldingOperations>[1];
 
 // TWD totals: 0050 NT$10,000 (cost 8,000) + VT US$1,000 at 30 = NT$30,000 (cost 24,000).
 // The emergency-wallet lot is not in the totals.
@@ -51,10 +50,10 @@ const portfolio = () => ({
   ],
 });
 
-function setup(aggregated: Array<{ symbol: string }> = [{ symbol: 'VT' }]) {
+function setup() {
   const client = createQueryClient();
   client.setQueryData(KEY, portfolio());
-  const hook = renderHook(() => usePortfolioHoldingOperations(filters, modals, aggregated), {
+  const hook = renderHook(() => usePortfolioHoldingOperations(filters), {
     wrapper: createQueryWrapper(client),
   });
   return { client, hook };
@@ -193,21 +192,5 @@ describe('lot and symbol updates', () => {
       await expect(hook.result.current.handleUpdateSymbol('0050', {})).rejects.toThrow('nope');
     });
     expect(toastMock.error).toHaveBeenCalledWith('nope');
-  });
-});
-
-describe('quick actions', () => {
-  it('opens the sell modal only when there is something besides cash to sell', () => {
-    setup([{ symbol: 'CASH-TWD' }]).hook.result.current.handleSellFromWallet();
-    expect(modals.openSellModal).not.toHaveBeenCalled();
-    expect(toastMock.error).toHaveBeenCalled();
-
-    setup([{ symbol: 'CASH-TWD' }, { symbol: 'VT' }]).hook.result.current.handleSellFromWallet();
-    expect(modals.openSellModal).toHaveBeenCalled();
-  });
-
-  it('handleAddInvestment opens the buy modal', () => {
-    setup().hook.result.current.handleAddInvestment();
-    expect(modals.openBuyModal).toHaveBeenCalled();
   });
 });
