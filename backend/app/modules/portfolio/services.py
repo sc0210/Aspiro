@@ -66,6 +66,8 @@ BENCHMARK_MAX_AGE_DAYS = 5
 BENCHMARK_TW = "^TWII"   # TAIEX
 BENCHMARK_US = "VT"      # global equity, priced in USD
 FX_USD_TWD = "TWD=X"
+# Key in a sell's item_metadata: its realized gain in TWD, as a decimal string.
+CAPITAL_GAIN_TWD = "capital_gain_twd"
 
 
 def _closes(rows) -> list:
@@ -481,6 +483,57 @@ class PortfolioService:
         # Convert to response objects
         holding_responses = [HoldingResponse.model_validate(holding) for holding in holdings]
         return holding_responses, total_count
+
+    async def sale_gain_twd(
+        self, consumptions, net_proceeds: Decimal, currency: str, on_day
+    ) -> Optional[Decimal]:
+        """A sale's realized gain in TWD: net proceeds at the sale day's rate less
+        each lot's cost at its purchase day's, the basis the unrealized gain uses.
+        A lot with no stored purchase-day rate costs at the sale day's, so it
+        shows no currency gain rather than a made-up one. None without a rate.
+
+        shortcut: fixed at the sale, like capital_gain, because only the sale
+        knows how much it took from each lot; store the amounts per lot if a
+        later purchase-date edit has to move it.
+        """
+        from app.utils.exchange_rate_service import get_exchange_rate_service
+
+        from .daily_valuation import load_purchase_fx, purchase_day
+
+        sale_rate, unit = await self._to_twd(Decimal("1"), currency, on_day=on_day, stale_ok=True)
+        if unit != "TWD":
+            return None
+        lots = [c.lot for c in consumptions]
+        fx = await load_purchase_fx(self.session, get_exchange_rate_service(self.session), lots)
+        cost = sum(
+            c.quantity_taken * c.lot.average_cost
+            * (fx.stored_rate(currency, purchase_day(c.lot)) or sale_rate)
+            for c in consumptions
+        )
+        return (net_proceeds * sale_rate - cost).quantize(Decimal("0.01"))
+
+    async def realized_gain_twd(self, user_id: UUID) -> Tuple[Decimal, int]:
+        """Total realized gain in TWD over the user's sells, and how many.
+
+        A sell with no stored TWD gain (recorded before it was kept, or when no
+        rate was known) converts its native gain at the sale day's rate. One that
+        still has no rate is left out: its native figure is not TWD.
+        """
+        total, count = Decimal("0"), 0
+        for sell in await self.transaction_repo.get_realized_sells(user_id):
+            stored = (sell.item_metadata or {}).get(CAPITAL_GAIN_TWD)
+            if stored is not None:
+                gain = Decimal(stored)
+            else:
+                gain, unit = await self._to_twd(
+                    sell.capital_gain, sell.currency,
+                    on_day=business_day_of(sell.transaction_date), stale_ok=True,
+                )
+                if unit != "TWD":
+                    continue
+            total += gain
+            count += 1
+        return total, count
 
     async def goal_sale_gain_twd(
         self, consumptions, booked: Optional[Tuple[Decimal, str]], currency: str, on_day

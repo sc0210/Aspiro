@@ -121,7 +121,7 @@ export function PortfolioStatsSection({
         realizedPnl={realizedPnl && realizedPnl.realizedCount > 0 ? {
           realizedGainLoss: realizedPnl.realizedGainLoss,
           realizedCount: realizedPnl.realizedCount,
-          currency: portfolioData?.currency || 'TWD',
+          currency: 'TWD', // the endpoint totals in TWD
         } : undefined}
       />
     </div>

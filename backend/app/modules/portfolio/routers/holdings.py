@@ -1149,6 +1149,7 @@ async def sell_holding(
         from ..sell_schemas import SellHoldingResponse
         from ..models import PortfolioTransaction
         from ..cost_basis import allocate_fifo, total_available
+        from ..services import CAPITAL_GAIN_TWD
 
         holding_repo = get_holding_repository(session)
 
@@ -1253,6 +1254,12 @@ async def sell_holding(
         # creates, so a buy→sell round trip nets to zero in the Life Wallet
         # (minus fees/taxes and ± realized gain/loss).
         portfolio_service = get_portfolio_service(session)
+        realized_twd = await portfolio_service.sale_gain_twd(
+            allocation.consumptions, net_proceeds, holding.currency or "TWD",
+            business_day_of(transaction_date or now),
+        )
+        if realized_twd is not None:
+            transaction.item_metadata = {CAPITAL_GAIN_TWD: str(realized_twd)}
         booked = await portfolio_service.credit_sale_proceeds_to_life(
             user_id=current_user.id,
             net_proceeds=net_proceeds,
@@ -1340,7 +1347,7 @@ async def get_realized_pnl(
     current_user=Depends(get_optional_current_user),
     session: AsyncSession = Depends(get_db),
 ):
-    """Total realized profit/loss from completed sells (sum of FIFO capital gains).
+    """Total realized profit/loss from completed sells (FIFO capital gains), in TWD.
 
     Unauthenticated/demo callers get zeros so the UI simply hides the card.
     """
@@ -1349,8 +1356,7 @@ async def get_realized_pnl(
             data={"realized_gain_loss": 0, "realized_count": 0}
         )
 
-    txn_repo = get_transaction_repository(session)
-    realized, count = await txn_repo.sum_realized_pnl(current_user.id)
+    realized, count = await get_portfolio_service(session).realized_gain_twd(current_user.id)
     return ApiResponse.success_response(
         data={"realized_gain_loss": float(realized), "realized_count": count}
     )

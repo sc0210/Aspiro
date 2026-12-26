@@ -841,31 +841,18 @@ class TransactionRepository:
         )
         return transaction
 
-    async def sum_realized_pnl(
-        self, user_id: UUID, portfolio_id: Optional[UUID] = None
-    ) -> Tuple[Decimal, int]:
-        """Total realized P&L across the user's completed sells.
-
-        Sums ``capital_gain`` over ``type == 'sell'`` transactions (set by the
-        FIFO sell flow) and counts them. Returns ``(realized_gain_loss, count)``.
-        Sums are taken as-is across currencies — mirroring how the rest of the
-        portfolio reports a single gain/loss figure.
-        """
-        conditions = [
-            PortfolioTransaction.user_id == user_id,
-            PortfolioTransaction.type == "sell",
-            PortfolioTransaction.capital_gain.isnot(None),
-        ]
-        if portfolio_id is not None:
-            conditions.append(PortfolioTransaction.portfolio_id == portfolio_id)
-
-        stmt = select(
-            func.coalesce(func.sum(PortfolioTransaction.capital_gain), 0),
-            func.count(PortfolioTransaction.id),
-        ).where(and_(*conditions))
+    async def get_realized_sells(self, user_id: UUID) -> List[PortfolioTransaction]:
+        """The user's sells that recorded a gain (``capital_gain``, in the sell's
+        own currency: see PortfolioService.realized_gain_twd to total them)."""
+        stmt = select(PortfolioTransaction).where(
+            and_(
+                PortfolioTransaction.user_id == user_id,
+                PortfolioTransaction.type == "sell",
+                PortfolioTransaction.capital_gain.isnot(None),
+            )
+        )
         result = await self.session.execute(stmt)
-        total, count = result.one()
-        return Decimal(str(total)), int(count)
+        return list(result.scalars().all())
 
     async def get_trades(self, portfolio_id: UUID, user_id: UUID) -> List[PortfolioTransaction]:
         """All buys and sells of a portfolio, oldest first, unpaginated."""
