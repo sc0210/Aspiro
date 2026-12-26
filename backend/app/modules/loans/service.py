@@ -137,7 +137,11 @@ def _total_interest_remaining(balance: Decimal, annual_pct: Decimal, monthly_pay
 
 
 def _next_payment_date(due_day: int, today: Optional[date] = None) -> date:
-    """Return the next calendar date matching the due_day.
+    """Return the next calendar date matching the due_day, today included.
+
+    A payment due today is due today, not next month: the payment reminder, the
+    dashboard (``loanDue`` in ``frontend/src/lib/dashboard/today.ts``) and the
+    demo loans all count it that way, and the Loans page reads this date.
 
     `today` defaults to the current date; it is injectable so callers such as
     the payment-reminder job can compute deterministically.
@@ -148,7 +152,7 @@ def _next_payment_date(due_day: int, today: Optional[date] = None) -> date:
     max_day = monthrange(year, month)[1]
     clamped = min(due_day, max_day)
     candidate = today.replace(day=clamped)
-    if candidate <= today:
+    if candidate < today:
         # Move to next month
         if month == 12:
             year, month = year + 1, 1
