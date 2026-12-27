@@ -13,5 +13,5 @@ export const demoBudget: BudgetOverview = {
     line('demo-shopping', '購物', 6000, 7200, { category: 'Shopping' }),
     line('demo-trip', '日本旅行', 60000, 22000, { kind: 'total', tag: '日本' }),
   ],
-  other_spent: 8400, typical_other: 9000, typical: { Dining: 9200, Shopping: 6800, Housing: 25000 },
+  other_spent: 8400, typical_other: 9000, typical: { Dining: 9200, Shopping: 6800, Housing: 25000 }, typical_whole: {},
 };

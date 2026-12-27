@@ -144,6 +144,7 @@
     "monthlyHint": "Set a limit per group, and on a detail only if you want one. The rest is counted for you.",
     "open": "Not set yet",
     "usual": "Usually {{amount}}",
+    "widens": "Replaces “{{name}}”",
     "add": "Add",
     "fromSavings": "Paid from savings",
     "fromSavingsHint": "Investing and large plans, kept apart from this month's spending.",

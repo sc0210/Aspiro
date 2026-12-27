@@ -25,6 +25,8 @@ export interface BudgetDraft {
   subcategory: string;
   tag: string;
   isPriority: boolean;
+  /** The whole category this saved line takes now, if it follows one. */
+  was?: string;
 }
 
 const FIELD = 'w-full h-11 rounded-xl border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 text-base sm:text-sm text-gray-900 dark:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500';
@@ -35,10 +37,12 @@ const WHOLE_GROUP = new Set(BUDGET_GROUPS.filter((g) => g.categories.length === 
 /** The select's value for "a tag instead of a category". */
 const BY_TAG = '#';
 
-export function BudgetForm({ initial, typical, typicalIncome, onClose }: {
+export function BudgetForm({ initial, typical, typicalWhole, typicalIncome, onClose }: {
   initial: BudgetDraft;
   /** A usual month per category, to set a limit by. */
   typical: Record<string, number>;
+  /** Per group, with what a limit on one of its categories takes. */
+  typicalWhole: Record<string, number>;
   typicalIncome: number;
   onClose: () => void;
 }) {
@@ -57,9 +61,9 @@ export function BudgetForm({ initial, typical, typicalIncome, onClose }: {
   // What this amount could be compared with; a detail has no figure of its own.
   const usualOf = (category: string, subcategory: string) => {
     if (!category || subcategory) return undefined;
-    // Widening this line from a category to its group: the group's figure leaves out what the line takes now.
-    const widened = initial.id && initial.category && !initial.subcategory && category !== initial.category && budgetGroupOf(initial.category) === category;
-    return (typical[category] ?? 0) + (widened ? typical[initial.category] ?? 0 : 0) || undefined;
+    // Widening this line from a category to its group: the group then covers what the line takes now too.
+    const widened = initial.was && category !== initial.was && budgetGroupOf(initial.was) === category;
+    return (widened ? typicalWhole : typical)[category] || undefined;
   };
   const usual = draft.kind === 'income' ? typicalIncome : draft.kind === 'month' && !byTag ? usualOf(draft.category, draft.subcategory) : undefined;
 
@@ -69,12 +73,17 @@ export function BudgetForm({ initial, typical, typicalIncome, onClose }: {
     const label = (c: string, s: string) => (s ? subcategoryLabel(s, t) : followsLabel(c, t));
     // A name nobody typed follows the choice.
     const auto = draft.name === '' || draft.name === label(draft.category, draft.subcategory);
-    // So does an amount that was only suggested.
-    const suggested = !draft.id && !!usual && draft.amount === String(Math.round(usual));
     const next = usualOf(category, subcategory);
+    const suggestion = next ? String(Math.round(next)) : '';
+    // Opened to widen a limit: any other choice is a new line, and that limit stays as it is.
+    const widening = initial.id && initial.was && initial.was !== initial.category;
+    const back = widening && category === initial.category;
+    // An amount that was only suggested, or that is the other limit's, follows the choice too.
+    const suggested = draft.id ? !!widening && !back : !!usual && draft.amount === String(Math.round(usual));
     set({
       category, subcategory, tag: '', ...(auto ? { name: label(category, subcategory) } : {}),
-      ...(suggested ? { amount: next ? String(Math.round(next)) : '' } : {}),
+      ...(widening ? { id: back ? initial.id : undefined } : {}),
+      ...(back ? { amount: initial.amount } : suggested ? { amount: suggestion } : {}),
     });
   };
 

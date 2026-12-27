@@ -144,6 +144,7 @@
     "monthlyHint": "設大分類就好，想盯緊的細項再另外加。沒設的支出會自動算進去。",
     "open": "還沒設定的大分類",
     "usual": "平常 {{amount}}",
+    "widens": "會取代「{{name}}」",
     "add": "新增",
     "fromSavings": "從存款支出的計畫",
     "fromSavingsHint": "投資和大筆支出，不算進本月還能花的錢。",
