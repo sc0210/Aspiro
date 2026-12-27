@@ -7,7 +7,7 @@ from typing import Optional, List, Dict, Any
 from uuid import UUID
 import logging
 
-from sqlalchemy import select, update, func, and_, desc, case
+from sqlalchemy import select, update, func, and_, or_, desc, case
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -297,11 +297,14 @@ class GamificationRepository:
         return 0
 
     async def _count_user_transactions(self, user_id: UUID) -> int:
-        """Count user's total transactions"""
+        """Count the user's transactions, as every total does: not deleted, completed."""
         # Import here to avoid circular imports
         from ..transactions.models import Transaction
-        
-        query = select(func.count(Transaction.id)).where(Transaction.user_id == user_id)
+        from ..transactions.repositories import TransactionRepository
+
+        query = select(func.count(Transaction.id)).where(
+            *TransactionRepository.counted_conditions(user_id)
+        )
         result = await self.session.execute(query)
         return result.scalar() or 0
     
@@ -339,6 +342,7 @@ class GamificationRepository:
     async def _count_qr_payments(self, user_id: UUID) -> int:
         """Count QR payments made by user"""
         from ..transactions.models import PaymentMethod, Transaction
+        from ..transactions.repositories import TransactionRepository
 
         # Filter on enum members, not raw strings: the column is a plain
         # ``Enum(PaymentMethod)`` so it persists member *names* (LINE_PAY),
@@ -355,7 +359,7 @@ class GamificationRepository:
         ]
         query = select(func.count(Transaction.id)).where(
             and_(
-                Transaction.user_id == user_id,
+                *TransactionRepository.counted_conditions(user_id),
                 Transaction.payment_method.in_(qr_methods),
             )
         )
@@ -365,6 +369,7 @@ class GamificationRepository:
     async def _count_ewallet_payments(self, user_id: UUID) -> int:
         """Count e-wallet payments made by user"""
         from ..transactions.models import PaymentMethod, Transaction
+        from ..transactions.repositories import TransactionRepository
 
         ewallet_methods = [
             PaymentMethod.DIGITAL_WALLET,
@@ -378,7 +383,7 @@ class GamificationRepository:
         ]
         query = select(func.count(Transaction.id)).where(
             and_(
-                Transaction.user_id == user_id,
+                *TransactionRepository.counted_conditions(user_id),
                 Transaction.payment_method.in_(ewallet_methods),
             )
         )
@@ -388,12 +393,13 @@ class GamificationRepository:
     async def _count_expense_tracking_days(self, user_id: UUID) -> int:
         """Count distinct days on which the user logged an expense"""
         from ..transactions.models import Transaction, TransactionType
+        from ..transactions.repositories import TransactionRepository
 
         query = select(
             func.count(func.distinct(Transaction.transaction_date))
         ).where(
             and_(
-                Transaction.user_id == user_id,
+                *TransactionRepository.counted_conditions(user_id),
                 Transaction.type == TransactionType.EXPENSE,
             )
         )
@@ -421,23 +427,33 @@ class GamificationRepository:
         """Count completed emergency-fund goals (judged on the wallet now)"""
         return await self._completed_goal_count(user_id, emergency_only=True)
 
+    @staticmethod
+    def _invested(user_id: UUID) -> list:
+        """The user's lots, held or sold. A sale closes a lot at 0; a deleted one keeps its quantity."""
+        from ..portfolio.models import PortfolioHolding
+
+        return [
+            PortfolioHolding.user_id == user_id,
+            or_(PortfolioHolding.is_active.is_(True), PortfolioHolding.quantity == 0),
+        ]
+
     async def _count_holdings(self, user_id: UUID) -> int:
-        """Count the user's portfolio holdings"""
+        """Count the holdings the user has or has sold"""
         from ..portfolio.models import PortfolioHolding
 
         query = select(func.count(PortfolioHolding.id)).where(
-            PortfolioHolding.user_id == user_id
+            *self._invested(user_id)
         )
         result = await self.session.execute(query)
         return result.scalar() or 0
 
     async def _count_distinct_asset_types(self, user_id: UUID) -> int:
-        """Count distinct asset types held by the user"""
+        """Count distinct asset types the user holds or has sold"""
         from ..portfolio.models import PortfolioHolding
 
         query = select(
             func.count(func.distinct(PortfolioHolding.type))
-        ).where(PortfolioHolding.user_id == user_id)
+        ).where(*self._invested(user_id))
         result = await self.session.execute(query)
         return result.scalar() or 0
 
@@ -447,7 +463,7 @@ class GamificationRepository:
 
         query = select(func.count(PortfolioHolding.id)).where(
             and_(
-                PortfolioHolding.user_id == user_id,
+                *self._invested(user_id),
                 PortfolioHolding.type.in_(
                     ["cpf", "gold_savings", "regional_fund"]
                 ),
@@ -471,9 +487,10 @@ class GamificationRepository:
     async def _count_currencies_used(self, user_id: UUID) -> int:
         """Count distinct currencies used by user"""
         from ..transactions.models import Transaction
-        
+        from ..transactions.repositories import TransactionRepository
+
         query = select(func.count(func.distinct(Transaction.currency))).where(
-            Transaction.user_id == user_id
+            *TransactionRepository.counted_conditions(user_id)
         )
         result = await self.session.execute(query)
         return result.scalar() or 0
