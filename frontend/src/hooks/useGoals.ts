@@ -11,6 +11,7 @@ interface MutationError extends Error {
 import { useSession } from 'next-auth/react';
 import { useTranslation } from 'react-i18next';
 import { apiClient } from '@/lib/api-client';
+import { serverMessage } from '@/lib/serverMessage';
 import { toast } from 'react-hot-toast';
 import { QUERY_KEYS, invalidateDashboardData } from './useDataSynchronization';
 import { useDemo } from '@/contexts/DemoContext';
@@ -131,15 +132,6 @@ export interface LifeCash {
     lifeBalance: number;
     reserved: number;
     available: number;
-}
-
-/** The message the backend wrote for the user, else `fallback`. */
-function serverMessage(error: unknown, fallback: string): string {
-    const status = (error as { status?: unknown })?.status;
-    const message = error instanceof Error ? error.message : '';
-    // ApiError carries the backend's own message; a bare "HTTP error!" does not help.
-    if (typeof status === 'number' && message && !message.startsWith('HTTP error!')) return message;
-    return fallback;
 }
 
 /**

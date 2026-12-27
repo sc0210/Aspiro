@@ -32,6 +32,7 @@ import { portfolioService } from '@/services/portfolioService';
 import { loanService } from '@/services/loanService';
 import { parseInvestDescription, buildInvestDescription } from '@/utils/investmentUtils';
 import { log } from '@/utils/logger';
+import { serverMessage } from '@/lib/serverMessage';
 import { formatCurrency, localDateString, toDateInputValue, formatCashAmount } from '@/utils/formatters';
 import { Card } from '@/components/ui/Card';
 import SplitExpenseModal, { canSplit } from '@/components/transactions/SplitExpenseModal';
@@ -663,7 +664,9 @@ export default function EditTransactionPage() {
       }
     } catch (error) {
       log.error('Error updating transaction:', error);
-      toast.error(t('transactions:toast.updateFailed'));
+      // A refusal says what to do instead (a split's amount is changed on Savings);
+      // a bare "failed" only invites the same save again.
+      toast.error(serverMessage(error, t('transactions:toast.updateFailed')));
     } finally {
       setIsSubmitting(false);
     }
@@ -715,7 +718,7 @@ export default function EditTransactionPage() {
       router.push(returnTo);
     } catch (error) {
       log.error('Error deleting transaction:', error);
-      toast.error(t('transactions:toast.deleteFailed', 'Could not delete the transaction'));
+      toast.error(serverMessage(error, t('transactions:toast.deleteFailed', 'Could not delete the transaction')));
     }
   };
 

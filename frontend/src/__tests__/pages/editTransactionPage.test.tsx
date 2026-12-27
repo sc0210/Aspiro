@@ -535,6 +535,17 @@ describe('EditTransactionPage — delete and duplicate', () => {
     await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/transactions'));
   });
 
+  it('shows why the server refused a delete, and stays on the page', async () => {
+    mockDeleteTransaction.mockRejectedValue(Object.assign(new Error('Withdraw the split first'), { status: 400 }));
+    await renderAndLoad(expenseTx);
+    fireEvent.click(screen.getByRole('button', { name: /Delete transaction/ }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    });
+    expect(mockToastError).toHaveBeenCalledWith('Withdraw the split first');
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+
   it('tells a loan-linked expense that its amount goes back onto the loan', async () => {
     await renderAndLoad({ ...expenseTx, category: 'Loan Payment', loan_id: 'loan-1' });
     fireEvent.click(screen.getByRole('button', { name: /Delete transaction/ }));
@@ -642,6 +653,18 @@ describe('EditTransactionPage — what an edit may and may not change', () => {
     await renderAndLoad(expenseTx);
     fireEvent.click(screen.getByRole('button', { name: 'Update Transaction' }));
     await waitFor(() => expect(mockToastError).toHaveBeenCalledWith('Category not found'));
+  });
+
+  it.each([
+    ['the reason the server refused the save', { status: 400 }, 'Change the split on Savings'],
+    ['a plain failure when the server broke', { status: 500 }, 'transactions:toast.updateFailed'],
+  ])('shows %s', async (_label, status, shown) => {
+    // apiClient throws on a refusal, so this is the path a real one takes.
+    mockUpdateTransaction.mockRejectedValue(Object.assign(new Error('Change the split on Savings'), status));
+    await renderAndLoad(expenseTx);
+    fireEvent.click(screen.getByRole('button', { name: 'Update Transaction' }));
+    await waitFor(() => expect(mockToastError).toHaveBeenCalledWith(shown));
+    expect(mockPush).not.toHaveBeenCalled();
   });
 
   it('keeps a category the form does not list, instead of re-categorising the row on save', async () => {

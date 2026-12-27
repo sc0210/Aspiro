@@ -15,6 +15,7 @@ import { Transaction } from '@/shared/types';
 import { useDeleteTransaction, useUpdateTransaction, useSetDayOrder } from '@/hooks/api-hooks';
 import toast from 'react-hot-toast';
 import { log } from '@/utils/logger';
+import { serverMessage } from '@/lib/serverMessage';
 import { usePrivacy } from '@/contexts/PrivacyContext';
 import { useTranslation } from 'react-i18next';
 import { TransactionRow } from './TransactionRow';
@@ -148,7 +149,7 @@ export function TransactionList({ transactions, isLoading, isFetching, isSearchi
       await deleteTransactionMutation.mutateAsync(pendingDeleteId);
       toast.success(isDemo ? t('common:demoAlert.changesSimulated') : t('transactions:toast.deleted'));
     } catch (error) {
-      toast.error(t('transactions:toast.deleteFailed'));
+      toast.error(serverMessage(error, t('transactions:toast.deleteFailed')));
       log.error('Delete transaction error', error, 'TransactionList');
     } finally {
       setPendingDeleteId(null);
@@ -204,7 +205,7 @@ export function TransactionList({ transactions, isLoading, isFetching, isSearchi
           ? t('common:demoAlert.changesSimulated')
           : t('transactions:list.bulkDeleteDone', { count: idsToDelete.length, defaultValue: 'Deleted {{count}} transactions' }));
       } catch (error) {
-        toast.error(t('transactions:toast.deleteFailed'));
+        toast.error(serverMessage(error, t('transactions:toast.deleteFailed')));
         log.error('Bulk delete error', error, 'TransactionList');
       }
     }, 5000);
@@ -231,7 +232,7 @@ export function TransactionList({ transactions, isLoading, isFetching, isSearchi
       toast.success(`Updated ${field === 'category' ? 'category' : 'wallet'} for ${count} transactions`);
       setSelectedTransactions([]);
     } catch (error) {
-      toast.error('Update failed');
+      toast.error(serverMessage(error, t('transactions:toast.updateFailed')));
       log.error('Bulk reassign error', error, 'TransactionList');
     }
   };
