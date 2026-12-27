@@ -86,12 +86,21 @@ def stats(client, **params):
 
 
 class TestStats:
-    async def test_totals_are_in_twd_and_include_transfer_legs_by_default(self, authenticated_client, ledger):
+    async def test_totals_are_in_twd_and_leave_transfers_out(self, authenticated_client, ledger):
         body = stats(authenticated_client)
         assert body["currency"] == "TWD"
-        assert body["stats"]["total_income"] == pytest.approx(51000)
-        assert body["stats"]["total_expenses"] == pytest.approx(1600)
-        assert body["stats"]["transaction_count"] == 5
+        assert body["stats"]["total_income"] == pytest.approx(50000)
+        assert body["stats"]["total_expenses"] == pytest.approx(600)
+        assert body["stats"]["transaction_count"] == 5  # the list still shows both legs
+        for shown in (body["expense_category_breakdown"], body["top_expenses"], body["top_income"]):
+            assert shown and not any(row.get("description") == "top-up" or row.get("category") == "Transfer" for row in shown)
+
+    @pytest.mark.parametrize("asked, income, expenses", [
+        ({"type": "transfer"}, 1000, 1000), ({"wallet_type": "emergency"}, 1000, 0), ({"search": "top-up"}, 1000, 1000),
+    ])
+    async def test_a_transfer_that_is_asked_for_shows_its_amounts(self, authenticated_client, ledger, asked, income, expenses):
+        s = stats(authenticated_client, **asked)["stats"]
+        assert (s["total_income"], s["total_expenses"]) == (pytest.approx(income), pytest.approx(expenses))
 
     async def test_exclude_transfers_drops_both_legs(self, authenticated_client, ledger):
         s = stats(authenticated_client, exclude_transfers=True)["stats"]

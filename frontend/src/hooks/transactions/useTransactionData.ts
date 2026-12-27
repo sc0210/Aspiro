@@ -5,7 +5,7 @@ import { useQueries } from '@tanstack/react-query';
 import { useDebounce } from '@/hooks/useDebounce';
 import { useTransactions } from '@/hooks/useTransactions';
 import { transactionService } from '@/services/transactionService';
-import { daysNeedingFullTotal, sumDayNet, transactionDayKey } from '@/components/transactions/dayTotals';
+import { daysNeedingFullTotal, sumDayNet, transactionDayKey, transfersAskedFor } from '@/components/transactions/dayTotals';
 import type { Transaction } from '@/shared/types';
 import type { TransactionFilters } from './useTransactionFilters';
 
@@ -165,25 +165,22 @@ export function useTransactionData(
 
   const dayTotals = useMemo(() => {
     const totals: Record<string, number> = {};
-    if (isDemo) {
-      // Demo holds the whole filtered set; total each visible day across it.
-      const visible = new Set(pageRows.map((r) => transactionDayKey(r.date)));
-      const byDay: Record<string, Transaction[]> = {};
-      for (const row of allRows) {
-        const key = transactionDayKey(row.date);
-        if (!visible.has(key)) continue;
-        (byDay[key] ??= []).push(row);
-      }
-      for (const [key, rows] of Object.entries(byDay)) totals[key] = sumDayNet(rows);
-      return totals;
+    // Demo holds the whole filtered set, so its days are complete; otherwise the page's rows.
+    const visible = new Set(pageRows.map((r) => transactionDayKey(r.date)));
+    const byDay: Record<string, Transaction[]> = {};
+    for (const row of isDemo ? allRows : pageRows) {
+      const key = transactionDayKey(row.date);
+      if (visible.has(key)) (byDay[key] ??= []).push(row);
     }
+    const asked = transfersAskedFor(filters, debouncedSearch);
+    for (const [key, rows] of Object.entries(byDay)) totals[key] = sumDayNet(rows, asked);
     splitDays.forEach((date, i) => {
       const value = dayNets[i];
-      // Until the day's figure arrives the list falls back to the page's rows.
+      // Until the day's figure arrives, the page's rows stand in.
       if (typeof value === 'number') totals[transactionDayKey(date)] = value;
     });
     return totals;
-  }, [isDemo, pageRows, allRows, splitDays, dayNets]);
+  }, [isDemo, pageRows, allRows, splitDays, dayNets, filters, debouncedSearch]);
 
   return {
     transactions: pageRows,

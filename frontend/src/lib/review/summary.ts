@@ -36,6 +36,8 @@ export interface SpendingLike {
      */
     ownIncome?: number;
     livingExpenses?: number;
+    /** Rows of transfers between the user's wallets, which the totals leave out. */
+    transferCount?: number;
 }
 
 /**
@@ -99,10 +101,10 @@ export interface IncomeSourceLine extends CategoryLine {
 
 export interface MonthReview {
     range: MonthRange;
-    /** Every row's income and spending: the money that actually moved. */
+    /** The money that came in and went out: every row but transfers between the user's wallets. */
     income: number;
     expenses: number;
-    /** Income minus expenses, every row. */
+    /** Income minus expenses. */
     net: number;
     /** Income the user earned or was given (see `SpendingLike.ownIncome`). */
     ownIncome: number;
@@ -320,6 +322,6 @@ export function buildMonthReview(
                 : undefined,
         verdict: verdictFor(kept, savingsRate),
         hasPrevious: previousIncome > 0 || previousExpenses > 0,
-        isEmpty: income === 0 && expenses === 0,
+        isEmpty: income === 0 && expenses === 0 && !current?.transferCount,
     };
 }

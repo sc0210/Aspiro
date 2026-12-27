@@ -15,8 +15,8 @@ import { ChangeChip } from './ChangeChip';
  *
  * Kept, not income and not spending — either alone can be read as a good month
  * and a bad one. Kept is measured on the user's own money (`MonthReview.kept`):
- * the bars below show every row that moved, but a stock purchase or a top-up
- * of Emergency is not a month that overspent. The verdict sentence above it
+ * the bars below also show holdings traded, loans and pass-through money, but a
+ * stock purchase is not a month that overspent. The verdict sentence above it
  * and the colour of the number come from the same `verdict`, so the words and
  * the colour cannot say different things.
  */
@@ -57,7 +57,7 @@ export function ReviewHero({ review }: ReviewHeroProps) {
     // Not green for a month in progress: it is not a result yet.
     const tone = partial && verdict !== 'over' ? 'text-gray-900 dark:text-white' : TONE[verdict];
     const saved = kept >= 0;
-    // The bars count every row; say so when that differs from what "kept" counts.
+    // The bars count every row but transfers; say so when that differs from what "kept" counts.
     const ownDiffers = review.ownIncome !== income || review.livingExpenses !== expenses;
     // Both bars share one scale, so their lengths are comparable to each other
     // rather than each filling its own row.
@@ -126,7 +126,7 @@ export function ReviewHero({ review }: ReviewHeroProps) {
                     <p className="mt-3 text-xs text-gray-500 dark:text-gray-400">
                         {t(
                             'review.ownMoneyNote',
-                            'Income and spending include transfers between your wallets, investment trades, loans and money that wasn\'t yours. What you kept counts only your own: {{earned}} of own income, {{living}} of living costs.',
+                            'Income and spending include investment trades, loans and money that wasn\'t yours. What you kept counts only your own: {{earned}} of own income, {{living}} of living costs.',
                             {
                                 earned: maskValue(formatTWD(review.ownIncome)),
                                 living: maskValue(formatTWD(review.livingExpenses)),

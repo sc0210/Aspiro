@@ -38,9 +38,9 @@ import {
  * whole of the month before, as it accumulates — the card names the month it is
  * measured against, so a part-month figure is not read as a full one.
  *
- * Both count every row: the wallet balances on the same page move on loans,
- * transfers and investment purchases, so leaving those out of the flows left the
- * two cards unable to explain each other.
+ * Both count loans and investment purchases: the wallet balances on the same page
+ * move on them, so leaving those out of the flows left the two cards unable to
+ * explain each other. Transfers between the wallets are no flow either way.
  *
  * Balances come from the wallet-trend series instead of the portfolio report:
  * that report values *today's* holdings at historical prices, which answers

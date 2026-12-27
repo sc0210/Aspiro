@@ -52,9 +52,8 @@ const toRow = (t: Transaction): ReviewTopRow => ({
  * those by TWD value — exact unless 20+ rows in a high-numbered currency (JPY,
  * KRW) crowd out a bigger TWD one.
  *
- * Every row counts, transfers between wallets and pass-through money included:
- * each one moved money in or out of a wallet, the totals on this page count
- * them, and the lists show where the money actually went and came from.
+ * Pass-through money and holdings count, as in the totals on this page: the lists
+ * show where the money actually went and came from. Transfers between wallets do not.
  */
 export function useReviewTopTransactions(range: MonthRange) {
     const { isDemo, isAuthenticated, user } = useAppMode();

@@ -48,12 +48,14 @@ export interface SpendingReport {
     }[];
     monthlyTrends: MonthlyTrend[];
     /**
-     * The totals above count every row. These are the user's own money only:
+     * The totals above count every row but wallet transfers. These are the user's own money only:
      * income without transfers in, sale proceeds, loans or pass-through, and
      * spending without transfers out, holding purchases or pass-through.
      */
     ownIncome?: number;
     livingExpenses?: number;
+    /** Transfer rows the totals leave out. */
+    transferCount?: number;
     topMerchants: {  // Changed from topExpenseCategories to match backend
         name: string;
         amount: number;

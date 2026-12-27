@@ -1602,7 +1602,7 @@
     "emptyBody": "這個月沒有收入或支出記錄，還沒有東西可以回顧。",
     "addTransaction": "新增一筆交易",
     "noIncomeEarned": "這個月沒有自己的收入",
-    "ownMoneyNote": "收入與支出包含錢包間轉帳、投資買賣、借款與代墊的錢。「存下」只計算自己的收支：自己的收入 {{earned}}，生活花費 {{living}}。",
+    "ownMoneyNote": "收入與支出包含投資買賣、借款與代墊的錢。「存下」只計算自己的收支：自己的收入 {{earned}}，生活花費 {{living}}。",
     "earned": "本月工作收入：{{amount}}",
     "source": {
       "work": "工作收入",

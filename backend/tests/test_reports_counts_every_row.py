@@ -1,10 +1,10 @@
-"""The spending report counts every row in its window, whatever moved the money.
+"""The spending report counts every row but transfers between the user's wallets.
 
-A loan received, a transfer between the wallets and an investment purchase all
-move the wallet balances /review shows beside these figures. An `everyday`
-filter briefly left them out, and the two cards then could not explain each
-other: August read NT$158k of income beside a Life wallet up NT$635k. This pins
-the default, because that is the parity the page depends on.
+A loan received and an investment purchase move the wallet balances /review shows
+beside these figures. An `everyday` filter briefly left them out, and the two
+cards then could not explain each other: August read NT$158k of income beside a
+Life wallet up NT$635k. A transfer is the exception: one wallet gains what the
+other loses, so counting both legs only inflates income and spending alike.
 """
 
 import uuid as uuid_module
@@ -69,21 +69,22 @@ async def august(async_session):
 
 @pytest.mark.asyncio
 @pytest.mark.database
-async def test_borrowed_transferred_and_invested_money_all_count(async_session, august):
+async def test_borrowed_and_invested_money_count_and_a_transfer_does_not(async_session, august):
     report = await ReportsService(async_session).get_spending_report(
         str(august), date(2026, 8, 1), date(2026, 8, 31), detailed=False
     )
 
     assert report.total_income == pytest.approx(60_000 + 1_000_000)
-    assert report.total_expenses == pytest.approx(30_000 + 50_000 + 300_000)
+    assert report.total_expenses == pytest.approx(30_000 + 300_000)
+    assert report.transfer_count == 1
     assert {c.category for c in report.income_breakdown} == {"Salary", "Loan Receipt"}
-    assert {c.category for c in report.category_breakdown} == {"Housing", "Transfer", "Investment Purchase"}
+    assert {c.category for c in report.category_breakdown} == {"Housing", "Investment Purchase"}
 
 
 @pytest.mark.asyncio
 @pytest.mark.database
 async def test_own_money_leaves_out_what_only_moved_the_wallets(async_session, august):
-    """The totals count every row; own income and living costs do not.
+    """The totals count all but transfers; own income and living costs do not.
 
     The savings rate on /review is measured on these, so August's loan, its
     transfer to Emergency and its stock purchase must not read as a month that
@@ -110,7 +111,7 @@ async def test_own_money_leaves_out_what_only_moved_the_wallets(async_session, a
         str(august), date(2026, 8, 1), date(2026, 8, 31), detailed=False
     )
 
-    assert report.total_income == pytest.approx(60_000 + 1_000_000 + 50_000 + 80_000 + 2_000 + 200_000)
+    assert report.total_income == pytest.approx(60_000 + 1_000_000 + 80_000 + 2_000 + 200_000)
     assert report.own_income == pytest.approx(60_000)
     assert report.living_expenses == pytest.approx(30_000)
 

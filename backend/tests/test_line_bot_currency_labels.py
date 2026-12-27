@@ -46,6 +46,7 @@ async def test_summary_card_converts_in_sql_and_is_labelled_twd():
     # The row filter is the real one; only the rate lookup is stubbed.
     from app.modules.transactions.repositories import TransactionRepository
     repo_cls.counted_conditions = TransactionRepository.counted_conditions
+    repo_cls.transfer_leg = TransactionRepository.transfer_leg
 
     rows = MagicMock()
     rows.all.return_value = [SimpleNamespace(category_name="Food", total_amount=Decimal("3150"))]
@@ -66,3 +67,4 @@ async def test_summary_card_converts_in_sql_and_is_labelled_twd():
     sql = str(db.execute.call_args.args[0]).lower()
     assert "upper(transactions.currency)" in sql  # the conversion is in the query
     assert "transactions.status" in sql            # and only completed rows count
+    assert "transfer_group_id is not null" in sql  # a move between wallets is not spending

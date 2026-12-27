@@ -179,8 +179,9 @@ export function MobileTransactions() {
         let expense = 0;
         const spent = new Map<string, number>();
         for (const tx of rows) {
-            // Every row counts, transfer legs and pass-through money included, so
-            // this hero matches the desktop tiles: each one moved a wallet.
+            // As the desktop tiles count: a move between the user's own wallets is
+            // no income and no spending; everything else, pass-through included, is.
+            if (isWalletTransfer(tx)) continue;
             const twd = toTWD(tx.amount || 0, tx.currency || 'TWD');
             if (tx.type === 'income') income += twd;
             else if (tx.type === 'expense') {

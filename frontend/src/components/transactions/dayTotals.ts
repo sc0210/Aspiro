@@ -1,5 +1,15 @@
 import { toTWD } from '@/utils/formatters';
 import type { Transaction } from '@/shared/types';
+import { isWalletTransfer } from '@/utils/expenseGroups';
+
+/**
+ * A move between the user's own wallets is no income and no spending, so the totals
+ * leave it out — unless this view asks for it, by type, wallet, category or a search.
+ * The backend's get_page_stats decides the same way.
+ */
+export function transfersAskedFor(filters: { type: string; walletType: string; category: string }, search: string): boolean {
+  return filters.type === 'transfer' || filters.walletType !== 'all' || filters.category !== 'all' || !!search;
+}
 
 /** The key TransactionList groups rows under — keep the two in step. */
 export function transactionDayKey(date: Transaction['date']): string {
@@ -8,13 +18,12 @@ export function transactionDayKey(date: Transaction['date']): string {
 
 /**
  * A day header's signed total: income minus expense, in TWD. Rows typed
- * `transfer` are neutral; transfer *legs* (an expense leg and an income leg)
- * are counted like any row, so a whole transfer nets to zero within its day —
- * the same way the page totals treat them.
+ * `transfer` are neutral, and so are transfer *legs* (an expense leg and an income
+ * leg) unless the view asks for transfers — the same way the page totals treat them.
  */
-export function sumDayNet(rows: Transaction[]): number {
+export function sumDayNet(rows: Transaction[], withTransfers = false): number {
   return rows.reduce((sum, t) => {
-    if (t.type === 'transfer') return sum;
+    if (t.type === 'transfer' || (!withTransfers && isWalletTransfer(t))) return sum;
     const twd = toTWD(t.amount, t.currency);
     return sum + (t.type === 'income' ? twd : t.type === 'expense' ? -twd : 0);
   }, 0);

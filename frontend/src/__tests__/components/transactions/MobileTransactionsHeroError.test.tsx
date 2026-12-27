@@ -65,11 +65,12 @@ describe('MobileTransactions hero totals', () => {
     mockHeroState = {};
   });
 
-  it('counts transfer legs and pass-through money, like the desktop tiles', () => {
+  it('leaves transfers out and counts pass-through money, like the desktop tiles', () => {
     const today = new Date().toISOString();
     mockHeroState = {
       transactions: [
         { id: 1, type: 'income', amount: 30000, currency: 'TWD', date: today, category: 'Salary' },
+        { id: 5, type: 'expense', amount: 700, currency: 'TWD', date: today, category: 'Dining' },
         { id: 2, type: 'income', amount: 50000, currency: 'TWD', date: today, category: 'Transfer', transferGroupId: 'g1' },
         { id: 3, type: 'expense', amount: 50000, currency: 'TWD', date: today, category: 'Transfer', transferGroupId: 'g1' },
         { id: 4, type: 'expense', amount: 2000, currency: 'TWD', date: today, category: 'Shopping', passThrough: true },
@@ -77,7 +78,8 @@ describe('MobileTransactions hero totals', () => {
     };
     render(<MobileTransactions />);
 
-    expect(screen.getByText(formatTWDCompact(80000))).toBeInTheDocument();
-    expect(screen.getByText(formatTWDCompact(52000))).toBeInTheDocument();
+    expect(screen.getAllByText(formatTWDCompact(30000)).length).toBeGreaterThan(0);
+    expect(screen.queryByText(formatTWDCompact(80000))).not.toBeInTheDocument();
+    expect(screen.getByText(formatTWDCompact(2700))).toBeInTheDocument();
   });
 });

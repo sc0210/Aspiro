@@ -435,6 +435,7 @@ class TestAmountsAreConvertedToTwd:
         usd_row.currency = "USD"
         usd_row.category_obj = None
         usd_row.merchant_name = None
+        usd_row.transfer_group_id = None
 
         rows = MagicMock()
         rows.scalars.return_value.all.return_value = [usd_row]

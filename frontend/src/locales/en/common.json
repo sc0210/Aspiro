@@ -1606,7 +1606,7 @@
     "emptyBody": "No income or spending was logged in this month, so there is nothing to review yet.",
     "addTransaction": "Add a transaction",
     "noIncomeEarned": "No income of your own this month",
-    "ownMoneyNote": "Income and spending include transfers between your wallets, investment trades, loans and money that wasn't yours. What you kept counts only your own: {{earned}} of own income, {{living}} of living costs.",
+    "ownMoneyNote": "Income and spending include investment trades, loans and money that wasn't yours. What you kept counts only your own: {{earned}} of own income, {{living}} of living costs.",
     "earned": "Earned from work: {{amount}}",
     "source": {
       "work": "Work",
