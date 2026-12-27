@@ -3,9 +3,11 @@ import logging
 import sys
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
+from unittest.mock import AsyncMock
 
 import pytest
 from fastapi import HTTPException, Request
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import database, exceptions
 from app.core.logger import JSONFormatter
@@ -47,3 +49,33 @@ async def test_only_messages_without_user_figures_are_logged(status_code, logged
     await exceptions.http_exception_handler(request, HTTPException(status_code, "the message"))
     assert "/sell" in lines[0]
     assert ("the message" in lines[0]) is logged
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "error, logged",
+    [
+        (exceptions.BusinessLogicException("Only NT$1,234 is reserved"), False),
+        (exceptions.NotFoundException("Goal"), False),
+        (exceptions.AspiroException("the message"), True),  # 500
+        (RuntimeError("the message"), True),
+    ],
+)
+async def test_a_refused_request_is_not_logged_as_a_database_error(error, logged, monkeypatch):
+    lines = []
+    monkeypatch.setattr(database.logger, "error", lambda msg, *a, **kw: lines.append(msg))
+    session = AsyncMock(spec=AsyncSession)
+    session.__aenter__.return_value = session
+    session.__aexit__.return_value = False
+    monkeypatch.setattr(database, "async_session", lambda: session)
+
+    dependency = database.get_db()
+    await anext(dependency)
+    with pytest.raises(type(error)):
+        await dependency.athrow(error)
+
+    session.rollback.assert_awaited_once()
+    session.commit.assert_not_awaited()
+    assert bool(lines) is logged
+    if logged:
+        assert "the message" in lines[0]
