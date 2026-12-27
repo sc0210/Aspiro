@@ -651,3 +651,31 @@ class AutoCategorizationResponse(BaseModel):
 
 # Update TransactionCategoryResponse to handle circular reference
 TransactionCategoryResponse.model_rebuild()
+
+
+class DepositResponse(BaseModel):
+    """An open fixed deposit (transactions/deposits.py)."""
+
+    id: uuid.UUID = Field(validation_alias="transfer_group_id")
+    description: str
+    amount: Decimal
+    currency: str
+    transaction_date: date
+    matures_on: date
+    goal_id: Optional[uuid.UUID] = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class DepositReturn(BaseModel):
+    """What came back with a matured deposit, and when (default: today)."""
+
+    transaction_date: Optional[date] = None
+    interest: Decimal = Field(Decimal("0"), ge=0, le=Decimal("9999999999"), decimal_places=2)
+
+
+class DepositRenew(BaseModel):
+    """The next maturity day, and the interest the bank kept in the deposit."""
+
+    matures_on: date
+    interest: Decimal = Field(Decimal("0"), ge=0, le=Decimal("9999999999"), decimal_places=2)

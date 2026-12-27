@@ -684,5 +684,32 @@
     "summary": "Emergency Wallet {{total}}: {{goals}} in goals' deposits, {{free}} for nothing in particular",
     "anyHint": "It stays this goal's money. Whatever is not yet set aside joins it from your free cash.",
     "overWarning": "This goal needs {{extra}} more, but only {{amount}} is free. The rest is set aside for other goals."
+  },
+  "maturity": {
+    "field": "Deposit matures",
+    "term0": "None",
+    "term6": "6 months",
+    "term12": "1 year",
+    "title": "Fixed deposits",
+    "inDays": "matures in {{days}} days",
+    "matured": "matured",
+    "settle": "Settle",
+    "settleFor": "Settle deposit {{name}}",
+    "back": "Move back to Life",
+    "renew": "Renew",
+    "backOn": "Paid on",
+    "interest": "Interest ({{currency}}, optional)",
+    "interestHint": "Recorded separately, as Life Wallet income.",
+    "renewTo": "New maturity day",
+    "renewHint": "Only if the bank keeps it in the deposit: it is added to the amount. Leave it empty to change just the day.",
+    "failed": "Could not update this deposit",
+    "close": "Already back",
+    "closeHint": "If you already moved it back with an ordinary transfer, this takes it off the list. No money moves.",
+    "closeSubmit": "Take off the list",
+    "done": {
+      "back": "Moved back to the Life Wallet",
+      "renew": "Deposit renewed",
+      "close": "Taken off the list"
+    }
   }
 }

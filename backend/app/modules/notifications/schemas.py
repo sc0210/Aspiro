@@ -108,6 +108,9 @@ class NotificationListResponse(BaseModel):
     title: str
     message: str
     priority: NotificationPriority
+    # What the notice is about, for a client that words it in the user's language.
+    related_entity_type: Optional[str] = None
+    data: Optional[Dict[str, Any]] = None
     status: NotificationStatus
     is_read: bool
     is_actionable: bool

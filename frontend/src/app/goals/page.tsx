@@ -8,6 +8,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { MobileGoals } from '@/components/goals/MobileGoals';
 import { useGoals, useDeleteGoal, Goal, CreateGoalData } from '@/hooks/useGoals';
 import { usePortfolio } from '@/hooks/usePortfolio';
+import { DepositsCard } from '@/components/goals/DepositsCard';
 import { LifeCashSummary } from '@/components/goals/LifeCashSummary';
 import { GoalPlanCard } from '@/components/goals/GoalPlanCard';
 import { PurchaseCheckCard } from '@/components/goals/PurchaseCheckCard';
@@ -409,6 +410,7 @@ function DesktopGoalsPage() {
 
                 {/* Life Wallet: what goals hold and what is left to spend */}
                 <LifeCashSummary />
+                <DepositsCard />
 
                 {/* When each goal lands at the pace the user really saves */}
                 {!isLoading && !showError && <GoalPlanCard goals={allActiveGoals} />}

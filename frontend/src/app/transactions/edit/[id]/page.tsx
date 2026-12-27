@@ -16,6 +16,7 @@ import {
   ENTRY_PANEL, ENTRY_SECTION, ENTRY_CAPTION, ENTRY_INPUT, ENTRY_INPUT_INVALID, ERROR_TEXT, NOTE, ROW_LIST, SEGMENTED, SEGMENT, SEGMENT_ON,
   payableGoals,
   transferGoals,
+  type CashFormData,
 } from '@/components/transactions/TransactionFormFields';
 import { useGoals } from '@/hooks/useGoals';
 import { cn } from '@/utils/cn';
@@ -97,7 +98,7 @@ export default function EditTransactionPage() {
   const defaultCurrency = currentUser?.preferred_currency || 'TWD';
 
   const [isLoading, setIsLoading] = useState(true);
-  const [formData, setFormData] = useState({
+  const [formData, setFormData] = useState<CashFormData & { subcategory: string; goalId: string; passThrough: boolean }>({
     type: 'expense',
     amount: '',
     currency: 'TWD',
@@ -157,7 +158,7 @@ export default function EditTransactionPage() {
   // supported" message rather than risk editing only one leg.
   const [transferGroupId, setTransferGroupId] = useState<string | null>(null);
   // The transfer's goal as saved, offered while it still goes the same way.
-  const [transferGoal, setTransferGoal] = useState({ id: '', fromWallet: '' });
+  const [transferGoal, setTransferGoal] = useState({ id: '', fromWallet: '', maturesOn: '' });
   // A real (not demo) transfer leg with no link to its pair. It cannot be saved,
   // so the page says so up front instead of refusing after the user has edited it.
   const [transferUnlinked, setTransferUnlinked] = useState(false);
@@ -316,9 +317,10 @@ export default function EditTransactionPage() {
                 tags: txn.tags || [],
                 loanId: '',
                 goalId: transfer.goalId ?? '',
+                maturesOn: transfer.maturesOn ?? '',
                 passThrough: false,
               });
-              setTransferGoal({ id: transfer.goalId ?? '', fromWallet: transfer.fromWallet });
+              setTransferGoal({ id: transfer.goalId ?? '', fromWallet: transfer.fromWallet, maturesOn: transfer.maturesOn ?? '' });
             } else {
               // Demo mode, or a legacy/unlinked transfer leg (predates the
               // transfer_group_id backfill, or the pairing heuristic missed
@@ -550,6 +552,9 @@ export default function EditTransactionPage() {
           date: formData.date,
           notes: formData.description,
           goalId: formData.goalId,
+          // Only when changed here: the deposit may have been settled elsewhere since this page
+          // loaded, and sending the old day would open it again.
+          maturesOn: formData.maturesOn === transferGoal.maturesOn ? undefined : formData.maturesOn,
         });
 
         if (response.success) {

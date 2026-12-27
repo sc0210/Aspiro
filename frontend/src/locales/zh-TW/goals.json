@@ -673,5 +673,32 @@
     "summary": "緊急錢包 {{total}}：目標的定存 {{goals}}，沒有指定 {{free}}",
     "anyHint": "存入定存後仍是此目標的錢。預留不足的部分會從可用金額加入此目標。",
     "overWarning": "此目標還缺 {{extra}}，但可用金額只有 {{amount}}，其餘會用到預留給其他目標的錢。"
+  },
+  "maturity": {
+    "field": "定存到期日",
+    "term0": "沒有",
+    "term6": "半年",
+    "term12": "一年",
+    "title": "定存",
+    "inDays": "還有 {{days}} 天到期",
+    "matured": "已到期",
+    "settle": "處理",
+    "settleFor": "處理定存 {{name}}",
+    "back": "轉回活存",
+    "renew": "續存",
+    "backOn": "入帳日",
+    "interest": "利息（{{currency}}，選填）",
+    "interestHint": "會另外記成生活錢包的收入。",
+    "renewTo": "新的到期日",
+    "renewHint": "利息留在定存（本利續存）才填，會加進定存金額；沒填就只更新到期日。",
+    "failed": "無法更新這筆定存",
+    "close": "已轉回",
+    "closeHint": "如果已經用一般轉帳轉回活存，選這個就不再列出。不會移動任何錢。",
+    "closeSubmit": "不再列出",
+    "done": {
+      "back": "已轉回生活錢包",
+      "renew": "已續存",
+      "close": "已移出清單"
+    }
   }
 }

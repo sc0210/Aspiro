@@ -261,6 +261,16 @@ async def send_payment_due_reminders():
         return {"created": created}
 
 
+async def send_deposit_reminders():
+    """Tell users of fixed deposits about to mature. Owns its session and commit."""
+    from app.modules.transactions.deposits import generate_deposit_reminders
+
+    async with async_session() as session:
+        created = await generate_deposit_reminders(session)
+        await session.commit()
+        return {"created": created}
+
+
 async def send_spending_alerts():
     """Emit spending alerts for users over their recent monthly average.
 
@@ -420,6 +430,15 @@ def init_scheduler():
         name="Daily Payment-Due Reminders",
     )
     logger.info("Scheduled: Daily payment-due reminders at 09:00 TST (01:00 UTC)")
+
+    # Daily Deposit Reminders, at 01:02 UTC (09:02 TST). Once per maturity day,
+    # so a missed run self-heals.
+    add_job(
+        send_deposit_reminders,
+        CronTrigger(hour=1, minute=2, timezone=ZoneInfo("UTC")),
+        id="daily_deposit_reminders",
+        name="Daily Deposit Reminders",
+    )
 
     # ==========================================
     # Daily Spending Alerts

@@ -158,6 +158,7 @@
       "crypto_price_update": "加密貨幣價格",
       "daily_historical_sync": "歷史價格同步",
       "daily_payment_due_reminders": "還款到期提醒",
+      "daily_deposit_reminders": "定存到期提醒",
       "daily_spending_alerts": "支出提醒"
     },
     "jobSummary": {

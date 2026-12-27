@@ -22,7 +22,7 @@ one by hand or on a host with `ENABLE_SCHEDULER=false`.
 |---|---|
 | `run_price_update_job.py [TW\|US\|CRYPTO\|ALL]` | Live price refresh |
 | `run_historical_sync_job.py` | Recent `historical_prices` sync |
-| `run_payment_reminders.py` | Payment-due notifications |
+| `run_payment_reminders.py` | Payment-due and deposit-maturity notifications |
 | `run_spending_alerts.py` | Spending-alert notifications |
 
 ## Backfills and repairs

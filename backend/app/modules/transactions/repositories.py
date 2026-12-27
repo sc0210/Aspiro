@@ -687,6 +687,56 @@ class TransactionRepository:
         result = await self.db.execute(stmt)
         return list(result.scalars().all())
 
+    @staticmethod
+    def open_deposits():
+        """One row per open fixed deposit, all users': the side that left Life (deposits.py)."""
+        return (
+            select(Transaction)
+            .where(
+                Transaction.matures_on.isnot(None),
+                Transaction.type == TransactionType.EXPENSE,
+                *TransactionRepository.countable_conditions(),
+            )
+            .order_by(Transaction.matures_on, Transaction.transaction_date, Transaction.id)
+        )
+
+    async def lock_open_deposit(self, group_id: str, user_id: str) -> List[Transaction]:
+        """An open deposit's rows, the one that left Life first; empty when it is settled."""
+        rows = (await self.db.execute(
+            select(Transaction)
+            .where(
+                Transaction.transfer_group_id == uuid_module.UUID(str(group_id)),
+                Transaction.user_id == uuid_module.UUID(str(user_id)),
+                Transaction.is_deleted == False,  # noqa: E712
+                Transaction.matures_on.isnot(None),
+            )
+            .order_by(Transaction.id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )).scalars().all()
+        return sorted(rows, key=lambda row: row.type != TransactionType.EXPENSE)
+
+    async def transfers_with_reference(self, reference: str, user_id: str) -> List[Transaction]:
+        """The live transfer rows a deposit's return or renewal wrote (a trailing % matches any day)."""
+        return list((await self.db.execute(select(Transaction).where(
+            Transaction.user_id == uuid_module.UUID(str(user_id)),
+            Transaction.reference_id.like(reference),
+            Transaction.transfer_group_id.isnot(None),
+            Transaction.is_deleted == False,  # noqa: E712
+        ))).scalars().all())
+
+    async def undo_deposit_return(self, reference: str, user_id: str) -> None:
+        """Open a deposit again and withdraw the interest its deleted return recorded (caller commits)."""
+        _, group_id, matures_on = reference.split(":")
+        mine = Transaction.user_id == uuid_module.UUID(str(user_id))
+        await self.db.execute(update(Transaction).where(
+            mine, Transaction.transfer_group_id == uuid_module.UUID(group_id), Transaction.matures_on.is_(None),
+        ).values(matures_on=date.fromisoformat(matures_on)))
+        await self.db.execute(update(Transaction).where(
+            mine, Transaction.reference_id == reference, Transaction.transfer_group_id.is_(None),
+            Transaction.is_deleted == False,  # noqa: E712
+        ).values(is_deleted=True, deleted_at=func.now()))
+
     async def soft_delete(self, transaction_id: str, user_id: str, commit: bool = True) -> bool:
         """Soft delete a transaction. commit=False flushes instead (see create)."""
         # Convert string UUIDs to UUID objects

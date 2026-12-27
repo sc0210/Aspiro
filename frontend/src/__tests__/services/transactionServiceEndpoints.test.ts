@@ -259,6 +259,29 @@ describe('transfers', () => {
   });
 });
 
+describe('deposits', () => {
+  it('lists them with numbers and settles each through its own call', async () => {
+    api.get.mockResolvedValue({ success: true, data: [{
+      id: 'g1', description: 'Bank A', amount: '1000.00', currency: 'TWD', transaction_date: '2026-01-05',
+      matures_on: '2027-01-05', goal_id: null,
+    }] });
+    await expect(transactionService.getDeposits()).resolves.toEqual([{
+      id: 'g1', description: 'Bank A', amount: 1000, currency: 'TWD', transactionDate: '2026-01-05',
+      maturesOn: '2027-01-05', goalId: null,
+    }]);
+
+    api.post.mockResolvedValue({ success: true });
+    await transactionService.returnDeposit('g1', '2027-01-06', 12.5);
+    await transactionService.renewDeposit('g1', '2028-01-05', 0);
+    await transactionService.closeDeposit('g1');
+    expect(api.post.mock.calls).toEqual([
+      ['/transactions/deposits/g1/return', { transaction_date: '2027-01-06', interest: 12.5 }],
+      ['/transactions/deposits/g1/renew', { matures_on: '2028-01-05', interest: 0 }],
+      ['/transactions/deposits/g1/close', {}],
+    ]);
+  });
+});
+
 describe('downloadCSV', () => {
   const realFetch = global.fetch;
   let clicked: HTMLAnchorElement[];

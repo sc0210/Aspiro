@@ -143,6 +143,7 @@ async def generate_payment_due_reminders(
             related_entity_type="loan",
             related_entity_id=loan.id,
             data={
+                "name": loan.name,
                 "due_date": due_iso,
                 "amount": str(loan.minimum_payment),
                 "currency": loan.currency,

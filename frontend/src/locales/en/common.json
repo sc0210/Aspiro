@@ -845,7 +845,144 @@
     "markAllRead": "Mark all read",
     "new": "new",
     "noNew": "No new notifications.",
-    "unreadCount": "{{label}}, {{count}} unread"
+    "unreadCount": "{{label}}, {{count}} unread",
+    "deposit": {
+      "title": "🏦 Deposit matures in {{days}} days",
+      "message": "{{name}} ({{amount}}) matures on {{date}}. Move it back to Life or renew it."
+    },
+    "loan": {
+      "title": "💳 Payment due in {{days}} days",
+      "message": "{{name}}: {{amount}} due by {{date}}."
+    },
+    "spending": {
+      "title": "📊 Spending above your usual",
+      "message": "You've spent {{spent}} so far this month, {{percent}}% above your recent average of {{average}}."
+    },
+    "achievement": {
+      "title": "🏆 Achievement unlocked",
+      "message": "You earned “{{name}}” (+{{points}} XP)"
+    },
+    "goal": {
+      "title": "🎯 Goal reached",
+      "message": "You completed your goal “{{name}}”!"
+    },
+    "unnamedDeposit": "Fixed deposit",
+    "depositToday": {
+      "title": "🏦 Deposit matures today",
+      "message": "{{name}} ({{amount}}) matures today. Move it back to Life or renew it."
+    },
+    "depositPast": {
+      "title": "🏦 Deposit has matured",
+      "message": "{{name}} ({{amount}}) matured on {{date}}. Move it back to Life or renew it."
+    },
+    "loanToday": {
+      "title": "💳 Payment due today",
+      "message": "{{name}}: {{amount}} due today ({{date}})."
+    },
+    "splitAdded": {
+      "title": "Shared bill added",
+      "message": "{{name}} split “{{bill}}” with you; your share is in your ledger."
+    },
+    "splitProposed": {
+      "title": "New shared bill",
+      "message": "{{name}} wants to split “{{bill}}” with you."
+    },
+    "splitAccepted": {
+      "title": "Shared bill accepted",
+      "message": "{{name}} accepted “{{bill}}”."
+    },
+    "splitDeclined": {
+      "title": "Shared bill declined",
+      "message": "{{name}} declined “{{bill}}”."
+    },
+    "splitWithdrawn": {
+      "title": "Shared bill withdrawn",
+      "message": "{{name}} withdrew “{{bill}}”."
+    },
+    "splitCancelled": {
+      "title": "Shared bill cancelled",
+      "message": "{{name}} cancelled “{{bill}}”; your share was removed."
+    },
+    "splitClosed": {
+      "title": "Shared bill closed",
+      "message": "{{name}} closed “{{bill}}”; nothing is owed on it now."
+    },
+    "splitUpdated": {
+      "title": "Shared bill updated",
+      "message": "{{name}} updated “{{bill}}”."
+    },
+    "cancelAsked": {
+      "title": "Asked to cancel a shared bill",
+      "message": "{{name}} asks to cancel “{{bill}}”."
+    },
+    "changeAsked": {
+      "title": "Change to a shared bill",
+      "message": "{{name}} wants to change “{{bill}}”."
+    },
+    "changeAccepted": {
+      "title": "Change accepted",
+      "message": "{{name}} accepted your change to “{{bill}}”."
+    },
+    "changeDeclined": {
+      "title": "Change declined",
+      "message": "{{name}} declined your change to “{{bill}}”."
+    },
+    "cancelAccepted": {
+      "title": "Cancel request accepted",
+      "message": "{{name}} agreed to cancel “{{bill}}”."
+    },
+    "cancelDeclined": {
+      "title": "Cancel request declined",
+      "message": "{{name}} did not agree to cancel “{{bill}}”."
+    },
+    "repaidRecorded": {
+      "title": "Repayment recorded",
+      "message": "{{name}} recorded that you paid back {{amount}}."
+    },
+    "repaidClaimed": {
+      "title": "Did this arrive?",
+      "message": "{{name}} says they paid you back {{amount}}. Confirm it to clear it from what they owe."
+    },
+    "repaidConfirmed": {
+      "title": "Repayment confirmed",
+      "message": "{{name}} confirmed your repayment of {{amount}}."
+    },
+    "repaidRefused": {
+      "title": "Repayment not confirmed",
+      "message": "{{name}} did not confirm your repayment of {{amount}}."
+    },
+    "repaidUndone": {
+      "title": "Repayment withdrawn",
+      "message": "{{name}} took back the repayment of {{amount}}."
+    },
+    "settleReminder": {
+      "title": "Reminder from {{name}}",
+      "message": "You owe {{name}} {{amount}} for shared bills. Settle up when you can."
+    },
+    "settleReminded": {
+      "title": "You reminded {{name}}",
+      "message": "You reminded {{name}} to settle up {{amount}}."
+    },
+    "invite": {
+      "title": "New peer invite",
+      "message": "{{name}} wants to connect with you as a peer. Accepting shares your wallet totals and net worth with each other."
+    },
+    "inviteAccepted": {
+      "title": "Peer invite accepted",
+      "message": "{{name}} accepted your peer invite."
+    },
+    "inviteDeclined": {
+      "title": "Peer invite declined",
+      "message": "{{name}} declined your peer invite."
+    },
+    "goalDeposit": {
+      "title": "New shared savings deposit",
+      "message": "{{name}} set aside {{amount}} toward “{{bill}}”."
+    },
+    "goalTogether": {
+      "title": "Shared goal reached!",
+      "message": "“{{bill}}” reached its target together."
+    }
   },
   "portfolio": {
     "heatmapColorToggleHint": "Switch gain/loss colours (TW markets use red for gains)",

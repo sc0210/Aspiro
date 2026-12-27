@@ -44,6 +44,13 @@ from .subcategories import is_detail_of, listed_detail
 
 logger = logging.getLogger(__name__)
 
+# reference_id of the rows that brought a deposit back: "deposit:<its transfer>:<its maturity day>".
+DEPOSIT_REFERENCE = "deposit:"
+# And of the larger deposit one was renewed into: "renewal:<its transfer>:<its maturity day>".
+RENEWAL_REFERENCE = "renewal:"
+# What create_transfer calls a deposit the user did not name.
+DEPOSIT_DESCRIPTION = "Transfer to Emergency Wallet"
+
 # The catch-all an unknown category_name resolves to, per type. Both are in the
 # fresh-install seed (scripts/seed/categories.sql); "Others" matches the LINE bot's.
 UNKNOWN_CATEGORY_FALLBACK = {"expense": "Others", "income": "Other Income"}
@@ -275,6 +282,12 @@ class TransactionService:
         transaction_date: date,
         notes: Optional[str] = None,
         goal_id: Optional[str] = None,
+        matures_on: Optional[str] = None,
+        returning: Optional[List[Transaction]] = None,
+        renewing: Optional[str] = None,
+        interest: Decimal = Decimal("0"),
+        sets_aside: Decimal = Decimal("0"),
+        commit: bool = True,
     ) -> Dict[str, Any]:
         """
         Create a wallet-to-wallet transfer (atomic operation).
@@ -294,6 +307,12 @@ class TransactionService:
             notes: Optional notes
             goal_id: The goal this money is for: a fixed deposit made with its
                 money, or one coming back to it (goals/reservations.py)
+            matures_on: The day a fixed deposit matures (transactions/deposits.py)
+            returning, interest: The deposit's rows this transfer brings back, and
+                what it earned; settled in the same commit (return_deposit)
+            renewing: The reference of the return this deposit goes on from
+            sets_aside: The part of a goal's deposit that is new money for it, whatever
+                it has reserved already (interest a renewed deposit kept)
 
         Returns:
             Dict with created transactions/holdings
@@ -364,6 +383,10 @@ class TransactionService:
 
         created_items = []
         goal = self._goal_uuid(goal_id)
+        matures = self._maturity(matures_on, transaction_date, to_wallet)
+        # Which deposit this brings back, so deleting it can undo that (delete_transaction).
+        reference = (f"{DEPOSIT_REFERENCE}{returning[0].transfer_group_id}:{returning[0].matures_on.isoformat()}"
+                     if returning else RENEWAL_REFERENCE + renewing if renewing else None)
         if goal is not None:
             await self._goals.transfer_goal(uuid.UUID(str(user_id)), goal)
 
@@ -387,6 +410,8 @@ class TransactionService:
                 "status": TransactionStatus.COMPLETED,
                 "processed_at": datetime.now(timezone.utc),
                 "goal_id": goal,
+                "matures_on": matures,
+                "reference_id": reference,
             }
 
             # Use flush (not commit) so both legs are in the same transaction
@@ -422,6 +447,8 @@ class TransactionService:
                 "processed_at": datetime.now(timezone.utc),
                 "transfer_group_id": source_transaction.id,
                 "goal_id": goal,
+                "matures_on": matures,
+                "reference_id": reference,
             }
 
             dest_transaction = await self.transaction_repo.create_flush(
@@ -431,11 +458,34 @@ class TransactionService:
             logger.debug(f"✅ Flushed destination transaction: {dest_transaction.id}")
 
             if goal is not None:
-                await self._follow_transfer(source_transaction, user_id, goal)
+                await self._follow_transfer(source_transaction, user_id, goal, sets_aside=sets_aside)
 
-            # Single commit covers both legs — atomicity guaranteed
-            await self.transaction_repo.db.commit()
-            logger.debug(f"✅ Transfer committed atomically: {len(created_items)} items")
+            for row in returning or []:
+                row.matures_on = None
+            if interest > 0:
+                # Installs seeded from scripts/seed have the singular name.
+                category = (await self.category_repo.get_by_name("Investment Returns", TransactionType.INCOME)
+                            or await self.category_repo.get_by_name("Investment Return", TransactionType.INCOME))
+                await self.transaction_repo.create_flush({
+                    "user_id": user_id,
+                    "type": TransactionType.INCOME,
+                    "wallet_type": to_wallet,
+                    "category_id": str(category.id) if category else await self._ensure_category_id(
+                        {"category_name": "Investment Returns", "type": TransactionType.INCOME.value}),
+                    "amount": interest,
+                    "currency": currency,
+                    "description": f"Interest: {notes}"[:500] if notes else "Deposit interest",
+                    "reference_id": reference,
+                    "transaction_date": transaction_date,
+                    "payment_method": "bank_transfer",
+                    "status": TransactionStatus.COMPLETED,
+                    "processed_at": datetime.now(timezone.utc),
+                }, user_id)
+
+            # Single commit covers every row — atomicity guaranteed
+            if commit:
+                await self.transaction_repo.db.commit()
+            logger.debug(f"✅ Transfer written atomically: {len(created_items)} items")
 
             return {
                 "success": True,
@@ -474,7 +524,88 @@ class TransactionService:
             "transaction_date": expense_leg.transaction_date.isoformat(),
             "notes": expense_leg.notes,
             "goal_id": str(expense_leg.goal_id) if expense_leg.goal_id else None,
+            "matures_on": expense_leg.matures_on.isoformat() if expense_leg.matures_on else None,
         }
+
+    @staticmethod
+    def _maturity(value: Optional[str], placed: date, to_wallet: str) -> Optional[date]:
+        """A deposit's maturity day from the API; only money put into Emergency has one."""
+        if not value or to_wallet != TransactionWalletType.EMERGENCY.value:
+            return None
+        try:
+            day = date.fromisoformat(value)
+        except ValueError:
+            raise ValidationException("Invalid maturity date", details={"matures_on": value})
+        if day <= placed:
+            raise ValidationException("A deposit matures after the day it is made", details={"matures_on": value})
+        return day
+
+    async def _open_deposit(self, user_id: str, group_id: str) -> List[Transaction]:
+        """An open deposit's rows, locked: a second tap finds it settled."""
+        rows = await self.transaction_repo.lock_open_deposit(group_id, user_id)
+        if len(rows) != 2:
+            raise ValidationException("This deposit is not open; it may have come back already")
+        return rows
+
+    async def return_deposit(
+        self, user_id: str, group_id: str, day: date, interest: Decimal, commit: bool = True,
+    ) -> Transaction:
+        """A matured deposit back to Life, to the goal it was for, and its interest as income.
+
+        Returns the row that placed it.
+        """
+        await self._goals.transfer_goal(uuid.UUID(str(user_id)), None)  # goals before rows
+        rows = await self._open_deposit(user_id, group_id)
+        placed = rows[0]
+        if day < placed.transaction_date:
+            raise ValidationException("A deposit cannot come back before it was made")
+        # Its own words, not the default ones: those say which way the money went.
+        named = placed.description != DEPOSIT_DESCRIPTION
+        await self.create_transfer(
+            user_id=user_id, from_wallet=TransactionWalletType.EMERGENCY.value,
+            to_wallet=TransactionWalletType.LIFE.value, amount=placed.amount, currency=placed.currency,
+            transaction_date=day, notes=placed.description if named else None,
+            goal_id=str(placed.goal_id) if placed.goal_id else None, returning=rows, interest=interest,
+            commit=commit,
+        )
+        return placed
+
+    async def renew_deposit(
+        self, user_id: str, group_id: str, matures_on: date, interest: Decimal = Decimal("0"),
+    ) -> None:
+        """The bank kept it for another term.
+
+        Without interest only the maturity day changes. With it the deposit grew,
+        so it comes back and goes in again larger, in one commit: the old one keeps
+        the amount it had while it ran, and the interest shows as income.
+        """
+        if interest > 0:
+            await self._goals.transfer_goal(uuid.UUID(str(user_id)), None)  # goals before rows
+        rows = await self._open_deposit(user_id, group_id)
+        if matures_on <= rows[0].matures_on:
+            raise ValidationException("A renewed deposit matures later than before")
+        if interest > 0:
+            day = min(rows[0].matures_on, business_today())
+            term = f"{group_id}:{rows[0].matures_on.isoformat()}"
+            placed = await self.return_deposit(user_id, group_id, day, interest, commit=False)
+            await self.create_transfer(
+                user_id=user_id, from_wallet=TransactionWalletType.LIFE.value,
+                to_wallet=TransactionWalletType.EMERGENCY.value, amount=placed.amount + interest,
+                currency=placed.currency, transaction_date=day,
+                notes=placed.description if placed.description != DEPOSIT_DESCRIPTION else None,
+                goal_id=str(placed.goal_id) if placed.goal_id else None, matures_on=matures_on.isoformat(),
+                sets_aside=interest, renewing=term,
+            )
+            return
+        for row in rows:
+            row.matures_on = matures_on
+        await self.transaction_repo.db.commit()
+
+    async def close_deposit(self, user_id: str, group_id: str) -> None:
+        """Its money was already moved back by hand: stop following it, move nothing."""
+        for row in await self._open_deposit(user_id, group_id):
+            row.matures_on = None
+        await self.transaction_repo.db.commit()
 
     @property
     def _goals(self):
@@ -482,7 +613,10 @@ class TransactionService:
 
         return GoalService(self.transaction_repo.db)
 
-    async def _follow_transfer(self, expense_leg, user_id: str, goal_id, was_goal_id=None, deleted: bool = False) -> None:
+    async def _follow_transfer(
+        self, expense_leg, user_id: str, goal_id, was_goal_id=None, deleted: bool = False,
+        sets_aside: Decimal = Decimal("0"),
+    ) -> None:
         """Settle the goals a transfer names or named, after its rows are written."""
         wallet = getattr(expense_leg.wallet_type, "value", expense_leg.wallet_type)
         await self._goals.follow_transfer(
@@ -491,6 +625,8 @@ class TransactionService:
                 TransactionType.EXPENSE, expense_leg.amount, expense_leg.currency)).quantize(Decimal("0.01")),
             day=expense_leg.transaction_date,
             into_emergency=not deleted and wallet == TransactionWalletType.LIFE.value,
+            sets_aside=(await self._goal_spend_twd(
+                TransactionType.EXPENSE, sets_aside, expense_leg.currency)).quantize(Decimal("0.01")),
         )
 
     async def update_transfer(
@@ -504,6 +640,7 @@ class TransactionService:
         transaction_date: date,
         notes: Optional[str] = None,
         goal_id: Optional[str] = None,
+        matures_on: Optional[str] = None,
     ) -> Dict[str, Any]:
         """
         Update both legs of an existing wallet transfer atomically.
@@ -513,7 +650,7 @@ class TransactionService:
         amount, currency, date) so there is no path that leaves the wallets
         unbalanced by editing only one leg.
 
-        goal_id: None keeps the transfer's goal, "" takes it off.
+        goal_id, matures_on: None keeps the transfer's own, "" takes it off.
         """
         from app.modules.transactions.models import TransactionWalletType
 
@@ -561,6 +698,8 @@ class TransactionService:
         same_money = goal == was_goal and all(
             self._same_value(stored, new) for stored, new in (
                 (expense_leg.wallet_type, from_wallet), (expense_leg.amount, amount), (expense_leg.currency, currency)))
+        kept = expense_leg.matures_on.isoformat() if expense_leg.matures_on else None
+        matures = self._maturity(kept if matures_on is None else matures_on, transaction_date, to_wallet)
 
         try:
             await self.transaction_repo.update_flush(
@@ -574,6 +713,7 @@ class TransactionService:
                     "description": source_description,
                     "notes": fixed_notes,
                     "goal_id": goal,
+                    "matures_on": matures,
                 },
             )
             await self.transaction_repo.update_flush(
@@ -587,6 +727,7 @@ class TransactionService:
                     "description": dest_description,
                     "notes": fixed_notes,
                     "goal_id": goal,
+                    "matures_on": matures,
                 },
             )
             if same_money:
@@ -1001,6 +1142,20 @@ class TransactionService:
         """Order one day's rows as the user dragged them (#478); see the repository."""
         return await self.transaction_repo.set_day_order(str(user_id), day, ids)
 
+    async def _refuse_out_of_order(self, existing, user_id: str) -> None:
+        """A deposit's story is undone from its end: not a deposit that came back, nor a return that was renewed."""
+        if existing is None or existing.transfer_group_id is None:
+            return
+        if await self.transaction_repo.transfers_with_reference(
+                f"{DEPOSIT_REFERENCE}{existing.transfer_group_id}:%", user_id):
+            raise BusinessLogicException(
+                "This deposit has come back. Delete the transfer that brought it back first.")
+        reference = existing.reference_id or ""
+        if reference.startswith(DEPOSIT_REFERENCE) and await self.transaction_repo.transfers_with_reference(
+                RENEWAL_REFERENCE + reference.removeprefix(DEPOSIT_REFERENCE), user_id):
+            raise BusinessLogicException(
+                "This deposit was renewed with its interest. Delete the renewed deposit instead; that undoes both.")
+
     async def delete_transaction(self, transaction_id: str, user_id: str) -> bool:
         """Soft delete a transaction"""
         # A transfer for a goal settles it, and goals are locked before rows (transfer_goal).
@@ -1009,6 +1164,8 @@ class TransactionService:
             await self._goals.transfer_goal(uuid.UUID(str(user_id)), None)
         # Fetch before deleting so we can reverse any loan balance change
         existing = await self._lock_for_loan_edit(transaction_id, user_id)
+
+        await self._refuse_out_of_order(existing, user_id)
 
         # The cash side of a holding goes with the holding (DELETE
         # /portfolio/holdings/{id} removes its linked rows). Deleting it alone would
@@ -1057,6 +1214,17 @@ class TransactionService:
                     if existing.goal_id is not None:
                         # Its money returns to where it came from, if it is still there.
                         await self._follow_transfer(existing, user_id, None, existing.goal_id, deleted=True)
+                    reference = existing.reference_id or ""
+                    if reference.startswith(RENEWAL_REFERENCE):
+                        # Renewed with its interest: the return it went on from goes with it.
+                        reference = DEPOSIT_REFERENCE + reference.removeprefix(RENEWAL_REFERENCE)
+                        back = await self.transaction_repo.transfers_with_reference(reference, user_id)
+                        for row in back:
+                            await self.transaction_repo.soft_delete(str(row.id), user_id, commit=False)
+                        if back and back[0].goal_id is not None:
+                            await self._follow_transfer(back[0], user_id, None, back[0].goal_id, deleted=True)
+                    if reference.startswith(DEPOSIT_REFERENCE):
+                        await self.transaction_repo.undo_deposit_return(reference, user_id)
             await db.commit()
         except Exception:
             await db.rollback()

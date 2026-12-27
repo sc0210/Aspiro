@@ -845,7 +845,144 @@
     "markAllRead": "全部標為已讀",
     "new": "則新通知",
     "noNew": "沒有新通知。",
-    "unreadCount": "{{label}}，{{count}} 則未讀"
+    "unreadCount": "{{label}}，{{count}} 則未讀",
+    "deposit": {
+      "title": "🏦 定存還有 {{days}} 天到期",
+      "message": "{{name}}（{{amount}}）{{date}} 到期。可以轉回活存或續存。"
+    },
+    "loan": {
+      "title": "💳 還有 {{days}} 天要還款",
+      "message": "{{name}}：{{date}} 前應繳 {{amount}}。"
+    },
+    "spending": {
+      "title": "📊 支出比平常多",
+      "message": "這個月已花 {{spent}}，比近期平均 {{average}} 多 {{percent}}%。"
+    },
+    "achievement": {
+      "title": "🏆 解鎖成就",
+      "message": "你獲得了「{{name}}」（+{{points}} XP）"
+    },
+    "goal": {
+      "title": "🎯 目標達成",
+      "message": "你完成了目標「{{name}}」！"
+    },
+    "unnamedDeposit": "定存",
+    "depositToday": {
+      "title": "🏦 定存今天到期",
+      "message": "{{name}}（{{amount}}）今天到期。可以轉回活存或續存。"
+    },
+    "depositPast": {
+      "title": "🏦 定存已到期",
+      "message": "{{name}}（{{amount}}）已在 {{date}} 到期。可以轉回活存或續存。"
+    },
+    "loanToday": {
+      "title": "💳 今天要還款",
+      "message": "{{name}}：今天（{{date}}）應繳 {{amount}}。"
+    },
+    "splitAdded": {
+      "title": "新增共同支出",
+      "message": "{{name}} 和你分攤「{{bill}}」，你的部分已記入帳本。"
+    },
+    "splitProposed": {
+      "title": "新的共同支出",
+      "message": "{{name}} 想和你分攤「{{bill}}」。"
+    },
+    "splitAccepted": {
+      "title": "共同支出已接受",
+      "message": "{{name}} 接受了「{{bill}}」。"
+    },
+    "splitDeclined": {
+      "title": "共同支出被拒絕",
+      "message": "{{name}} 拒絕了「{{bill}}」。"
+    },
+    "splitWithdrawn": {
+      "title": "共同支出已撤回",
+      "message": "{{name}} 撤回了「{{bill}}」。"
+    },
+    "splitCancelled": {
+      "title": "共同支出已取消",
+      "message": "{{name}} 取消了「{{bill}}」，你的部分已移除。"
+    },
+    "splitClosed": {
+      "title": "共同支出已結束",
+      "message": "{{name}} 結束了「{{bill}}」，這筆不需再付款。"
+    },
+    "splitUpdated": {
+      "title": "共同支出已更新",
+      "message": "{{name}} 更新了「{{bill}}」。"
+    },
+    "cancelAsked": {
+      "title": "要求取消共同支出",
+      "message": "{{name}} 想取消「{{bill}}」。"
+    },
+    "changeAsked": {
+      "title": "要求修改共同支出",
+      "message": "{{name}} 想修改「{{bill}}」。"
+    },
+    "changeAccepted": {
+      "title": "修改已接受",
+      "message": "{{name}} 接受了你對「{{bill}}」的修改。"
+    },
+    "changeDeclined": {
+      "title": "修改被拒絕",
+      "message": "{{name}} 拒絕了你對「{{bill}}」的修改。"
+    },
+    "cancelAccepted": {
+      "title": "取消要求已接受",
+      "message": "{{name}} 同意取消「{{bill}}」。"
+    },
+    "cancelDeclined": {
+      "title": "取消要求被拒絕",
+      "message": "{{name}} 不同意取消「{{bill}}」。"
+    },
+    "repaidRecorded": {
+      "title": "還款已記錄",
+      "message": "{{name}} 記錄你已還款 {{amount}}。"
+    },
+    "repaidClaimed": {
+      "title": "收到這筆還款了嗎？",
+      "message": "{{name}} 說已還你 {{amount}}。確認後就會從欠款中扣除。"
+    },
+    "repaidConfirmed": {
+      "title": "還款已確認",
+      "message": "{{name}} 確認收到你的還款 {{amount}}。"
+    },
+    "repaidRefused": {
+      "title": "還款未確認",
+      "message": "{{name}} 沒有確認你的還款 {{amount}}。"
+    },
+    "repaidUndone": {
+      "title": "還款已撤回",
+      "message": "{{name}} 撤回了 {{amount}} 的還款。"
+    },
+    "settleReminder": {
+      "title": "{{name}} 提醒你結清",
+      "message": "共同支出你還欠 {{name}} {{amount}}，方便時請結清。"
+    },
+    "settleReminded": {
+      "title": "已提醒 {{name}}",
+      "message": "你已提醒 {{name}} 結清 {{amount}}。"
+    },
+    "invite": {
+      "title": "新的夥伴邀請",
+      "message": "{{name}} 想和你成為夥伴。接受後，雙方可以看到彼此的錢包總額和淨資產。"
+    },
+    "inviteAccepted": {
+      "title": "夥伴邀請已接受",
+      "message": "{{name}} 接受了你的邀請。"
+    },
+    "inviteDeclined": {
+      "title": "夥伴邀請被拒絕",
+      "message": "{{name}} 拒絕了你的邀請。"
+    },
+    "goalDeposit": {
+      "title": "共同目標有新進度",
+      "message": "{{name}} 為「{{bill}}」存了 {{amount}}。"
+    },
+    "goalTogether": {
+      "title": "共同目標達成！",
+      "message": "你們一起完成了「{{bill}}」。"
+    }
   },
   "portfolio": {
     "heatmapColorToggleHint": "切換漲跌顏色（台股以紅色代表上漲）",

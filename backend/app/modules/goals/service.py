@@ -566,13 +566,15 @@ class GoalService:
         self, user_id: UUID, transfer_id: UUID, goal_id: Optional[UUID], *,
         was_goal_id: Optional[UUID] = None, amount: Decimal = Decimal("0"),
         day: Optional[date] = None, into_emergency: bool = False,
+        sets_aside: Decimal = Decimal("0"),
     ) -> None:
         """Settle the goals a just-written transfer names or named (caller commits).
 
         Into Emergency, the goal's reserve pays first and the transfer reserves
         the rest from Life's free cash: one row, tied to the transfer, so
         changing or deleting the transfer takes it back. Any other change that
-        would leave a goal with less than nothing is refused. The caller has
+        would leave a goal with less than nothing is refused. ``sets_aside`` is
+        new money for the goal even if its reserve would cover it. The caller has
         locked the goals (transfer_goal).
         """
         own = await self.repository.transfer_reserve(transfer_id)
@@ -582,6 +584,12 @@ class GoalService:
         elif own is not None:
             own.amount = min(own.amount, amount)
             own.contribution_date = _noon(day)
+        elif goal_id is not None and into_emergency and sets_aside > 0:
+            own = GoalContribution(
+                goal_id=goal_id, kind=ContributionKind.RESERVE.value, amount=sets_aside,
+                contribution_date=_noon(day), transaction_id=transfer_id,
+            )
+            self.repository.add_contribution(own)
         await self.session.flush()
         for gid in {goal_id, was_goal_id} - {None}:
             goal = await self.get_goal(gid, user_id)
