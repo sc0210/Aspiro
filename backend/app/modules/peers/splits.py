@@ -231,9 +231,42 @@ class SplitService:
             row.is_deleted = True
             row.deleted_at = datetime.now(timezone.utc)
         else:
+            if row.goal_id is not None and amount > row.amount and not await self._goal_covers(row, amount):
+                row.goal_id = None
+                split = await self.session.get(PeerSplit, share.split_id)
+                await self._notify(row.user_id, "No longer paid from its goal",
+                                   f"\"{split.description}\" is no longer paid from its goal, which holds too little for it now.",
+                                   "peer_split_left_goal", split)
             row.amount = amount
             row.amount_usd = amount * (row.exchange_rate or Decimal("1"))
         await self.session.flush()
+
+    async def _goal_covers(self, row: Transaction, amount: Decimal) -> bool:
+        """Whether the goal this row is paid from can pay `amount` instead.
+
+        A split hands part of the bill back to the goal, which may have released
+        it since. The row then leaves the goal and is paid from free Life cash:
+        a goal below 0 would take the difference from the other goals unseen, and
+        refusing would tell the partner about a goal that is not theirs."""
+        from app.core.exceptions import ValidationException
+        from app.modules.goals.models import Goal, GoalStatus
+        from app.modules.goals.reservations import assert_goal_can_cover
+        from app.utils.fx_sql import to_twd, twd_rates_for
+
+        goal = await self.session.get(Goal, row.goal_id)
+        if goal is not None and goal.status == GoalStatus.CANCELLED:
+            return True  # it holds nothing and takes nothing: the row is its history
+        rates = await twd_rates_for(self.session, [row.currency])
+        need, already = (Decimal(str(to_twd(a, row.currency, rates))) for a in (amount, row.amount))
+        if (row.currency or "TWD").upper() != "TWD":
+            # shortcut: a reserve fixed in TWD against today's rate, so 5% short is the
+            # rate moving, not money released; keep the paid-day rate per row to be exact.
+            need *= Decimal("0.95")
+        try:
+            await assert_goal_can_cover(self.session, row.user_id, row.goal_id, need, already=already)
+        except ValidationException:
+            return False
+        return True
 
     async def _detach_rows(self, split: PeerSplit, *, keep_payer_zero: bool = False) -> None:
         """A closed split's surviving rows become ordinary expenses: unlinked, so

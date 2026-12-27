@@ -4,10 +4,11 @@
  */
 import i18n from 'i18next';
 import zh from '@/locales/zh-TW/common.json';
+import zhGoals from '@/locales/zh-TW/goals.json';
 import { notificationText, relativeTime } from '@/lib/notificationText';
 
 const instance = i18n.createInstance();
-beforeAll(() => instance.init({ lng: 'zh-TW', resources: { 'zh-TW': { common: zh } }, interpolation: { escapeValue: false } }));
+beforeAll(() => instance.init({ lng: 'zh-TW', resources: { 'zh-TW': { common: zh, goals: zhGoals } }, interpolation: { escapeValue: false } }));
 const text = (n: Parameters<typeof notificationText>[0]) => notificationText(n, instance.t);
 
 test('a deposit and a loan are worded with their name, amount and day', () => {
@@ -38,6 +39,7 @@ test.each([
   ['Ann wants to split "Rent" with you.', '「Rent」'],
   ['Ann accepted "Rent".', '接受'], ['Ann declined "Rent".', '拒絕'], ['Ann withdrew "Rent".', '撤回'],
   ['Ann cancelled "Rent"; your share was removed.', '取消'], ['Ann closed "Rent"; nothing is owed on it now.', '結束'],
+  ['"Rent" is no longer paid from its goal, which holds too little for it now.', '改由生活費支付'],
   ['Ann updated "Rent".', '更新'], ['Ann asks to cancel "Rent".', '想取消'], ['Ann wants to change "Rent".', '想修改'],
   ['Ann accepted your change to "Rent".', '你對「Rent」的修改'], ['Ann declined your change to "Rent".', '拒絕了你對'],
   ['Ann accepted your request to cancel "Rent".', '同意取消'], ['Ann declined your request to cancel "Rent".', '不同意取消'],
@@ -60,6 +62,9 @@ test.each([
 test('an achievement and a goal keep the name they quote', () => {
   expect(text({ title: 'x', message: 'You earned “Saver” (+50 XP)', related_entity_type: 'achievement', data: { points: 50 } }).message)
     .toMatch(/「Saver」（\+50 XP）/);
+  // One the app knows is named as on the achievements page.
+  expect(text({ title: 'x', message: 'You earned “First Steps” (+100 XP)', related_entity_type: 'achievement',
+    data: { achievement_type: 'first_transaction', points: 100 } }).message).toContain('「第一步」');
   expect(text({ title: '🎯 Goal reached!', message: 'You completed your goal “Car”!', related_entity_type: 'goal' }).message).toContain('「Car」');
 });
 

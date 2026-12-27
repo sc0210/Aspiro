@@ -92,7 +92,7 @@ const DEFAULT_STYLE: TypeStyle = { bg: 'bg-gray-100 dark:bg-gray-700', color: 't
 
 function NotifItem({ n, onRead }: { n: NotifData; onRead: (id: string) => void }) {
   const router = useRouter();
-  const { t, i18n } = useTranslation('common');
+  const { t, i18n } = useTranslation(['common', 'goals']); // goals: achievement names
   const { title, message } = notificationText(n, t);
   const style = TYPE_STYLES[n.type] ?? DEFAULT_STYLE;
 
