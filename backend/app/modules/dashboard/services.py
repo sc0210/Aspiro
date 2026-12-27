@@ -1192,14 +1192,14 @@ class DashboardService:
             )
             user_loans = loans_result.scalars().all()
 
-            # All expense transactions with a loan_id (payments) up to end_date
+            # Every payment on a loan, later than end_date too: each one is already
+            # off current_balance, which the opening balance below is read from.
             payment_txns_result = await self.db.execute(
                 sa_select(Transaction).where(
                     Transaction.user_id == user_uuid,
                     Transaction.loan_id.isnot(None),
                     Transaction.type == TransactionType.EXPENSE,
                     Transaction.is_deleted == False,
-                    Transaction.transaction_date <= end_date,
                 ).order_by(Transaction.transaction_date.asc())
             )
             payment_txns = payment_txns_result.scalars().all()
@@ -1234,6 +1234,15 @@ class DashboardService:
                     key=lambda t: t.transaction_date,
                 )
 
+                # What was owed when the loan was added. Not principal_amount: a loan
+                # can be added part repaid, and create_loan credits Life with the
+                # balance, so the original amount would overstate the debt for good.
+                opening_balance = min(
+                    loan.principal_amount,
+                    loan.current_balance
+                    + sum((loan_principal(pt) for pt in loan_payments), Decimal("0")),
+                )
+
                 principal_paid = Decimal("0")
                 payment_idx = 0
 
@@ -1256,7 +1265,7 @@ class DashboardService:
                     if _cur >= loan_start:
                         balance = max(
                             Decimal("0"),
-                            loan.principal_amount - principal_paid,
+                            opening_balance - principal_paid,
                         )
                         debt_balances[_cur.strftime("%Y-%m-%d")] += balance
                         debt_by_loan[_cur.strftime("%Y-%m-%d")][str(loan.id)] = balance

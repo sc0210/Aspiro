@@ -48,7 +48,7 @@ async def test_loan_balance_falls_by_principal_paid(authenticated_client, test_u
     today = business_today()
     loan = DebtAccount(
         id=uuid4(), user_id=test_user.id, name="Loan", account_type=LoanAccountType.PERSONAL_LOAN,
-        principal_amount=Decimal("100000"), current_balance=Decimal("100000"),
+        principal_amount=Decimal("100000"), current_balance=Decimal("95000"),
         interest_rate=Decimal("3"), minimum_payment=Decimal("1000"), payment_due_day=5,
         start_date=today - timedelta(days=10), is_deleted=False)
     async_session.add(loan)
@@ -73,3 +73,30 @@ async def test_loan_balance_falls_by_principal_paid(authenticated_client, test_u
     assert by_date[(today - timedelta(days=2)).isoformat()]["debtBalance"] == pytest.approx(96000)
     assert points[-1]["debtBalance"] == pytest.approx(95000)
     assert points[-1]["debtByLoan"] == {str(loan.id): pytest.approx(95000)}
+
+
+async def test_loan_added_part_repaid_opens_at_what_was_owed(authenticated_client):
+    """The trend's debt ends on the dashboard's own total, not the original principal."""
+    today = business_today()
+    r = authenticated_client.post("/api/v1/loans/", json={
+        "name": "Car", "account_type": "personal_loan",
+        "principal_amount": "100000", "current_balance": "60000",
+        "interest_rate": "3", "minimum_payment": "1000", "payment_due_day": 5,
+        "start_date": (today - timedelta(days=10)).isoformat()})
+    assert r.status_code in (200, 201), r.text
+    loan_id = r.json()["data"]["id"]
+    r = authenticated_client.post(f"/api/v1/loans/{loan_id}/payment", json={
+        "total_amount": "5000", "principal_portion": "4000", "interest_portion": "1000",
+        "payment_date": (today - timedelta(days=2)).isoformat()})
+    assert r.status_code in (200, 201), r.text
+
+    by_date = {pt["date"]: pt for pt in await _trend(authenticated_client)}
+    opened = by_date[(today - timedelta(days=10)).isoformat()]
+    assert opened["debtBalance"] == pytest.approx(60000)
+    # The cash credited and the debt taken on cancel out: adding a loan is no loss.
+    assert opened["lifeWallet"] == pytest.approx(opened["debtBalance"])
+
+    stats = authenticated_client.get("/api/v1/dashboard/stats").json()["data"]
+    last = by_date[today.isoformat()]
+    assert last["debtBalance"] == pytest.approx(56000)
+    assert last["debtBalance"] == pytest.approx(float(stats["total_debt"]))
