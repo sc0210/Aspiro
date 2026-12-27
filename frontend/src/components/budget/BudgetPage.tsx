@@ -12,7 +12,7 @@ import { QueryErrorCard } from '@/components/ui/QueryErrorCard';
 import { usePrivacy } from '@/contexts/PrivacyContext';
 import { useAppMode } from '@/hooks/useAppMode';
 import { useBudget } from '@/hooks/useBudget';
-import { BUDGET_GROUPS, followsLabel, openCategories } from '@/lib/budget/groups';
+import { BUDGET_GROUPS, OTHER_GROUP, followsLabel, openCategories } from '@/lib/budget/groups';
 import { lineState, readPlan, type LineState } from '@/lib/budget/plan';
 import { categoryLabel, subcategoryLabel } from '@/lib/transactions/categoryLabel';
 import type { BudgetLine } from '@/services/budgetService';
@@ -46,13 +46,26 @@ export function BudgetPage() {
   const totals = o.lines.filter((l) => l.kind === 'total');
   const editLine = (l: BudgetLine) => setDraft({
     id: l.id, kind: l.kind, name: l.name, amount: String(l.amount), category: l.category ?? '', subcategory: l.subcategory ?? '',
-    tag: l.tag ?? '', isPriority: l.is_priority,
+    tag: l.tag ?? '', isPriority: l.is_priority, was: l.subcategory ? undefined : l.category ?? undefined,
   });
   const start = (kind: BudgetDraft['kind'], amount?: number | null, id?: string | null) => setDraft({
     id: id ?? undefined, kind, name: '', amount: amount ? String(Math.round(amount)) : '', category: '', subcategory: '', tag: '', isPriority: false,
   });
-  const limits = months.flatMap((l) => (l.category && !l.subcategory ? [l.category] : []));
-  const open = isDemo ? [] : BUDGET_GROUPS.map((g) => ({ ...g, categories: openCategories(g, limits) })).filter((g) => g.categories.length > 0);
+  const limited = months.filter((l) => l.category && !l.subcategory);
+  // Each group without a limit. One limit inside it (rent, in housing) is widened to the group; "other" holds
+  // unrelated things and several limits leave no telling which, so there a new line takes the rest.
+  const open = isDemo ? [] : BUDGET_GROUPS.flatMap((g) => {
+    const rest = openCategories(g, limited.map((l) => l.category!));
+    if (rest.length === 0) return [];
+    const inside = limited.filter((l) => g.categories.includes(l.category!));
+    const widen = inside.length === 1 && g.value !== OTHER_GROUP ? inside[0] : null;
+    const name = followsLabel(g.value, t);
+    return [{
+      ...g, name, widen, usual: (widen ? o.typical_whole : o.typical)[g.value] ?? 0,
+      // A category named like its group says nothing more.
+      contents: (widen ? g.categories : rest).map((c) => categoryLabel(c, t)).filter((label) => label !== name),
+    }];
+  });
   const edit = isDemo ? undefined : editLine;
 
   return (
@@ -92,17 +105,20 @@ export function BudgetPage() {
             <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300">{t('budget.open')}</h3>
             <ul className="divide-y divide-gray-100 dark:divide-gray-700">
               {open.map((g) => {
-                const name = followsLabel(g.value, t);
-                const inside = g.categories.map((c) => categoryLabel(c, t)).filter((label) => label !== name);
-                const usual = Math.round(o.typical[g.value] ?? 0);
+                const usual = Math.round(g.usual);
                 return (
                   <li key={g.value}>
-                    <button type="button" onClick={() => setDraft({
-                      kind: 'month', name, amount: usual ? String(usual) : '', category: g.value, subcategory: '', tag: '', isPriority: false,
+                    <button type="button" onClick={() => setDraft(g.widen ? {
+                      id: g.widen.id, kind: 'month', amount: String(g.widen.amount), category: g.value, subcategory: '', tag: '', isPriority: g.widen.is_priority,
+                      // A name the user typed stays.
+                      name: g.widen.name === categoryLabel(g.widen.category, t) ? g.name : g.widen.name, was: g.widen.category!,
+                    } : {
+                      kind: 'month', name: g.name, amount: usual ? String(usual) : '', category: g.value, subcategory: '', tag: '', isPriority: false,
                     })} className="flex min-h-11 w-full items-center justify-between gap-3 rounded-lg py-2 text-left text-sm hover:bg-gray-50 dark:hover:bg-gray-700/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500">
                       <span className="min-w-0">
-                        <span className="font-medium text-gray-900 dark:text-white"><span aria-hidden="true">{g.icon} </span>{name}</span>
-                        {inside.length > 0 && <span className="ml-2 text-xs text-gray-500 dark:text-gray-400">{inside.join(t('budget.and'))}</span>}
+                        <span className="font-medium text-gray-900 dark:text-white"><span aria-hidden="true">{g.icon} </span>{g.name}</span>
+                        {g.contents.length > 0 && <span className="ml-2 text-xs text-gray-500 dark:text-gray-400">{g.contents.join(t('budget.and'))}</span>}
+                        {g.widen && <span className="block text-xs text-gray-500 dark:text-gray-400">{t('budget.widens', { name: g.widen.name })}</span>}
                       </span>
                       <span className="flex shrink-0 items-center gap-1.5 tabular-nums text-gray-500 dark:text-gray-400">
                         {usual > 0 && t('budget.usual', { amount: money(usual) })}
@@ -143,7 +159,7 @@ export function BudgetPage() {
         <p className={MUTED}>{t('budget.yearHint')}</p>
       </Card>
 
-      {draft && <BudgetForm key={draft.id ?? draft.kind} initial={draft} typical={o.typical} typicalIncome={o.typical_income} onClose={() => setDraft(null)} />}
+      {draft && <BudgetForm key={draft.id ?? draft.kind} initial={draft} typical={o.typical} typicalWhole={o.typical_whole} typicalIncome={o.typical_income} onClose={() => setDraft(null)} />}
     </>
   );
 }

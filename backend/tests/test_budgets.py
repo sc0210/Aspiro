@@ -143,6 +143,7 @@ async def test_the_month_against_the_plan(async_session, ledger):
     assert view.income is None and view.typical_income == 1000
     # Read from September to November: August, where the ledger starts, is partial.
     assert view.typical == {"Dining": 300}  # the food group has nothing left to cover
+    assert view.typical_whole == {"group:food": 300}
     assert view.typical_other == 0
     assert view.cash == 5 * 1000 - 5 * 300 - 50 - 1000 - 20 - 999 - 5000 + 4 * 2000 - 700
 

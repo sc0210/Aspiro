@@ -5,7 +5,7 @@ const line = (name: string, amount: number, spent: number, extra: Partial<Budget
   ({ id: name, kind: 'month', name, amount, spent, category: 'Dining', subcategory: null, tag: null, is_priority: false, ...extra });
 const overview = (extra: Partial<BudgetOverview> = {}): BudgetOverview => ({
   month: '2026-12', cash: 1_000_000, income: 100_000, income_id: null, typical_income: 80_000, invest: null, invest_id: null, invested: 0,
-  lines: [], other_spent: 0, typical_other: 0, typical: {}, ...extra,
+  lines: [], other_spent: 0, typical_other: 0, typical: {}, typical_whole: {}, ...extra,
 });
 
 it('sets each limit aside in full, and more once it is overspent', () => {

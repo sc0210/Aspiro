@@ -137,7 +137,7 @@ class BudgetService:
             return sums
 
         spent: Dict[UUID, Decimal] = defaultdict(lambda: ZERO)
-        unfollowed, by_category = [], defaultdict(list)
+        unfollowed, by_category, by_group = [], defaultdict(list), defaultdict(list)
         for row in living:
             line = line_for(row, lines)
             whole = line is not None and line.kind == BudgetKind.TOTAL.value
@@ -149,11 +149,15 @@ class BudgetService:
                 # What a limit on the whole category would have to cover.
                 by_category[row.category or "Others"].append(row)
                 group = group_of(row.category)
+                by_group[group].append(row)
                 if line is None or line.category == group:  # not what a category's own limit takes
                     by_category[group].append(row)
             if line is None:
                 unfollowed.append(row)
         other = monthly(unfollowed)
+
+        def usual_of(rows_by: Dict[str, list]) -> Dict[str, float]:
+            return {name: float(level) for name, rows in rows_by.items() if (level := usual(monthly(rows), months)) > 0}
 
         balances = await TransactionRepository(self.db).cash_balances_twd(user_id)
         return BudgetOverview(
@@ -170,6 +174,6 @@ class BudgetService:
                    for line in lines],
             other_spent=float(other.get(this, ZERO)),
             typical_other=float(usual(other, months)),
-            typical={name: float(level) for name, rows in by_category.items()
-                     if (level := usual(monthly(rows), months)) > 0},
+            typical=usual_of(by_category),
+            typical_whole=usual_of(by_group),
         )

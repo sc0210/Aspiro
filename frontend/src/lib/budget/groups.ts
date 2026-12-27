@@ -5,6 +5,7 @@ import { categoryLabel } from '@/lib/transactions/categoryLabel';
 /** A budget on a whole group stores "group:<key>" as its category (backend budgets/models.py). */
 const GROUP = 'group:';
 const LOAN = 'Loan Payment';
+export const OTHER_GROUP = `${GROUP}other`;
 
 export interface BudgetGroup { value: string; icon: string; categories: string[] }
 

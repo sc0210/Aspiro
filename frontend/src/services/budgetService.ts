@@ -38,6 +38,8 @@ export interface BudgetOverview {
   typical_other: number;
   /** A usual month per category, and per group ("group:food"). */
   typical: Record<string, number>;
+  /** The same per group, with what a limit on one of its categories takes. */
+  typical_whole: Record<string, number>;
 }
 
 export interface BudgetWrite {

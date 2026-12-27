@@ -83,3 +83,5 @@ class BudgetOverview(BaseModel):
     typical_other: float
     # A usual month per category and per group ("group:food"), to set a limit by.
     typical: dict[str, float]
+    # The same per group, with what a limit on one of its categories takes.
+    typical_whole: dict[str, float]

@@ -37,7 +37,7 @@ beforeEach(() => {
       { id: 'gym', kind: 'month', name: 'Coach', amount: 6000, spent: 1500, category: 'Healthcare', subcategory: 'Fitness', tag: null, is_priority: true },
       { id: 'wed', kind: 'total', name: 'Wedding', amount: 400_000, spent: 35_000, category: null, subcategory: null, tag: 'wedding', is_priority: false },
     ],
-    other_spent: 4000, typical_other: 5000, typical: { Dining: 9_400, 'group:food': 12_600 },
+    other_spent: 4000, typical_other: 5000, typical: { Dining: 9_400, 'group:food': 12_600 }, typical_whole: {},
   };
 });
 
@@ -48,8 +48,8 @@ it('offers each group without a limit, and fills in its usual month', async () =
   data.lines.push(limit('Housing'), limit('Entertainment'), limit('Gift'), limit('group:travel'));
   render(<BudgetPage />);
   // A group stays until all of it has a limit; one on a detail (Fitness) leaves it whole.
-  expect(screen.getByRole('button', { name: /form\.groups\.housing/ })).toHaveTextContent(/housingUtilities$/);
-  expect(screen.queryByRole('button', { name: /^\S+ transactions:form\.groups\.(fun|travel)/ })).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /form\.groups\.housing/ })).toHaveTextContent(/housingHousing.*Utilities.*budget\.widens/);
+  expect(screen.queryByRole('button', { name: /^transactions:form\.groups\.(fun|travel)/ })).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: /form\.groups\.other/ })).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: /form\.groups\.food/ }));
   expect(screen.getByLabelText('budget.form.follows')).toHaveValue('group:food|');
@@ -66,8 +66,40 @@ it('offers each group without a limit, and fills in its usual month', async () =
   } });
 });
 
+it('offers a partly limited group whole, and widens the limit it has', async () => {
+  data.typical = { Housing: 8_000, 'group:housing': 500, 'group:other': 70 };
+  data.typical_whole = { 'group:housing': 8_400, 'group:other': 990 };
+  const line = (id: string, category: string) => ({ id, kind: 'month' as const, name: category, amount: 9_000, spent: 0, category, subcategory: null, tag: null, is_priority: true });
+  data.lines = [line('rent', 'Housing'), line('health', 'Healthcare')];
+  render(<BudgetPage />);
+  // "Other" holds unrelated things: a new line takes the rest, and Healthcare keeps its limit.
+  const other = screen.getByRole('button', { name: /^transactions:form\.groups\.other/ });
+  expect(other).toHaveTextContent('NT$70');
+  expect(other).not.toHaveTextContent(/Healthcare|widens/);
+  const housing = screen.getByRole('button', { name: /^transactions:form\.groups\.housing/ });
+  expect(housing).toHaveTextContent('8,400');
+  fireEvent.click(housing);
+  expect(screen.getByText(/budget\.form\.usual/)).toHaveTextContent('8,400');
+  // Any other choice is a new line: the rent limit is not moved to it.
+  const follows = screen.getByLabelText('budget.form.follows');
+  fireEvent.change(follows, { target: { value: 'group:transport|' } });
+  expect(screen.queryByRole('button', { name: 'budget.form.remove' })).not.toBeInTheDocument();
+  expect(screen.getByLabelText('budget.form.amount')).toHaveValue('');
+  fireEvent.change(screen.getByLabelText('budget.form.amount'), { target: { value: '70' } });
+  await submit();
+  expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ id: undefined, body: expect.objectContaining({ category: 'group:transport', amount: 70 }) }));
+  fireEvent.click(screen.getByRole('button', { name: /^transactions:form\.groups\.housing/ }));
+  fireEvent.change(screen.getByLabelText('budget.form.follows'), { target: { value: 'Utilities|' } });
+  fireEvent.change(screen.getByLabelText('budget.form.follows'), { target: { value: 'group:housing|' } });
+  await submit();
+  expect(save).toHaveBeenCalledWith({ id: 'rent', body: {
+    kind: 'month', amount: 9_000, name: 'transactions:form.groups.housing', is_priority: true, category: 'group:housing', subcategory: null, tag: null,
+  } });
+});
+
 it('counts what a line already takes when it is widened to its group', () => {
   data.typical = { Housing: 8_000, 'group:housing': 500 };
+  data.typical_whole = { 'group:housing': 8_500 };
   data.lines = [{ id: 'rent', kind: 'month', name: 'Rent', amount: 9_000, spent: 0, category: 'Housing', subcategory: null, tag: null, is_priority: false }];
   render(<BudgetPage />);
   fireEvent.click(screen.getByRole('button', { name: /^Rent/ }));
