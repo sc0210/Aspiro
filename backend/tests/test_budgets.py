@@ -126,7 +126,9 @@ async def test_the_month_against_the_plan(async_session, ledger):
     view = await BudgetService(async_session).overview(ledger, TODAY)
 
     # A priority line leads; a one-off plan counts every month so far.
-    assert [(line.name, line.spent) for line in view.lines] == [("Gym", 50), ("Food", 300), ("Wedding", 1000)]
+    # (SQLite keeps created_at to the second, so the order of the other two is not fixed here.)
+    assert view.lines[0].name == "Gym"
+    assert {line.name: line.spent for line in view.lines} == {"Gym": 50, "Food": 300, "Wedding": 1000}
     assert view.other_spent == 20  # not the wedding, the pass-through or the holding
     assert (view.invest, view.invested) == (4000, 3000)
     assert view.income is None and view.typical_income == 1000
