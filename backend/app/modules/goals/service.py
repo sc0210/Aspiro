@@ -5,13 +5,13 @@ Business logic for managing financial goals.
 """
 
 import logging
-from datetime import datetime, timezone
+from datetime import date, datetime, time, timezone
 from types import SimpleNamespace
 from decimal import Decimal
 from typing import List, Optional, Tuple
 from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import case, literal
+from sqlalchemy import case, literal, update
 
 from app.core.exceptions import BusinessLogicException, ValidationException
 from app.modules.transactions.models import Transaction
@@ -38,6 +38,11 @@ from .schemas import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+def _noon(day: Optional[date]) -> datetime:
+    """A calendar day as a moment that is that day in UTC and in Taipei."""
+    return datetime.combine(day, time(4), timezone.utc) if day else datetime.now(timezone.utc)
 
 
 def _is_emergency_goal(goal) -> bool:
@@ -165,6 +170,7 @@ class GoalService:
             goal.reserved_amount = m.reserved
             goal.spent_amount = m.spent
             goal.legacy_amount = m.legacy
+            goal.parked_amount = m.parked
             goal.invested_amount = m.invested
             goal.at_risk_amount = m.at_risk
             goal.invested_cost = m.invested_cost
@@ -313,6 +319,7 @@ class GoalService:
             # No longer pursued, so no longer anyone's side of a shared goal; the
             # user may link a new goal to it.
             unlinked_from, goal.shared_goal_id = goal.shared_goal_id, None
+            await self._let_go_of_deposits(goal)
             held = (await goal_money(self.session, user_id, [goal.id])).get(goal.id)
             if held and held.reserved > 0:
                 await self._record(goal, ContributionKind.RELEASE, -held.reserved, None,
@@ -499,6 +506,8 @@ class GoalService:
             raise BusinessLogicException("A sale's gain or loss follows the sale and cannot be edited here")
         if row is not None and row.kind == ContributionKind.ASSIGN.value:
             raise BusinessLogicException("A linked holding is undone by unlinking it, not by editing its entry")
+        if row is not None and row.transaction_id is not None:
+            raise BusinessLogicException("A transfer set this money aside; change the transfer instead")
         return goal, row
 
     async def _check_cash_change(self, goal: Goal, row: GoalContribution, delta: Decimal) -> None:
@@ -524,6 +533,74 @@ class GoalService:
                     f"Only NT${reserved:,.0f} is reserved for {goal.title}",
                     details={"reserved": str(reserved), "amount": str(-delta)},
                 )
+
+    async def follow_transfer(
+        self, user_id: UUID, transfer_id: UUID, goal_id: Optional[UUID], *,
+        was_goal_id: Optional[UUID] = None, amount: Decimal = Decimal("0"),
+        day: Optional[date] = None, into_emergency: bool = False,
+    ) -> None:
+        """Settle the goals a just-written transfer names or named (caller commits).
+
+        Into Emergency, the goal's reserve pays first and the transfer reserves
+        the rest from Life's free cash: one row, tied to the transfer, so
+        changing or deleting the transfer takes it back. Any other change that
+        would leave a goal with less than nothing is refused.
+        """
+        await lock_user_goals(self.session, user_id)
+        own = await self.repository.transfer_reserve(transfer_id)
+        if own is not None and (own.goal_id != goal_id or not into_emergency):
+            await self.repository.delete_contribution(own)
+            own = None
+        elif own is not None:
+            own.amount = min(own.amount, amount)
+            own.contribution_date = _noon(day)
+        await self.session.flush()
+        for gid in {goal_id, was_goal_id} - {None}:
+            goal = await self.get_goal(gid, user_id)
+            if gid == goal_id:
+                if goal is None:
+                    raise ValidationException("Goal not found", details={"goal_id": str(gid)})
+                if goal.status == GoalStatus.CANCELLED:
+                    raise ValidationException("A cancelled goal holds no money")
+                if _is_emergency_goal(goal):
+                    raise ValidationException(
+                        "An emergency-fund goal follows the Emergency Wallet by itself; leave the goal off")
+            elif goal is None or goal.status == GoalStatus.CANCELLED:
+                continue
+            held = (await goal_money(self.session, user_id, [gid])).get(gid) or GoalMoney()
+            short = -held.reserved
+            if short > 0 and gid == goal_id and into_emergency:
+                if own is None:
+                    own = GoalContribution(
+                        goal_id=gid, kind=ContributionKind.RESERVE.value, amount=short,
+                        contribution_date=_noon(day), transaction_id=transfer_id,
+                    )
+                    self.repository.add_contribution(own)
+                else:
+                    own.amount += short
+            elif short > 0:
+                raise ValidationException(
+                    f"{goal.title} has already used this money: its reserve would be NT${short:,.0f} short",
+                    details={"short": str(short)},
+                )
+            if held.parked < 0:
+                raise ValidationException(
+                    f"{goal.title}'s deposits would be NT${-held.parked:,.0f} short. "
+                    "Move no more back than they hold; if this one has come back already, undo that transfer first.",
+                    details={"short": str(-held.parked)},
+                )
+            await self._settle(goal)
+
+    async def _let_go_of_deposits(self, goal: Goal) -> None:
+        """A cancelled goal's deposits stay in Emergency, as nobody's in particular."""
+        await self.session.execute(
+            update(Transaction)
+            .where(Transaction.goal_id == goal.id, Transaction.transfer_group_id.isnot(None))
+            .values(goal_id=None)
+        )
+        await self.session.execute(
+            update(GoalContribution).where(GoalContribution.goal_id == goal.id).values(transaction_id=None)
+        )
 
     async def record_sale_gain(
         self, goal_id: UUID, user_id: UUID, amount: Decimal, when: datetime, notes: str

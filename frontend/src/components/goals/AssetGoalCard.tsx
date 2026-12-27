@@ -29,6 +29,8 @@ interface AssetGoalCardProps {
      *  the goal, and progress recorded before reservations, which holds no cash. */
     reservedAmount?: number;
     spentAmount?: number;
+    /** The goal's fixed deposits, in the Emergency Wallet. */
+    parkedAmount?: number;
     legacyAmount?: number;
     /** Holdings bought with the goal's money, at market value (TWD); the part
      *  that swings with a market; and progress counting them at that value. */
@@ -62,6 +64,7 @@ export function AssetGoalCard({
     monthlyNeeded,
     reservedAmount,
     spentAmount,
+    parkedAmount,
     legacyAmount,
     investedAmount,
     atRiskAmount,
@@ -83,6 +86,7 @@ export function AssetGoalCard({
     // Decimals arrive as strings; a missing one is 0.
     const reserved = Number(reservedAmount) || 0;
     const spent = Number(spentAmount) || 0;
+    const parked = Number(parkedAmount) || 0;
     const legacy = Number(legacyAmount) || 0;
     const invested = Number(investedAmount) || 0;
     const atRisk = Number(atRiskAmount) || 0;
@@ -337,7 +341,7 @@ export function AssetGoalCard({
             </div>
 
             {/* Where the progress is */}
-            {(reserved !== 0 || spent !== 0 || legacy !== 0 || invested !== 0) && (
+            {(reserved !== 0 || spent !== 0 || legacy !== 0 || invested !== 0 || parked !== 0) && (
                 <dl className="flex flex-wrap gap-x-3 gap-y-1 mb-3 text-xs text-gray-600 dark:text-gray-400">
                     <div className="flex gap-1">
                         <dt>{t('goals:reserve.reservedHere')}</dt>
@@ -345,6 +349,14 @@ export function AssetGoalCard({
                             {isValueVisible ? formatCashAmount(reserved, currency) : '•••••'}
                         </dd>
                     </div>
+                    {parked !== 0 && (
+                        <div className="flex gap-1">
+                            <dt>{t('goals:deposit.parked')}</dt>
+                            <dd className="font-medium text-gray-900 dark:text-white tabular-nums">
+                                {isValueVisible ? formatCashAmount(parked, currency) : '•••••'}
+                            </dd>
+                        </div>
+                    )}
                     {invested !== 0 && (
                         <div className="flex gap-1">
                             <dt>{t('goals:invest.invested')}</dt>

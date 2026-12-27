@@ -125,6 +125,12 @@ class GoalRepository:
             )
         )
 
+    async def transfer_reserve(self, transfer_id: UUID) -> Optional[GoalContribution]:
+        """The reservation a transfer made for its goal (its transaction_id is the transfer's)."""
+        return (await self.db.execute(
+            select(GoalContribution).where(GoalContribution.transaction_id == transfer_id)
+        )).scalars().first()
+
     async def delete_contribution(self, contribution: GoalContribution) -> None:
         """Remove a row (caller commits)."""
         await self.db.delete(contribution)

@@ -34,6 +34,8 @@ export interface Goal {
     reservedAmount?: number;
     /** Cash already spent from the goal's reserve (TWD). */
     spentAmount?: number;
+    /** The goal's fixed deposits: transfers to Emergency that name it (TWD). */
+    parkedAmount?: number;
     /** Progress recorded before goals reserved cash: counts, holds no money. */
     legacyAmount?: number;
     /** Market value (TWD) of the holdings the goal's money bought, the part of
@@ -132,6 +134,9 @@ export interface LifeCash {
     lifeBalance: number;
     reserved: number;
     available: number;
+    /** The Emergency Wallet, and the part of it that is goals' deposits. */
+    emergencyBalance: number;
+    emergencyForGoals: number;
 }
 
 /**
@@ -396,7 +401,10 @@ export function useLifeCash() {
                 const reserved = (demoGoals ?? [])
                     .map((g) => demoGoalToGoal(g))
                     .reduce((sum, g) => sum + (Number(g.reservedAmount) || 0), 0);
-                return { lifeBalance, reserved, available: lifeBalance - reserved };
+                return {
+                    lifeBalance, reserved, available: lifeBalance - reserved,
+                    emergencyBalance: Number(getDemoStats?.().emergency_wallet) || 0, emergencyForGoals: 0,
+                };
             }
             const response = await apiClient.get<LifeCash>('/goals/life-cash');
             const d = response.data;
@@ -406,6 +414,8 @@ export function useLifeCash() {
                 lifeBalance: Number(d.lifeBalance) || 0,
                 reserved: Number(d.reserved) || 0,
                 available: Number(d.available) || 0,
+                emergencyBalance: Number(d.emergencyBalance) || 0,
+                emergencyForGoals: Number(d.emergencyForGoals) || 0,
             };
         },
         enabled: !!session || isDemoMode,

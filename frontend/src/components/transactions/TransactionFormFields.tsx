@@ -214,7 +214,7 @@ export interface CashFormData {
   date: string;
   tags: string[];
   loanId: string;
-  /** The goal whose reserved cash pays this Life expense ('' or absent: none). */
+  /** The goal whose reserved cash pays this Life expense, or that a transfer's money is for ('' or absent: none). */
   goalId?: string;
   /** Not the user's own spending or earning (transaction.pass_through). */
   passThrough?: boolean;
@@ -236,6 +236,22 @@ export function payableGoals(
   return goals
     .filter((g) => currentGoalIds.includes(g.id) || (g.status !== 'cancelled' && (Number(g.reservedAmount) || 0) > 0))
     .map((g) => ({ id: g.id, title: g.title, reservedAmount: Number(g.reservedAmount) || 0 }));
+}
+
+type GoalForTransfer = { id: string; title: string; status: string; tracksEmergency?: boolean; reservedAmount?: number | string; parkedAmount?: number | string };
+
+/**
+ * The goals a transfer can be for, with the money each has where the transfer
+ * takes it from: any open goal for a deposit (what it lacks is set aside with
+ * it), and those with a deposit for one coming back. An emergency fund follows
+ * the wallet by itself. `currentGoalId`: an edited transfer's own goal stays.
+ */
+export function transferGoals(goals: GoalForTransfer[], fromWallet: string, currentGoalId?: string) {
+  const back = fromWallet === 'emergency';
+  return goals
+    .map((g) => ({ ...g, held: Number(back ? g.parkedAmount : g.reservedAmount) || 0 }))
+    .filter((g) => g.id === currentGoalId || (g.status !== 'cancelled' && !g.tracksEmergency && (!back || g.held > 0)))
+    .map(({ id, title, held }) => ({ id, title, held }));
 }
 
 export interface ActiveLoan {
@@ -438,7 +454,9 @@ interface CashFieldsProps {
   goals?: PayableGoal[];
   /** Life cash free to spend and the part goals hold (goals/reservations.py);
    *  shown under the wallet for a Life expense. Absent in demo mode. */
-  lifeCash?: { available: number; reserved: number } | null;
+  lifeCash?: { available: number; reserved: number; emergencyBalance?: number; emergencyForGoals?: number } | null;
+  /** Goals a transfer's money can be for (see transferGoals). */
+  depositGoals?: ReturnType<typeof transferGoals>;
   /** A share of an open split: amount, currency, date, wallet and loan are shown, not changed. */
   splitLocked?: boolean;
   /** The transfer hint points at the Investment tab, which only the add form has. */
@@ -455,7 +473,7 @@ interface CashFieldsProps {
  * The entry panel (amount, description) first, then the category, then the
  * settings list: date, wallet, and More options (loan link, payment method, tags).
  */
-export function CashFields({ idPrefix: p, formData, errors, onChange, onTagsChange, onPassThroughChange, activeLoans, loansAvailable = true, goals: goalOptions = [], lifeCash = null, splitLocked = false, showInvestmentHint = false, autoFocusAmount = false }: CashFieldsProps) {
+export function CashFields({ idPrefix: p, formData, errors, onChange, onTagsChange, onPassThroughChange, activeLoans, loansAvailable = true, goals: goalOptions = [], depositGoals = [], lifeCash = null, splitLocked = false, showInvestmentHint = false, autoFocusAmount = false }: CashFieldsProps) {
   const { t } = useTranslation(['transactions', 'goals']);
   const categories = formData.type === 'transfer' ? [] : CATEGORIES[formData.type as keyof typeof CATEGORIES] || [];
   const tone = TYPE_TONE[formData.type] ?? TYPE_TONE.expense;
@@ -511,6 +529,9 @@ export function CashFields({ idPrefix: p, formData, errors, onChange, onTagsChan
   // Each side of a transfer: picking one wallet puts the other on the far side,
   // so the two can never match.
   const pickTransferWallet = (side: 'fromWallet' | 'toWallet', wallet: string) => {
+    if (formData[side] === wallet) return;
+    // The other way round it is other money: a deposit's goal is not where one comes back to.
+    if (formData.goalId) onChange('goalId', '');
     onChange(side, wallet);
     const other = WALLET_TYPES.find((w) => w.value !== wallet)?.value;
     if (other) onChange(side === 'fromWallet' ? 'toWallet' : 'fromWallet', other);
@@ -564,6 +585,57 @@ export function CashFields({ idPrefix: p, formData, errors, onChange, onTagsChan
           {t('transactions:form.loanPickHint', "Pick the loan this repays, or no loan balance goes down.")}
         </p>
       )}
+    </div>
+  );
+
+  // Which goal a transfer's money is for. Named, a deposit stays the goal's money
+  // instead of leaving free cash on top of what the goal already holds.
+  const depositGoal = depositGoals.find((g) => g.id === formData.goalId);
+  const comingBack = formData.fromWallet === 'emergency';
+  const depositHint = (() => {
+    const twd = (n: number) => formatCurrency(n, 'TWD', { precision: 0 });
+    const amount = formData.currency === 'TWD' ? Number(formData.amount) || 0 : 0;
+    // Figures only on a new transfer: on edit they already count this one.
+    if (depositGoal) {
+      if (comingBack) return { text: t('goals:deposit.backHint') };
+      const extra = lifeCash ? amount - depositGoal.held : 0;
+      return { text: extra > 0 ? t('goals:deposit.extraHint', { amount: twd(extra) }) : t('goals:deposit.hint') };
+    }
+    const free = lifeCash ? (comingBack
+      ? (lifeCash.emergencyBalance ?? 0) - (lifeCash.emergencyForGoals ?? 0) : lifeCash.available) : null;
+    const spokenFor = comingBack ? lifeCash?.emergencyForGoals : lifeCash?.reserved;
+    if (free !== null && spokenFor && amount > Math.max(free, 0)) {
+      return { text: t(comingBack ? 'goals:deposit.backWarning' : 'goals:deposit.warning', { amount: twd(Math.max(free, 0)) }), warn: true };
+    }
+    return { text: t('goals:deposit.noneHint') };
+  })();
+  const depositPicker = (
+    <div className="py-3">
+      <div id={`${p}-group-deposit`} className={FIELD_LABEL}>{t('goals:deposit.label')}</div>
+      <div role="group" aria-labelledby={`${p}-group-deposit`} className={CHIP_ROW}>
+        {[{ id: '', title: t('goals:deposit.none'), held: 0 }, ...depositGoals].map((goal) => {
+          const on = goal.id === (depositGoal?.id ?? '');
+          return (
+            <button
+              key={goal.id}
+              type="button"
+              aria-pressed={on}
+              onClick={() => onChange('goalId', goal.id)}
+              className={cn(CHIP, on ? CHIP_ON : CHIP_OFF)}
+            >
+              {on && <ChipCheck />}
+              {goal.title}
+              {goal.held > 0 && <span className="font-normal opacity-70">{formatCurrency(goal.held, 'TWD', { precision: 0 })}</span>}
+            </button>
+          );
+        })}
+      </div>
+      <p
+        role={depositHint.warn ? 'status' : undefined}
+        className={cn('mt-1.5 text-xs', depositHint.warn ? 'text-amber-700 dark:text-amber-400' : 'text-gray-500 dark:text-gray-400')}
+      >
+        {depositHint.text}
+      </p>
     </div>
   );
 
@@ -848,6 +920,8 @@ export function CashFields({ idPrefix: p, formData, errors, onChange, onTagsChan
               </div>
             </div>
           ))}
+
+          {formData.type === 'transfer' && depositGoals.length > 0 && depositPicker}
 
           <DateRow id={`${p}-date`} value={formData.date} readOnly={splitLocked} onChange={(day) => onChange('date', day)} />
 

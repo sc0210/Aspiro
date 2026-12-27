@@ -523,7 +523,7 @@
     "mobileButton": "Reserve / Release",
     "mobileButtonFor": "Reserve or release money for {{title}}",
     "mobileMore": "Milestones & achievements",
-    "tracksEmergency": "Follows your Emergency Wallet. Add to it with a Life → Emergency transfer.",
+    "tracksEmergency": "Follows your Emergency Wallet, less other goals' deposits. Add to it with a Life → Emergency transfer.",
     "emergencyCreateHint": "An emergency fund follows your Emergency Wallet's balance, so there is nothing to set aside here."
   },
   "invest": {
@@ -669,5 +669,18 @@
     },
     "thisMonth": "This month. Remove it once recorded, or it counts twice",
     "monthlyRunning": "Monthly from {{date}}. Remove it if the monthly figures above already include it"
+  },
+  "deposit": {
+    "label": "This money is for",
+    "none": "Nothing in particular",
+    "noneHint": "Emergency savings, or money without a plan yet.",
+    "hint": "It stays this goal's money, so your free cash does not change.",
+    "extraHint": "It stays this goal's money. The {{amount}} not yet set aside joins it from your free cash.",
+    "backHint": "It goes back to what this goal has set aside. Your free cash does not change.",
+    "warning": "Only {{amount}} is free; the rest is set aside for goals. If this is a goal's money, choose the goal.",
+    "backWarning": "Only {{amount}} in Emergency is not a goal's. If this is a goal's deposit, choose the goal.",
+    "parked": "In deposits",
+    "history": "Set aside by a transfer",
+    "summary": "Emergency Wallet {{total}}: {{goals}} in goals' deposits, {{free}} for nothing in particular"
   }
 }

@@ -15,6 +15,7 @@ import {
   CATEGORIES, CURRENCIES, PAYMENT_METHODS, TYPE_TONE, CashFields, TagsField, TypeToggle, DateRow, validateCashFields, StickySubmitBar, revealFirstError,
   ENTRY_PANEL, ENTRY_SECTION, ENTRY_CAPTION, ENTRY_INPUT, ENTRY_INPUT_INVALID, ERROR_TEXT, NOTE, ROW_LIST, SEGMENTED, SEGMENT, SEGMENT_ON,
   payableGoals,
+  transferGoals,
 } from '@/components/transactions/TransactionFormFields';
 import { useGoals } from '@/hooks/useGoals';
 import { cn } from '@/utils/cn';
@@ -155,6 +156,8 @@ export default function EditTransactionPage() {
   // missed it), this stays null and submit falls back to the "not
   // supported" message rather than risk editing only one leg.
   const [transferGroupId, setTransferGroupId] = useState<string | null>(null);
+  // The transfer's goal as saved, offered while it still goes the same way.
+  const [transferGoal, setTransferGoal] = useState({ id: '', fromWallet: '' });
   // A real (not demo) transfer leg with no link to its pair. It cannot be saved,
   // so the page says so up front instead of refusing after the user has edited it.
   const [transferUnlinked, setTransferUnlinked] = useState(false);
@@ -312,9 +315,10 @@ export default function EditTransactionPage() {
                 date: toDateInputValue(transfer.date),
                 tags: txn.tags || [],
                 loanId: '',
-                goalId: '',
+                goalId: transfer.goalId ?? '',
                 passThrough: false,
               });
+              setTransferGoal({ id: transfer.goalId ?? '', fromWallet: transfer.fromWallet });
             } else {
               // Demo mode, or a legacy/unlinked transfer leg (predates the
               // transfer_group_id backfill, or the pairing heuristic missed
@@ -545,6 +549,7 @@ export default function EditTransactionPage() {
           currency: formData.currency,
           date: formData.date,
           notes: formData.description,
+          goalId: formData.goalId,
         });
 
         if (response.success) {
@@ -1067,6 +1072,9 @@ export default function EditTransactionPage() {
                 loansAvailable={isPremium}
                 // A split share may leave its goal but not be paid from another.
                 goals={payableGoals(isSplitRow ? allGoals.filter((g) => g.id === baseline?.goalId) : allGoals, baseline?.goalId, formData.goalId)}
+                depositGoals={transferGroupId && !isDemo
+                  ? transferGoals(allGoals, formData.fromWallet, transferGoal.fromWallet === formData.fromWallet ? transferGoal.id : undefined)
+                  : undefined}
                 splitLocked={isSplitRow}
               />
             )}

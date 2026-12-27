@@ -6,8 +6,8 @@ picks the path: any step, in any order, through the HTTP API. After every step:
   * each wallet, and the free cash, moved by exactly what the step says, and a
     refused step moved nothing (and was refused, not a server error);
   * Life available = Life - what the open goals hold;
-  * an open goal's progress equals its money (reserved + spent + invested), as
-    every lot here sits at its cost.
+  * an open goal's progress equals its money (reserved + parked + spent +
+    invested), as every lot here sits at its cost, and none of it is below zero.
 
 Harm when broken: money counted twice, lost, or shown as free while a goal needs it.
 A failure prints the steps that led to it; run one again with -k "[seed]".
@@ -51,7 +51,7 @@ def override_get_async_session(async_session):
 class World:
     def __init__(self, api, rng):  # noqa: F811
         self.api, self.rng, self.log = api, rng, []
-        self.lots, self.expenses = {}, {}
+        self.lots, self.expenses, self.transfers = {}, {}, {}
         self.goals = []
         self.linked = set()
 
@@ -67,6 +67,10 @@ class World:
             "emergency": _num(s["emergency_wallet"]), "available": _num(c["available"]),
             "progress": {i: _num(g["currentAmount"]) for i, g in goals.items()},
         }, goals
+
+    def held(self, goal):
+        """What a goal has reserved in Life."""
+        return _num(_ok(self.api.get(f"/api/v1/goals/{goal}"))["reservedAmount"]) if goal else D(0)
 
     def lot(self, want=lambda lot: True):
         ids = [i for i, lot in self.lots.items() if lot["qty"] > 0 and want(lot)]
@@ -123,13 +127,59 @@ def delete_expense(w):
             lambda _: w.expenses.pop(i))
 
 
+def _moved(w, move, sign=1):
+    """What a transfer does to the figures: its goal's money leaves free cash only for what the goal lacked."""
+    a, out, goal = move["amount"], move["out"], move["goal"]
+    d = sign * (-a if out else a)
+    return {"life": d, "emergency": -d, "available": 0 if goal else d}
+
+
+def _transfer_body(move):
+    wallets = ("life", "emergency") if move["out"] else ("emergency", "life")
+    return {"from_wallet": wallets[0], "to_wallet": wallets[1], "amount": move["amount"],
+            "transaction_date": "2026-01-03", "goal_id": move["goal"] or ""}
+
+
 def transfer(w):
-    a, out = w.rng.choice([1000, 8000]), w.rng.random() < 0.6
-    d = -a if out else a
-    src, dst = ("life", "emergency") if out else ("emergency", "life")
-    return (w.call("POST", "/transactions/transfer", from_wallet=src, to_wallet=dst, amount=a,
-                   transaction_date="2026-01-03"),
-            {"life": d, "emergency": -d, "available": d}, {}, None)
+    move = {"amount": w.rng.choice([1000, 8000]), "out": w.rng.random() < 0.6, "goal": w.rng.choice([None, *w.goals])}
+    reserved = w.held(move["goal"])
+    moves = _moved(w, move)
+    # A deposit bigger than what its goal had reserved sets the rest aside itself.
+    extra = max(0, move["amount"] - reserved) if move["goal"] and move["out"] else 0
+    moves["available"] -= extra
+
+    def done(body):
+        w.transfers[body["items"][0]["item"]["id"]] = move
+    return (w.call("POST", "/transactions/transfer", **_transfer_body(move)), moves,
+            {move["goal"]: extra} if extra else {}, done)
+
+
+def edit_transfer(w):
+    """Any change to a transfer. The free cash and progress follow the invariants; the wallets are exact."""
+    if not w.transfers:
+        return None
+    i = w.rng.choice(list(w.transfers))
+    old = w.transfers[i]
+    new = {**old, w.rng.choice(["amount", "out", "goal"]): None}
+    new = {"amount": new["amount"] or w.rng.choice([1000, 3000, 9000]),
+           "out": (not old["out"]) if new["out"] is None else new["out"],
+           "goal": new["goal"] if new["goal"] or not old["goal"] else w.rng.choice([None, *w.goals])}
+    if not old["goal"] and w.goals and w.rng.random() < 0.5:
+        new["goal"] = w.rng.choice(w.goals)
+    back, on = _moved(w, old, -1), _moved(w, new)
+    return (w.call("PUT", f"/transactions/transfer/{i}", **_transfer_body(new)),
+            {k: back[k] + on[k] for k in ("life", "emergency")} | {"available": None},
+            {old["goal"]: None, new["goal"]: None}, lambda _: old.update(new))
+
+
+def delete_transfer(w):
+    if not w.transfers:
+        return None
+    i = w.rng.choice(list(w.transfers))
+    old = w.transfers[i]
+    moves = _moved(w, old, -1)
+    return (w.call("DELETE", f"/transactions/{i}"), moves | ({"available": None} if old["goal"] else {}),
+            {old["goal"]: None}, lambda _: w.transfers.pop(i))
 
 
 def new_goal(w):
@@ -268,19 +318,21 @@ def close_goal(w):
     if not w.goals or w.rng.random() < 0.6:
         return None
     goal = w.rng.choice(w.goals)
-    held = _num(_ok(w.api.get(f"/api/v1/goals/{goal}"))["reservedAmount"])
+    held = w.held(goal)
 
     def done(_):
         w.goals.remove(goal)
         # Its lots and expenses stay on the books; the later steps leave them alone.
         w.lots = {i: lot for i, lot in w.lots.items() if lot["goal"] != goal}
         w.expenses = {i: e for i, e in w.expenses.items() if e["goal"] != goal}
+        for move in w.transfers.values():  # its deposits stay in Emergency, as nobody's
+            move["goal"] = None if move["goal"] == goal else move["goal"]
     if w.rng.random() < 0.5:
         return w.call("DELETE", f"/goals/{goal}"), {"available": held}, {goal: None}, done
     return w.call("PUT", f"/goals/{goal}", status="cancelled"), {"available": held}, {goal: None}, done
 
 
-STEP = [income, expense, expense, edit_expense, move_expense, delete_expense, transfer, new_goal, reserve, reserve,
+STEP = [income, expense, expense, edit_expense, move_expense, delete_expense, transfer, transfer, edit_transfer, delete_transfer, new_goal, reserve, reserve,
         buy, buy, buy, sell, sell, resize, remove, link, link, unlink, park, close_goal]
 
 
@@ -306,10 +358,14 @@ def test_any_order_keeps_every_figure_true(api, seed):  # noqa: F811
 
         after, goals = w.read()
         for name in ("life", "portfolio", "emergency", "available"):
+            if ok and moves.get(name, 0) is None:
+                continue
             expected = before[name] + (D(str(moves.get(name, 0))) if ok else 0)
             assert after[name] == expected, f"{name}: {after[name]}, not {expected}\n{story}"
         for goal, was in before["progress"].items():
             if goal not in w.goals:
+                continue
+            if ok and progress.get(goal, 0) is None:
                 continue
             expected = was + (D(str(progress.get(goal, 0))) if ok else 0)
             assert after["progress"][goal] == expected, f"progress: {after['progress'][goal]}, not {expected}\n{story}"
@@ -317,8 +373,9 @@ def test_any_order_keeps_every_figure_true(api, seed):  # noqa: F811
         for g in goals.values():
             if g["id"] not in w.goals:
                 continue
-            money = sum(_num(g[k]) for k in ("reservedAmount", "spentAmount", "legacyAmount", "investedAmount"))
+            money = sum(_num(g[k]) for k in ("reservedAmount", "parkedAmount", "spentAmount", "legacyAmount", "investedAmount"))
             assert money == _num(g["currentAmount"]), f"goal money {money}, progress {g['currentAmount']}\n{story}"
+            assert _num(g["reservedAmount"]) >= 0 and _num(g["parkedAmount"]) >= 0, story
             held += _num(g["reservedAmount"])
         assert after["available"] == after["life"] - held, story
         before = after

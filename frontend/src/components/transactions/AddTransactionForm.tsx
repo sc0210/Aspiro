@@ -27,7 +27,7 @@ import {
   TRANSACTION_TYPES, TYPE_TONE, CashFields, TypeToggle, DateRow, validateCashFields, StickySubmitBar, revealFirstError,
   FIELD_LABEL, CHIP_ROW, CHIP, CHIP_ON, CHIP_OFF, SEGMENT, SEGMENT_ON, SEGMENT_OFF, revealSelected,
   ENTRY_PANEL, ENTRY_SECTION, ENTRY_CAPTION, ENTRY_INPUT, ENTRY_INPUT_INVALID, ERROR_TEXT, NOTE, FIELD_INPUT,
-  ROW, ROW_LIST, ROW_LABEL, ROW_SEGMENTED, ROW_SEGMENT, payableGoals,
+  ROW, ROW_LIST, ROW_LABEL, ROW_SEGMENTED, ROW_SEGMENT, payableGoals, transferGoals,
 } from '@/components/transactions/TransactionFormFields';
 import { useGoals, useLifeCash } from '@/hooks/useGoals';
 import { GoalFundingPicker } from '@/components/goals/GoalFundingPicker';
@@ -186,6 +186,7 @@ export function AddTransactionForm({ investmentOnly = false }: { investmentOnly?
   // Goals holding Life cash, offered under "Pay from goal".
   const { data: allGoals = [] } = useGoals();
   const { data: lifeCash } = useLifeCash();
+  const depositGoals = isDemo ? [] : transferGoals(allGoals, formData.fromWallet);
   // Loans are premium; a free account has none to link and the API would 403.
   const { isPremium } = useAccessTier();
   useEffect(() => {
@@ -333,6 +334,8 @@ export function AddTransactionForm({ investmentOnly = false }: { investmentOnly?
           currency: formData.currency,
           date: formData.date,
           notes: formData.description,
+          // Only what the picker shows: a goal picked before switching to Transfer is not for this.
+          goalId: depositGoals.find((g) => g.id === formData.goalId)?.id,
         });
         if (response.success) {
           await queryClient.invalidateQueries({ queryKey: [QUERY_KEYS.TRANSACTIONS] });
@@ -902,6 +905,7 @@ export function AddTransactionForm({ investmentOnly = false }: { investmentOnly?
                 activeLoans={activeLoans}
                 loansAvailable={isPremium}
                 goals={payableGoals(allGoals, formData.goalId)}
+                depositGoals={depositGoals}
                 lifeCash={lifeCash}
                 showInvestmentHint
                 autoFocusAmount

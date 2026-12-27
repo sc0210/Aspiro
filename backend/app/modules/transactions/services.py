@@ -274,6 +274,7 @@ class TransactionService:
         currency: str,
         transaction_date: date,
         notes: Optional[str] = None,
+        goal_id: Optional[str] = None,
     ) -> Dict[str, Any]:
         """
         Create a wallet-to-wallet transfer (atomic operation).
@@ -291,6 +292,8 @@ class TransactionService:
             currency: Currency code
             transaction_date: Date of transfer
             notes: Optional notes
+            goal_id: The goal this money is for: a fixed deposit made with its
+                money, or one coming back to it (goals/reservations.py)
 
         Returns:
             Dict with created transactions/holdings
@@ -360,6 +363,7 @@ class TransactionService:
             logger.debug(f"Created 'Transfer' (INCOME) category")
 
         created_items = []
+        goal = self._goal_uuid(goal_id)
 
         try:
             # === Step 1: Debit from source wallet ===
@@ -380,6 +384,7 @@ class TransactionService:
                 "payment_method": "bank_transfer",
                 "status": TransactionStatus.COMPLETED,
                 "processed_at": datetime.now(timezone.utc),
+                "goal_id": goal,
             }
 
             # Use flush (not commit) so both legs are in the same transaction
@@ -414,6 +419,7 @@ class TransactionService:
                 "status": TransactionStatus.COMPLETED,
                 "processed_at": datetime.now(timezone.utc),
                 "transfer_group_id": source_transaction.id,
+                "goal_id": goal,
             }
 
             dest_transaction = await self.transaction_repo.create_flush(
@@ -421,6 +427,9 @@ class TransactionService:
             )
             created_items.append({"type": "transaction", "item": dest_transaction})
             logger.debug(f"✅ Flushed destination transaction: {dest_transaction.id}")
+
+            if goal is not None:
+                await self._follow_transfer(source_transaction, user_id, goal)
 
             # Single commit covers both legs — atomicity guaranteed
             await self.transaction_repo.db.commit()
@@ -462,7 +471,21 @@ class TransactionService:
             "currency": expense_leg.currency,
             "transaction_date": expense_leg.transaction_date.isoformat(),
             "notes": expense_leg.notes,
+            "goal_id": str(expense_leg.goal_id) if expense_leg.goal_id else None,
         }
+
+    async def _follow_transfer(self, expense_leg, user_id: str, goal_id, was_goal_id=None, deleted: bool = False) -> None:
+        """Settle the goals a transfer names or named, after its rows are written."""
+        from app.modules.goals.service import GoalService
+
+        wallet = getattr(expense_leg.wallet_type, "value", expense_leg.wallet_type)
+        await GoalService(self.transaction_repo.db).follow_transfer(
+            uuid.UUID(str(user_id)), expense_leg.transfer_group_id, goal_id, was_goal_id=was_goal_id,
+            amount=(await self._goal_spend_twd(
+                TransactionType.EXPENSE, expense_leg.amount, expense_leg.currency)).quantize(Decimal("0.01")),
+            day=expense_leg.transaction_date,
+            into_emergency=not deleted and wallet == TransactionWalletType.LIFE.value,
+        )
 
     async def update_transfer(
         self,
@@ -474,6 +497,7 @@ class TransactionService:
         currency: str,
         transaction_date: date,
         notes: Optional[str] = None,
+        goal_id: Optional[str] = None,
     ) -> Dict[str, Any]:
         """
         Update both legs of an existing wallet transfer atomically.
@@ -482,6 +506,8 @@ class TransactionService:
         linked by transfer_group_id are rewritten together (wallet_type,
         amount, currency, date) so there is no path that leaves the wallets
         unbalanced by editing only one leg.
+
+        goal_id: None keeps the transfer's goal, "" takes it off.
         """
         from app.modules.transactions.models import TransactionWalletType
 
@@ -521,6 +547,9 @@ class TransactionService:
             notes if notes else f"Transfer from {from_wallet.replace('_', ' ').title()} Wallet"
         )
 
+        was_goal = expense_leg.goal_id
+        goal = was_goal if goal_id is None else self._goal_uuid(goal_id)
+
         try:
             await self.transaction_repo.update_flush(
                 str(expense_leg.id),
@@ -532,6 +561,7 @@ class TransactionService:
                     "transaction_date": transaction_date,
                     "description": source_description,
                     "notes": fixed_notes,
+                    "goal_id": goal,
                 },
             )
             await self.transaction_repo.update_flush(
@@ -544,8 +574,12 @@ class TransactionService:
                     "transaction_date": transaction_date,
                     "description": dest_description,
                     "notes": fixed_notes,
+                    "goal_id": goal,
                 },
             )
+            if goal is not None or was_goal is not None:
+                await self.transaction_repo.db.refresh(expense_leg)
+                await self._follow_transfer(expense_leg, user_id, goal, was_goal)
             await self.transaction_repo.db.commit()
             logger.debug(f"✅ Transfer {group_id} updated atomically")
         except Exception as e:
@@ -706,7 +740,7 @@ class TransactionService:
 
         # One side of a wallet transfer: changed alone, money appears in or leaves
         # one wallet with nothing on the other side.
-        if (self._HOLDING_OWNED_FIELDS | {"loan_id"}) & data.keys():
+        if (self._HOLDING_OWNED_FIELDS | {"loan_id", "goal_id"}) & data.keys():
             stored = await stored_row()
             if stored is not None and stored.holding_id is None and TransactionRepository.is_transfer_leg(stored):
                 changed = [
@@ -716,10 +750,12 @@ class TransactionService:
                 # Moving cash between wallets repays nothing.
                 if data.get("loan_id") and str(data["loan_id"]) != str(stored.loan_id):
                     changed.append("loan_id")
+                if "goal_id" in data and str(data["goal_id"] or "") != str(stored.goal_id or ""):
+                    changed.append("goal_id")
                 if changed:
                     raise BusinessLogicException(
                         "This entry is one side of a wallet transfer. "
-                        + ("Open the transfer to change its amount, date or wallets, so both sides stay equal."
+                        + ("Open the transfer to change its amount, date, wallets or goal, so both sides stay equal."
                            if stored.transfer_group_id is not None
                            else "Its other side is not linked, so delete it and add the transfer again."),
                         details={"fields": sorted(changed)},
@@ -1000,6 +1036,9 @@ class TransactionService:
                             await self.transaction_repo.soft_delete(
                                 str(sibling.id), user_id, commit=False
                             )
+                    if existing.goal_id is not None:
+                        # Its money returns to where it came from, if it is still there.
+                        await self._follow_transfer(existing, user_id, None, existing.goal_id, deleted=True)
             await db.commit()
         except Exception:
             await db.rollback()

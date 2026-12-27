@@ -21,8 +21,8 @@ import type { LoanTerms } from '@/lib/housing/buyVsRent';
 import { cn } from '@/utils/cn';
 import { useWanAmount } from './MoneyFields';
 
-/** Money a goal still holds: reserved cash plus its holdings at market value. */
-const held = (g: Goal) => (Number(g.reservedAmount) || 0) + (Number(g.investedAmount) || 0);
+/** Money a goal still holds: reserved cash, its deposits, and its holdings at market value. */
+const held = (g: Goal) => (Number(g.reservedAmount) || 0) + (Number(g.parkedAmount) || 0) + (Number(g.investedAmount) || 0);
 
 /**
  * The goals that make up the house fund. A completed goal still counts while it

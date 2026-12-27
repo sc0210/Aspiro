@@ -49,6 +49,16 @@ export function LifeCashSummary({ compact = false }: { compact?: boolean }) {
         <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
           {negative ? t('goals:reserve.summaryOverspent') : t('goals:reserve.summaryHint')}
         </p>
+        {/* Deposits: which goal's they are, and what is nobody's in particular yet. */}
+        {cash.emergencyForGoals > 0 && (
+          <p className="mt-1 text-xs text-gray-700 dark:text-gray-300 tabular-nums">
+            {t('goals:deposit.summary', {
+              total: money(cash.emergencyBalance),
+              goals: money(cash.emergencyForGoals),
+              free: money(cash.emergencyBalance - cash.emergencyForGoals),
+            })}
+          </p>
+        )}
       </Card>
     </section>
   );
