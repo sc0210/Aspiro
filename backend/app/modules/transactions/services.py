@@ -93,6 +93,14 @@ class TransactionService:
                 category = await self.category_repo.get_by_id(data["category_id"])
                 if category:
                     logger.debug(f"✅ Valid category_id provided: {data['category_id']}")
+                    # Some names exist once per side (Others, Transfer) and a client
+                    # may hold the other side's id: the name on the row's side wins.
+                    side = str(getattr(data.get("type"), "value", data.get("type")) or "").lower()
+                    if side and data.get("category_name") and str(
+                            getattr(category.type, "value", category.type)).lower() != side:
+                        twin = await self.category_repo.get_by_name(data["category_name"], side)
+                        if twin:
+                            return str(twin.id)
                     return data["category_id"]
                 else:
                     logger.warning(
@@ -596,6 +604,8 @@ class TransactionService:
         """Update a transaction with category resolution"""
 
         data = update_data.model_dump(exclude_unset=True)
+        if "type" in data:
+            data["type"] = TransactionType(data["type"])
 
         # The row as stored, read once: several guards below compare against it.
         _stored: list = []
@@ -612,6 +622,19 @@ class TransactionService:
             stored = await stored_row()
             if stored is None or Decimal(str(stored.amount)) != 0:
                 raise ValidationException("Amount must be more than 0", details={"amount": 0})
+
+        if "type" in data:
+            stored = await stored_row()
+            if stored is not None and stored.type != data["type"]:
+                if stored.type == TransactionType.INCOME and stored.loan_id:
+                    raise BusinessLogicException(
+                        "This entry is the money a loan paid out. As an expense it would "
+                        "count as repaying that loan. Change the loan on Loans instead.")
+                if not (data.get("category_id") or data.get("category_name")):
+                    raise ValidationException("Choose a category for the new type")
+                if data["type"] == TransactionType.INCOME:
+                    # Only an expense repays a loan; an income left linked reads as borrowed.
+                    data.update(loan_id=None, principal_portion=None, interest_portion=None)
 
         # ✅ Ensure category_id is resolved (handles category_name if provided)
         if "category_id" in data or "category_name" in data:
@@ -678,6 +701,27 @@ class TransactionService:
                     raise BusinessLogicException(
                         "This entry is the cash side of a portfolio holding. Edit the "
                         "holding on Portfolio to change its amount, date or wallet.",
+                        details={"fields": sorted(changed)},
+                    )
+
+        # One side of a wallet transfer: changed alone, money appears in or leaves
+        # one wallet with nothing on the other side.
+        if (self._HOLDING_OWNED_FIELDS | {"loan_id"}) & data.keys():
+            stored = await stored_row()
+            if stored is not None and stored.holding_id is None and TransactionRepository.is_transfer_leg(stored):
+                changed = [
+                    field for field in self._HOLDING_OWNED_FIELDS & data.keys()
+                    if not self._same_value(getattr(stored, field), data[field])
+                ]
+                # Moving cash between wallets repays nothing.
+                if data.get("loan_id") and str(data["loan_id"]) != str(stored.loan_id):
+                    changed.append("loan_id")
+                if changed:
+                    raise BusinessLogicException(
+                        "This entry is one side of a wallet transfer. "
+                        + ("Open the transfer to change its amount, date or wallets, so both sides stay equal."
+                           if stored.transfer_group_id is not None
+                           else "Its other side is not linked, so delete it and add the transfer again."),
                         details={"fields": sorted(changed)},
                     )
 

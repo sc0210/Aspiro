@@ -5,7 +5,7 @@ Provides comprehensive validation and serialization for Asian market features.
 
 from datetime import datetime, date
 from decimal import Decimal
-from typing import Optional, List, Dict, Any, Union
+from typing import Optional, List, Dict, Any, Literal, Union
 import uuid
 from pydantic import BaseModel, Field, field_validator, model_validator, ConfigDict
 
@@ -318,6 +318,19 @@ class TransactionCreate(TransactionBase):
 
 class TransactionUpdate(BaseModel):
     """Schema for updating transactions"""
+
+    # Left out, a form that switched an expense to an income was told it saved
+    # while the row stayed an expense under an income category. A transfer is a
+    # pair of rows with its own endpoint, so a row can neither become nor stop
+    # being one here.
+    type: Optional[Literal["income", "expense"]] = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def _null_type_is_no_type(cls, data):
+        if isinstance(data, dict) and data.get("type", "") is None:
+            return {k: v for k, v in data.items() if k != "type"}
+        return data
 
     wallet_type: Optional[TransactionWalletType] = Field(
         None,
