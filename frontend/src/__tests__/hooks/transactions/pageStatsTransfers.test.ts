@@ -1,10 +1,9 @@
 /**
  * Demo mode computes the transactions page's totals in the browser instead of
- * asking the aggregate query. Like it, the totals count every row: a transfer
- * leg and pass-through money each moved money in or out of a wallet, so the
- * totals add up to the list below them. One 500k move between the user's own wallets is
- * stored as an expense leaving Life and an income arriving in Emergency, and
- * counting it raised income AND spending by 500k while the net stayed right.
+ * asking the aggregate query, by the same rule. One 500k move between the user's own
+ * wallets is stored as an expense leaving Life and an income arriving in Emergency;
+ * counting it raised income AND spending by 500k while the net stayed right. So it
+ * stays out unless transfers were asked for. Pass-through money counts.
  */
 
 import { computeClientPageStats } from '@/hooks/transactions/useTransactionPageStats';
@@ -38,7 +37,15 @@ const transferIn = txn({
 const rows = [salary, dinner, transferOut, transferIn];
 
 describe('computeClientPageStats — wallet transfers', () => {
-    it('counts both legs, so the totals add up to the list', () => {
+    it('leaves both legs out unless transfers were asked for', () => {
+        const page = computeClientPageStats(rows, rows, true);
+        expect(page.stats).toMatchObject({ totalIncome: 85_000, totalExpenses: 6_000, netIncome: 79_000, transactionCount: 4 });
+        expect([...page.topExpenses, ...page.topIncome].map((t) => t.id)).toEqual([dinner.id, salary.id]);
+        expect(page.expenseCategoryBreakdown.map((c) => c.category)).toEqual([dinner.category]);
+        expect(page.categoryBreakdown.map((c) => c.category)).toContain(transferOut.category); // still there to filter by
+    });
+
+    it('counts both legs when they were', () => {
         const stats = computeClientPageStats(rows, rows).stats;
         expect(stats.totalIncome).toBe(585_000);
         expect(stats.totalExpenses).toBe(506_000);
@@ -51,7 +58,7 @@ describe('computeClientPageStats — wallet transfers', () => {
         expect(stats.totalExpenses).toBe(26_000);
     });
 
-    it('puts a transfer leg in the top lists when it is among the biggest moves', () => {
+    it('puts a transfer asked for in the top lists', () => {
         const { topExpenses, topIncome } = computeClientPageStats(rows, rows);
         expect(topExpenses[0].id).toBe(transferOut.id);
         expect(topIncome[0].id).toBe(transferIn.id);

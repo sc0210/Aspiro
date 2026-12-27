@@ -1522,26 +1522,33 @@ class TransactionService:
             or filter_params.type == TransactionType.EXPENSE
         )
 
+        # Money moved between the user's own wallets is no income and no spending. Asked
+        # for by type, wallet, category or a search, it is what they want to see.
+        without_transfers = not (
+            filter_params.type == TransactionType.TRANSFER or filter_params.wallet_type
+            or filter_params.category_ids or filter_params.search
+        )
+
         # Sequential on purpose: these five aggregates share one AsyncSession,
         # which is not safe for concurrent use. Each is a single indexed query.
         summary_rows = await self.transaction_repo.get_filtered_summary(
-            user_id, filter_params
+            user_id, filter_params, without_transfers=without_transfers
         )
         dropdown_breakdown = await self.transaction_repo.get_filtered_category_breakdown(
             user_id, dropdown_filters
         )
         expense_breakdown = (
             await self.transaction_repo.get_filtered_category_breakdown(
-                user_id, expense_filters
+                user_id, expense_filters, without_transfers=without_transfers
             )
             if expense_breakdown_applies
             else []
         )
         top_expense_rows = await self.transaction_repo.get_top_transactions(
-            user_id, filter_params, TransactionType.EXPENSE, limit=20
+            user_id, filter_params, TransactionType.EXPENSE, limit=20, without_transfers=without_transfers
         )
         top_income_rows = await self.transaction_repo.get_top_transactions(
-            user_id, filter_params, TransactionType.INCOME, limit=20
+            user_id, filter_params, TransactionType.INCOME, limit=20, without_transfers=without_transfers
         )
 
         # Resolve each distinct currency's rate once

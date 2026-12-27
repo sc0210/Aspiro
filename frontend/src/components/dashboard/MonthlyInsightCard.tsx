@@ -31,7 +31,7 @@ export function MonthlyInsightCard({ stats, dateRange, trendData }: MonthlyInsig
 
   const income = stats.monthlyIncome || 0;
   const expenses = stats.monthlyExpenses || 0;
-  // The bars count every row; "Net Saved" and the rate are own money, as on /review.
+  // The bars count every row but transfers; "Net Saved" and the rate are own money, as on /review.
   const ownIncome = stats.ownIncome ?? income;
   const net = ownIncome - (stats.livingExpenses ?? expenses);
   const computedSavingsRate = ownIncome > 0 ? ((net / ownIncome) * 100) : 0;

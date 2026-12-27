@@ -1,9 +1,8 @@
 /**
  * Where a month's income came from, by kind of money rather than by category.
  *
- * Income counts every row (the totals have to match the wallets), so a month's
- * income mixes the salary with money moved in from the other wallet, a stock
- * sale, a loan and a friend paying back a 代墊. Grouped this way, "Where it came
+ * Income counts every row but wallet transfers, so a month's income mixes the
+ * salary with a stock sale, a loan and a friend paying back a 代墊. Grouped this way, "Where it came
  * from" says how much was earned before it says how much merely arrived.
  *
  * Read off the stored category name, the same way the other category rules in

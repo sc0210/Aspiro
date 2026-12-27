@@ -123,11 +123,12 @@ class ReportsService:
         trends, previous-period comparison); totals, category breakdown and
         insights are always computed.
 
-        Every row in the window is counted, transfers, loans received and
-        investment purchases included: /review reads the wallet balances beside
-        these figures, and those balances move on exactly that money. Leaving it
-        out here left the two cards unable to explain each other — August read
-        NT$158k of income beside a Life wallet up NT$635k.
+        Loans received and investment purchases are counted: /review reads the
+        wallet balances beside these figures, and those move on that money too.
+        Leaving it out left the two cards unable to explain each other — August
+        read NT$158k of income beside a Life wallet up NT$635k. A transfer between
+        the user's own wallets is not counted: nothing came in or went out, and a
+        month of fixed deposits read as if all of it had been earned and spent.
         """
 
         # Convert user_id to UUID if it's a string
@@ -147,7 +148,8 @@ class ReportsService:
             )
         )
         result = await self.db.execute(stmt)
-        transactions = result.scalars().all()
+        rows = result.scalars().all()
+        transactions = [t for t in rows if not TransactionRepository.is_transfer_leg(t)]
 
         logger.info(
             f"Found {len(transactions)} transactions for user {user_uuid} "
@@ -189,7 +191,7 @@ class ReportsService:
 
         # The month measured on the user's own money: income they earned and
         # what they lived on, without transfers, holding trades, pass-through
-        # money or loans. The totals above stay every row (the wallets have to
+        # money or loans. The totals above count those too (the wallets have to
         # reconcile); the savings rate on /review is read from these. The
         # dashboard's own figures, from the same query.
         own = await TransactionRepository(self.db).get_summary(
@@ -234,6 +236,7 @@ class ReportsService:
             comparison_period=comparison_period,
             own_income=own_income,
             living_expenses=living_expenses,
+            transfer_count=len(rows) - len(transactions),
         )
 
     async def _twd_rates(
@@ -381,6 +384,7 @@ class ReportsService:
                     Transaction.transaction_date >= date_from,
                     Transaction.transaction_date <= date_to,
                     _real_transactions(),
+                    ~TransactionRepository.transfer_leg(),
                 )
             )
             .group_by("month")
@@ -520,6 +524,7 @@ class ReportsService:
                 Transaction.transaction_date >= prev_date_from,
                 Transaction.transaction_date <= prev_date_to,
                 _real_transactions(),
+                ~TransactionRepository.transfer_leg(),
             )
         )
 

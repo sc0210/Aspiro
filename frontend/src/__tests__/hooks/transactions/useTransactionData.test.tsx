@@ -104,8 +104,8 @@ it('fetches the full-day net for days that straddle a page break', async () => {
 
   const { result } = render();
 
-  await waitFor(() => expect(Object.keys(result.current.dayTotals)).toHaveLength(2));
-  expect(result.current.dayTotals[new Date(2026, 9, 3).toDateString()]).toBe(-999);
+  await waitFor(() => expect(result.current.dayTotals[new Date(2026, 9, 3).toDateString()]).toBe(-999));
+  expect(Object.keys(result.current.dayTotals)).toHaveLength(2);
   expect(getPageStats).toHaveBeenCalledTimes(2);
 });
 
@@ -116,7 +116,7 @@ it('leaves a day on the page figure when its total cannot load', async () => {
   const { result } = render();
 
   await waitFor(() => expect(getPageStats).toHaveBeenCalled());
-  expect(result.current.dayTotals).toEqual({});
+  expect(result.current.dayTotals).toEqual({ [new Date(2026, 9, 3).toDateString()]: -100 });
 });
 
 it('does not fetch day totals for a single page or a non-date sort', () => {

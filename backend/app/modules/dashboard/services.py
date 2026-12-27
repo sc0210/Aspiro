@@ -253,7 +253,7 @@ class DashboardService:
             # Own money (see get_summary): income without transfers in, sale
             # proceeds, loans or pass-through, and spending without transfers out,
             # holding purchases or pass-through. The savings rate and the emergency
-            # fund use these, as /review does; cash flow still counts every row.
+            # fund use these, as /review does; cash flow leaves out only the transfers.
             living_expenses = summary.get("living_expenses", total_expenses)
             own_income = summary.get("own_income", total_income)
 
@@ -582,7 +582,7 @@ class DashboardService:
             # Get transactions ordered by date: completed rows only, as every
             # other total counts them.
             stmt = (
-                select(Transaction)
+                select(Transaction, self.transaction_repo.transfer_leg())
                 .where(
                     and_(
                         *self.transaction_repo.counted_conditions(user_uuid),
@@ -594,7 +594,9 @@ class DashboardService:
             )
 
             result = await self.db.execute(stmt)
-            transactions = result.scalars().all()
+            rows = result.all()
+            transactions = [row[0] for row in rows]
+            transfers = {row[0].id for row in rows if row[1]}
             # One set of TWD rates for the user's currencies, shared by the
             # opening balance below and the window's per-day sums.
             cash_rates = await self.transaction_repo.twd_rates_for_conditions(
@@ -801,6 +803,7 @@ class DashboardService:
                     "date": date_str,
                     "income": Decimal("0"),
                     "expenses": Decimal("0"),
+                    "net": Decimal("0"),
                     "balance": starting_balance,
                     "portfolio_value": portfolio_daily_values.get(
                         date_str, Decimal("0")
@@ -815,7 +818,11 @@ class DashboardService:
                 date_str = transaction.transaction_date.strftime("%Y-%m-%d")
                 if date_str in date_map:
                     amount = to_twd(transaction.amount, transaction.currency, cash_rates)
-                    if transaction.type == TransactionType.INCOME:
+                    income = transaction.type == TransactionType.INCOME
+                    date_map[date_str]["net"] += amount if income else -amount
+                    if transaction.id in transfers:
+                        continue  # moved between the user's own wallets
+                    if income:
                         date_map[date_str]["income"] += amount
                         income_count += 1
                     else:
@@ -832,7 +839,7 @@ class DashboardService:
 
             for date_str in sorted(date_map.keys()):
                 point = date_map[date_str]
-                running_balance += point["income"] - point["expenses"]
+                running_balance += point["net"]
                 portfolio_value = point["portfolio_value"]
 
                 data_points.append(

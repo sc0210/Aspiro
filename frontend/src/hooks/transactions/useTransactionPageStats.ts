@@ -12,6 +12,7 @@ import { isDayInRange, toTWD } from '@/utils/formatters';
 import type { Transaction } from '@/shared/types';
 import type { TransactionFilters } from './useTransactionFilters';
 import { isWalletTransfer } from '@/utils/expenseGroups';
+import { transfersAskedFor } from '@/components/transactions/dayTotals';
 
 /**
  * Compute the page-stats payload client-side. Used for demo mode only —
@@ -20,11 +21,14 @@ import { isWalletTransfer } from '@/utils/expenseGroups';
 export function computeClientPageStats(
   rawTransactions: Transaction[],
   filteredTransactions: Transaction[],
+  /** Transfers were not asked for: they are no income and no spending. */
+  withoutTransfers = false,
 ): TransactionPageStats {
-  const totalIncome = filteredTransactions
+  const flows = withoutTransfers ? filteredTransactions.filter(t => !isWalletTransfer(t)) : filteredTransactions;
+  const totalIncome = flows
     .filter(t => t.type === 'income')
     .reduce((sum, t) => sum + toTWD(Number(t.amount), t.currency), 0);
-  const totalExpenses = filteredTransactions
+  const totalExpenses = flows
     .filter(t => t.type === 'expense')
     .reduce((sum, t) => sum + toTWD(Number(t.amount), t.currency), 0);
 
@@ -52,7 +56,7 @@ export function computeClientPageStats(
 
   // Expense-only breakdown from the FILTERED set — matches the stat cards.
   const expenseCategoryMap: Record<string, PageStatsCategoryItem> = {};
-  filteredTransactions
+  flows
     .filter(t => t.type === 'expense')
     .forEach(t => {
       if (!expenseCategoryMap[t.category]) {
@@ -79,8 +83,8 @@ export function computeClientPageStats(
     },
     categoryBreakdown: Object.values(categoryMap),
     expenseCategoryBreakdown: Object.values(expenseCategoryMap),
-    topExpenses: filteredTransactions.filter(t => t.type === 'expense').sort(byTwdDesc).slice(0, 5),
-    topIncome: filteredTransactions.filter(t => t.type === 'income').sort(byTwdDesc).slice(0, 5),
+    topExpenses: flows.filter(t => t.type === 'expense').sort(byTwdDesc).slice(0, 5),
+    topIncome: flows.filter(t => t.type === 'income').sort(byTwdDesc).slice(0, 5),
   };
 }
 
@@ -179,7 +183,7 @@ export function useTransactionPageStats(
         dateRange,
       );
       // Demo mode computes the same shape client-side.
-      return computeClientPageStats(raw, filtered);
+      return computeClientPageStats(raw, filtered, !transfersAskedFor(filters, searchQuery));
     },
     {
       staleTime: 1000 * 60 * 2,

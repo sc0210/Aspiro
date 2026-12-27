@@ -1025,9 +1025,9 @@ class TransactionRepository:
     ) -> dict:
         """Money in and money out for a date range, in one aggregation query.
 
-        `total_income` and `total_expenses` count every row that moved a wallet,
-        transfers and holding purchases included — /review reads wallet balances
-        beside these figures and the two have to explain each other
+        `total_income` and `total_expenses` count every row that moved money in or
+        out, holding purchases, loans and pass-through money included. A transfer
+        between the user's own wallets did neither, so both its legs stay out
         (tests/test_reports_counts_every_row.py). `living_expenses` is the other
         question, and answers it below.
         """
@@ -1053,18 +1053,19 @@ class TransactionRepository:
         # against.
         rates = await self.twd_rates_for_conditions(conditions)
         amount_twd = in_twd(Transaction.amount, Transaction.currency, rates)
+        moved = ~TransactionRepository.transfer_leg()
 
         # Single query with CASE expressions — one DB roundtrip instead of three
         stmt = select(
             func.coalesce(
                 func.sum(
-                    case((Transaction.type == TransactionType.INCOME, amount_twd), else_=0)
+                    case((and_(Transaction.type == TransactionType.INCOME, moved), amount_twd), else_=0)
                 ),
                 0,
             ).label("total_income"),
             func.coalesce(
                 func.sum(
-                    case((Transaction.type == TransactionType.EXPENSE, amount_twd), else_=0)
+                    case((and_(Transaction.type == TransactionType.EXPENSE, moved), amount_twd), else_=0)
                 ),
                 0,
             ).label("total_expenses"),
@@ -1097,7 +1098,7 @@ class TransactionRepository:
                 func.sum(case((TransactionRepository.own_income(), amount_twd), else_=0)),
                 0,
             ).label("own_income"),
-            func.count(Transaction.id).label("transaction_count"),
+            func.count(case((moved, Transaction.id))).label("transaction_count"),
         ).where(and_(*conditions))
 
         result = await self.db.execute(stmt)
@@ -1120,6 +1121,8 @@ class TransactionRepository:
         self,
         user_id: str,
         filter_params: Optional[TransactionFilter] = None,
+        *,
+        without_transfers: bool = False,
     ) -> List[dict]:
         """Per-currency income/expense aggregates for the current filter view.
 
@@ -1127,19 +1130,21 @@ class TransactionRepository:
         the stat cards match what the paginated list shows — with one deliberate
         exception: `exclude_transfers` drops both legs of a wallet transfer from
         the totals while the list still shows them, which is the point of asking
-        and what the toggle's own caption says.
+        and what the toggle's own caption says. `without_transfers` leaves the legs
+        out of income and expenses only, so the count still matches the list.
         """
         user_id_uuid = (
             uuid_module.UUID(user_id) if isinstance(user_id, str) else user_id
         )
 
+        moved = [~TransactionRepository.transfer_leg()] if without_transfers else []
         stmt = (
             select(
                 Transaction.currency,
                 func.coalesce(
                     func.sum(
                         case(
-                            (Transaction.type == TransactionType.INCOME, Transaction.amount),
+                            (and_(Transaction.type == TransactionType.INCOME, *moved), Transaction.amount),
                             else_=0,
                         )
                     ),
@@ -1148,7 +1153,7 @@ class TransactionRepository:
                 func.coalesce(
                     func.sum(
                         case(
-                            (Transaction.type == TransactionType.EXPENSE, Transaction.amount),
+                            (and_(Transaction.type == TransactionType.EXPENSE, *moved), Transaction.amount),
                             else_=0,
                         )
                     ),
@@ -1183,6 +1188,8 @@ class TransactionRepository:
         self,
         user_id: str,
         filter_params: Optional[TransactionFilter] = None,
+        *,
+        without_transfers: bool = False,
     ) -> List[dict]:
         """Per-(category, type, currency) sums for the current filter view."""
         user_id_uuid = (
@@ -1215,6 +1222,8 @@ class TransactionRepository:
         )
         if filter_params:
             stmt = self._apply_filters(stmt, filter_params)
+        if without_transfers:
+            stmt = stmt.where(~TransactionRepository.transfer_leg())
 
         result = await self.db.execute(stmt)
         return [
@@ -1237,6 +1246,8 @@ class TransactionRepository:
         filter_params: Optional[TransactionFilter] = None,
         transaction_type: Optional[TransactionType] = None,
         limit: int = 20,
+        *,
+        without_transfers: bool = False,
     ) -> List[Transaction]:
         """Largest transactions in the current filter view, by raw amount.
 
@@ -1263,6 +1274,8 @@ class TransactionRepository:
             stmt = stmt.where(Transaction.type == transaction_type)
         if filter_params:
             stmt = self._apply_filters(stmt, filter_params)
+        if without_transfers:
+            stmt = stmt.where(~TransactionRepository.transfer_leg())
         stmt = stmt.order_by(desc(Transaction.amount)).limit(limit)
 
         result = await self.db.execute(stmt)
@@ -1284,8 +1297,8 @@ class TransactionRepository:
         used to be USD, which put the analytics endpoint's breakdown in a
         different unit from the summary returned beside it.
         """
-        # Build conditions efficiently
-        base_conditions = self.counted_conditions(user_id)
+        # Build conditions efficiently. Transfers stay out, as in get_summary's totals.
+        base_conditions = [*self.counted_conditions(user_id), ~TransactionRepository.transfer_leg()]
 
         if date_from:
             base_conditions.append(Transaction.transaction_date >= date_from)

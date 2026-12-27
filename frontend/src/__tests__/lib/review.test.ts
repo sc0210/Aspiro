@@ -195,6 +195,8 @@ describe('buildMonthReview', () => {
     it('marks a month with nothing in it as empty, not as zeroes', () => {
         expect(buildMonthReview(range, undefined, undefined).isEmpty).toBe(true);
         expect(buildMonthReview(range, spending(0, [['Food', 1]]), undefined).isEmpty).toBe(false);
+        // Only a fixed deposit: no income or spending, but the wallets moved.
+        expect(buildMonthReview(range, { ...spending(0, []), transferCount: 2 }, undefined).isEmpty).toBe(false);
     });
 
     it('coerces figures that arrive as strings', () => {

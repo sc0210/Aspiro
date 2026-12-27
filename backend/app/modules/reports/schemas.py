@@ -104,12 +104,14 @@ class SpendingReport(BaseModel):
     top_merchants: List[Dict[str, Any]]
     insights: List[SpendingInsight]
     comparison_period: Optional[ComparisonPeriod] = None
-    # The totals above count every row. These are the user's own money only:
+    # The totals above count every row but wallet transfers. These are the user's own money only:
     # income without transfers in, sale proceeds, pass-through money or loans,
     # and spending without transfers out, holding purchases or pass-through.
     # The savings rate and the month's verdict are measured on them.
     own_income: float = 0.0
     living_expenses: float = 0.0
+    # Transfer rows the totals leave out: a month of only these is not an empty one.
+    transfer_count: int = 0
 
     model_config = ConfigDict(
         from_attributes=True, populate_by_name=True, alias_generator=to_camel

@@ -105,6 +105,28 @@ async def test_income_by_category(authenticated_client, world):
     assert [(c["name"], c["amount"]) for c in data["categories"]] == [("Salary", 55000.0)]
 
 
+async def test_a_transfer_moves_the_wallets_but_is_neither_income_nor_spending(authenticated_client, async_session, test_user, world):
+    cat = TransactionCategory(id=uuid4(), name="Transfer", type="expense")
+    async_session.add(cat)
+    await async_session.flush()
+    group, day = uuid4(), business_today() - timedelta(days=2)
+    async_session.add_all([
+        Transaction(id=uuid4(), user_id=test_user.id, amount=Decimal("20000"), type=kind, wallet_type=wallet, category_id=cat.id,
+                    transaction_date=day, description="deposit", transfer_group_id=group)
+        for kind, wallet in ((TransactionType.EXPENSE, TransactionWalletType.LIFE), (TransactionType.INCOME, TransactionWalletType.EMERGENCY))])
+    await async_session.commit()
+
+    d = get(authenticated_client, "/stats", period="90d")
+    assert (d["totalIncome"], d["totalExpenses"]) == (55000.0, 5000.0)
+    assert (d["life_wallet"], d["emergency_wallet"]) == (25000.0, 25000.0)
+    for path in ("/spending-by-category", "/income-by-category"):
+        assert "Transfer" not in {c["name"] for c in get(authenticated_client, path, period="30d")["categories"]}
+    points = {p["date"][:10]: p for p in get(authenticated_client, "/historical-trends", period="14d")["dataPoints"]}
+    moved = points[day.isoformat()]
+    assert (float(moved["income"]), float(moved["expenses"])) == (5000, 1200)
+    assert float(points[business_today().isoformat()]["balance"]) == 50000
+
+
 async def test_recent_activity(authenticated_client, world):
     get(authenticated_client, "/recent-activity", limit=5)
 

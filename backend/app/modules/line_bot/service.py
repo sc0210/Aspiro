@@ -3065,6 +3065,7 @@ async def handle_dm_summary_command(
     conditions = [
         *TransactionRepository.counted_conditions(link.user_id),
         Transaction.type == TransactionType.EXPENSE,
+        ~TransactionRepository.transfer_leg(),
         Transaction.transaction_date >= month_start,
         Transaction.transaction_date < month_end,
     ]

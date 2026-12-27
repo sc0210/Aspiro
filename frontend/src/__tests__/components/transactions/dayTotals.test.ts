@@ -1,4 +1,4 @@
-import { daysNeedingFullTotal, sumDayNet, transactionDayKey } from '@/components/transactions/dayTotals';
+import { daysNeedingFullTotal, sumDayNet, transactionDayKey, transfersAskedFor } from '@/components/transactions/dayTotals';
 import type { Transaction } from '@/shared/types';
 
 const row = (id: string, date: string, type: Transaction['type'], amount: number, extra: Partial<Transaction> = {}) =>
@@ -12,6 +12,19 @@ describe('sumDayNet', () => {
             row('lunch', '2026-10-09', 'expense', 120),
         ];
         expect(sumDayNet(day)).toBe(-120);
+        expect(sumDayNet(day, true)).toBe(-120);
+    });
+
+    it('leaves one leg out when only that side is listed, unless transfers were asked for', () => {
+        const spending = [row('out', '2026-10-09', 'expense', 50_000, { transferGroupId: 'g' }), row('lunch', '2026-10-09', 'expense', 120)];
+        expect(sumDayNet(spending)).toBe(-120);
+        expect(sumDayNet(spending, true)).toBe(-50_120);
+        const all = { type: 'all', walletType: 'all', category: 'all' };
+        expect(transfersAskedFor({ ...all, type: 'expense' }, '')).toBe(false);
+        expect([
+            transfersAskedFor({ ...all, type: 'transfer' }, ''), transfersAskedFor({ ...all, walletType: 'emergency' }, ''),
+            transfersAskedFor({ ...all, category: 'Transfer' }, ''), transfersAskedFor(all, 'deposit'),
+        ]).toEqual([true, true, true, true]);
     });
 
     it('treats transfer-typed rows as neutral', () => {
@@ -22,8 +35,8 @@ describe('sumDayNet', () => {
         // 14 rows today; a page break leaves the transfer's income leg on page 2.
         const page1 = [row('out', '2026-10-09', 'expense', 50_000, { transferGroupId: 'g' }), row('lunch', '2026-10-09', 'expense', 120)];
         const page2 = [row('in', '2026-10-09', 'income', 50_000, { transferGroupId: 'g' })];
-        expect(sumDayNet(page1)).toBe(-50_120);
-        expect(sumDayNet(page2)).toBe(50_000);
+        expect(sumDayNet(page1, true)).toBe(-50_120);
+        expect(sumDayNet(page2, true)).toBe(50_000);
         // The whole day is what both pages must show.
         expect(sumDayNet([...page1, ...page2])).toBe(-120);
     });

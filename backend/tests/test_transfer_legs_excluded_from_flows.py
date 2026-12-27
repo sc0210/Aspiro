@@ -1,14 +1,13 @@
-"""Moving money between your own wallets is not living cost.
+"""Moving money between your own wallets is not income, spending or living cost.
 
 A transfer is stored as a matching income and expense row sharing a
 `transfer_group_id`. `living_expenses` answers "how long could I live on my
 reserves", and counting the expense leg invented spending of the same size: a
 NT$290k Life → Emergency top-up read as NT$290k of consumption.
 
-`total_income` and `total_expenses` deliberately still count both legs — /review
-reads wallet balances beside those figures and the two have to explain each other
-(tests/test_reports_counts_every_row.py pins it). So do the wallet balances
-themselves: moving the money is the entire point of a transfer.
+`total_income` and `total_expenses` leave both legs out too: a month of fixed
+deposits read as if all of it had been earned and spent. The wallet balances count
+them: moving the money is the entire point of a transfer.
 """
 
 import uuid as uuid_module
@@ -90,10 +89,10 @@ async def test_a_transfer_is_not_living_cost(async_session):
         date_to=date(2026, 8, 31),
     )
 
-    # The wallets really did move, so the flow figures still say so.
-    assert summary["total_expenses"] == Decimal("332000")
-    assert summary["total_income"] == Decimal("375000")
+    assert summary["total_expenses"] == Decimal("42000")
+    assert summary["total_income"] == Decimal("85000")
     assert summary["net_amount"] == Decimal("43000")
+    assert summary["transaction_count"] == 2
 
     # What the user actually spent on living is the 42k.
     assert summary["living_expenses"] == Decimal("42000")
@@ -120,7 +119,7 @@ async def test_a_leg_written_before_transfer_group_id_is_still_excluded(async_se
     )
 
     assert summary["living_expenses"] == Decimal("42000")
-    assert summary["total_expenses"] == Decimal("1034250")
+    assert summary["total_expenses"] == Decimal("42000")
 
 
 @pytest.mark.asyncio
