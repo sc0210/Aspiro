@@ -577,12 +577,8 @@ class GoalService:
         goal = await self._locked_goal(goal_id, user_id) if lot is not None else None
         if lot is None or goal is None or not lot.is_active or lot.goal_id != goal.id:
             return None
-        link = next((  # newest first: the latest link or unlink is the one in force
-            r for r in await self.repository.contributions(goal.id)
-            if r.kind == ContributionKind.ASSIGN.value
-            and (r.extra_data or {}).get("holding_id") == str(lot.id)
-        ), None)
-        if link is None or link.amount <= 0:
+        link = await self._link_row(goal, lot)
+        if link is None:
             # Its buy leg spent the goal's reserve: the money is the goal's.
             raise BusinessLogicException("The goal bought this holding with its own money; sell it to free the money")
         linked_qty = Decimal(str(link.extra_data.get("quantity") or 0))
@@ -604,6 +600,48 @@ class GoalService:
             await self.session.rollback()
             raise
         return goal
+
+    async def _link_row(self, goal: Goal, lot) -> Optional[GoalContribution]:
+        """The row that linked this lot to the goal; None when the goal paid for it."""
+        latest = next((  # newest first: the latest link or unlink is the one in force
+            r for r in await self.repository.contributions(goal.id)
+            if r.kind == ContributionKind.ASSIGN.value
+            and (r.extra_data or {}).get("holding_id") == str(lot.id)
+        ), None)
+        # An unlink's quantity is negative. Not the amount: a free lot links at 0.
+        if latest is None or Decimal(str(latest.extra_data.get("quantity") or 0)).is_signed():
+            return None
+        return latest
+
+    async def is_linked(self, lot) -> bool:
+        """Whether some of this goal lot is the user's own, linked to the goal."""
+        goal = await self.get_goal(lot.goal_id, lot.user_id) if lot.goal_id else None
+        return goal is not None and await self._link_row(goal, lot) is not None
+
+    async def linked_lot_corrected(self, lot, was_total: Decimal) -> None:
+        """Move progress to a linked lot's corrected cost (caller commits).
+
+        ``was_total``: its cost before, in its own currency. Only for a lot that
+        is all the user's own, not one a goal's buy merged into.
+        """
+        goal = await self._locked_goal(lot.goal_id, lot.user_id)
+        link = await self._link_row(goal, lot) if goal is not None else None
+        if link is None:
+            return
+        total = Decimal(str(lot.quantity)) * Decimal(str(lot.average_cost))
+        # At the rate the link was booked at, unless it had no cost to read one from.
+        rate = link.amount / was_total if was_total > 0 else await self._twd_rate(lot.currency)
+        link.amount = (total * rate).quantize(Decimal("0.01"))
+        link.extra_data = {**link.extra_data, "quantity": str(lot.quantity)}
+        await self._settle(goal)
+
+    async def linked_lot_deleted(self, lot) -> None:
+        """A deleted lot never counted toward its goal (caller commits)."""
+        goal = await self._locked_goal(lot.goal_id, lot.user_id)
+        link = await self._link_row(goal, lot) if goal is not None else None
+        if link is not None:
+            await self.repository.delete_contribution(link)
+            await self._settle(goal)
 
     async def _twd_rate(self, currency: Optional[str]) -> Decimal:
         """Rate to TWD; refuses rather than record a foreign cost as if it were TWD."""

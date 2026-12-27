@@ -6,6 +6,8 @@ Promise (goals/service.py link_holding / unlink_holding):
   * a sale of a linked lot returns its proceeds to the goal's reserve and moves
     progress by the gain, so progress equals the money, as for a goal-bought lot;
   * unlinking takes off the cost of the units still held;
+  * correcting or deleting a linked lot moves progress by its cost, and the
+    user's own free cash with it, never the goal's reserve;
   * a goal-bought lot cannot be unlinked, an Emergency lot cannot be linked, and
     a linked lot's entry is not edited from the goal's history;
   * the goal reports what its lots cost, so the card can show their gain.
@@ -15,6 +17,7 @@ nothing behind it), or an unlink that takes more off than the link added.
 """
 
 from decimal import Decimal
+from types import SimpleNamespace
 
 import pytest
 from pydantic import ValidationError
@@ -24,9 +27,12 @@ from app.modules.goals.models import ContributionKind, GoalContribution
 from app.modules.goals.reservations import life_cash
 from app.modules.goals.service import GoalService
 from app.modules.portfolio.models import PortfolioHolding
+from app.modules.portfolio.routers.holdings import remove_holding
 from app.modules.portfolio.schemas import HoldingCreate
+from app.modules.portfolio.services import get_portfolio_service
 from sqlalchemy import select
 
+from tests.test_buy_record_follows_edit import _edit
 from tests.test_goal_holdings import (  # noqa: F401  fixtures
     _buy, _money, _no_price_fetch, _sell, _stock, funded,
 )
@@ -78,6 +84,46 @@ async def test_selling_a_linked_lot_ends_with_progress_equal_to_the_money(async_
     money = await _money(async_session, user, goal)
     assert money.reserved == D("26000") and money.invested == D("0")
     assert await _progress(async_session, user, goal) == D("26000")
+
+
+async def test_correcting_or_deleting_a_linked_lot_takes_its_goal_along(async_session, funded):
+    user, goal = funded                                    # 20,000 reserved, 80,000 free
+    lot = await _buy(async_session, user, _stock())        # the user's own 10 @ 500
+    await GoalService(async_session).link_holding(goal, lot, user)
+
+    async def figures():
+        money = await _money(async_session, user, goal)
+        assert money.reserved + money.invested_cost == await _progress(async_session, user, goal)
+        return money.reserved, money.invested_cost, (await life_cash(async_session, user)).available
+
+    # More than the goal's reserve: the user's own cash pays, so the reserve is no limit.
+    for change, cost in (({"quantity": D("60")}, "30000"), ({"average_cost": D("400")}, "24000"),
+                             ({"quantity": D("5")}, "2000"), ({"average_cost": D("0")}, "0"),
+                             ({"average_cost": D("400")}, "2000"), ({"quantity": D("0")}, "0"),
+                             ({"quantity": D("5")}, "2000")):
+        await _edit(async_session, user, lot, **change)
+        assert await figures() == (D("20000"), D(cost), D("80000") - D(cost))
+
+    await remove_holding(lot, current_user=SimpleNamespace(id=user), session=async_session)
+    assert await figures() == (D("20000"), D("0"), D("80000"))
+
+
+@pytest.mark.parametrize("own", ["0050", "TWD"])  # with a Life leg of its own, and without one
+async def test_correcting_a_lot_the_user_and_the_goal_share_leaves_the_ledger(async_session, funded, own):
+    user, goal = funded
+    kind = {} if own == "0050" else {"name": "Savings", "type_": "cash"}
+    price = "500" if own == "0050" else "1"
+    lot = await _buy(async_session, user, _stock(cost=price, symbol=own, **kind))
+    await GoalService(async_session).link_holding(goal, lot, user)
+    merged = await get_portfolio_service(async_session).add_holding(
+        user, _stock(qty="5", cost=price, goal=goal, symbol=own, **kind), aggregate=True)
+    assert merged.id == lot
+    before = await life_cash(async_session, user), await _progress(async_session, user, goal)
+
+    # 10 is the size it was linked at: passing through it must not make the lot look unshared.
+    for quantity in ("10", "20"):
+        await _edit(async_session, user, lot, quantity=D(quantity))
+        assert (await life_cash(async_session, user), await _progress(async_session, user, goal)) == before
 
 
 async def test_unlinking_takes_off_the_cost_of_what_is_left(async_session, funded):
