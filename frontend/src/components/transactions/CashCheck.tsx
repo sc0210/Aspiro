@@ -72,7 +72,7 @@ export function CashCheck({ storageKey }: { storageKey: string }) {
 
   const money = (v: number) => (isValueVisible ? formatMoney(Math.round(v), 'TWD') : '••••');
 
-  if (books.isError) return <QueryErrorCard onRetry={() => void books.refetch()} />;
+  if (books.isError && !books.data) return <QueryErrorCard onRetry={() => void books.refetch()} />;
   if (!books.data || splits.isLoading || tier.isLoading) return <div className="flex justify-center py-10"><LoadingSpinner /></div>;
 
   const lines: [string, number][] = [

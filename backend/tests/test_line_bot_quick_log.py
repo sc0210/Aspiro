@@ -148,6 +148,9 @@ def test_guesses_category(description, is_income, expected):
         ("機票", "Travel", "Flights"),
         ("伊根舟屋行程套票", "Travel", "Activities"),
         ("關西機場伴手禮", "Travel", "Souvenirs"),
+        ("健身教練課", "Healthcare", "Fitness"),
+        ("健身課程", "Healthcare", "Fitness"),
+        ("健身餐", "Dining", None),
         ("停車費", "Transportation", "Parking"),
         ("租車", "Transportation", "Car Rental"),
         ("蝦皮", "Shopping", None),      # Shopping, but no detail suggested

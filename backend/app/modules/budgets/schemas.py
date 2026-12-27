@@ -1,0 +1,78 @@
+"""Budget requests and the overview the page reads."""
+
+from typing import Literal, Optional
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+
+class BudgetWrite(BaseModel):
+    kind: Literal["income", "invest", "month", "total"]
+    name: str = Field("", max_length=60)
+    amount: float = Field(..., ge=1, le=1_000_000_000, allow_inf_nan=False)
+    category: Optional[str] = Field(None, max_length=100)
+    subcategory: Optional[str] = Field(None, max_length=100)
+    tag: Optional[str] = Field(None, max_length=50)
+    is_priority: bool = False
+
+    @field_validator("name", "category", "subcategory", "tag", mode="before")
+    @classmethod
+    def _trim(cls, value, info):
+        if not isinstance(value, str):
+            return value
+        value = value.strip()
+        if info.field_name == "tag":
+            value = value.lstrip("#").strip()
+        return value if info.field_name == "name" else (value or None)
+
+    @model_validator(mode="after")
+    def _follows_something(self):
+        """What a line counts decides which fields it may carry."""
+        if self.kind in ("income", "invest"):
+            self.name, self.category, self.subcategory, self.tag, self.is_priority = "", None, None, None, False
+            return self
+        if not self.name:
+            raise ValueError("Give it a name")
+        if self.kind == "total" and not self.tag:
+            raise ValueError("A one-off plan is followed by its tag")
+        if self.tag:
+            self.category = self.subcategory = None
+        elif not self.category:
+            raise ValueError("Choose a category or a tag to follow")
+        return self
+
+
+class BudgetLine(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    kind: str
+    name: str
+    amount: float
+    category: Optional[str]
+    subcategory: Optional[str]
+    tag: Optional[str]
+    is_priority: bool
+    # This month's; for a one-off plan, everything so far.
+    spent: float = 0
+
+
+class BudgetOverview(BaseModel):
+    """This month against the plan, and what a usual month looks like (TWD)."""
+
+    month: str
+    cash: float
+    # The user's own figure, or None: then a usual month's income stands in.
+    income: Optional[float]
+    income_id: Optional[UUID]
+    typical_income: float
+    # Planned per month, or None; and what went in this month, less what was sold.
+    invest: Optional[float]
+    invest_id: Optional[UUID]
+    invested: float
+    lines: list[BudgetLine]
+    # Living costs no line follows: this month's, and a usual month's.
+    other_spent: float
+    typical_other: float
+    # A usual month per category, to set a limit by.
+    typical: dict[str, float]

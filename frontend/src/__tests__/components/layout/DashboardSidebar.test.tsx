@@ -144,7 +144,7 @@ describe('DashboardSidebar for a free account', () => {
     const desktop = container.firstElementChild as HTMLElement;
     const hrefs = [...desktop.querySelectorAll('nav a')].map((a) => a.getAttribute('href'));
 
-    expect(hrefs).toEqual(['/dashboard', '/transactions', '/portfolio', '/goals', '/review', '/achievements']);
+    expect(hrefs).toEqual(['/dashboard', '/transactions', '/portfolio', '/goals', '/budget', '/review', '/achievements']);
     expect(desktop.querySelectorAll('nav button[aria-expanded]')).toHaveLength(0);
   });
 });

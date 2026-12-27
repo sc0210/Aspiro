@@ -84,12 +84,16 @@ def _bought(row) -> Optional[Tuple[str, Decimal]]:
     return (match.group(1).upper(), Decimal(match.group(2))) if match else None
 
 
+def _sold(row) -> bool:
+    return getattr(getattr(row, "category_obj", None), "name", None) == TransactionRepository.SALE_CATEGORY
+
+
 def repeated_pairs(rows, twd, least: Decimal = REPEAT_MIN_TWD) -> list:
     """Pairs that look like one payment entered twice. ``rows`` in date order."""
     pairs, used = [], set()
     for i, first in enumerate(rows):
-        if first.id in used:
-            continue
+        if first.id in used or _sold(first):
+            continue  # A sale across lots books one entry each, often of one amount.
         buy = _bought(first)
         for second in rows[i + 1:]:
             apart = (second.transaction_date - first.transaction_date).days
@@ -98,7 +102,7 @@ def repeated_pairs(rows, twd, least: Decimal = REPEAT_MIN_TWD) -> list:
             if second.id in used or second.type != first.type:
                 continue
             if first.holding_id and second.holding_id:
-                continue  # Each written by a trade of its own, never typed twice.
+                continue  # Each written by a buy of its own, never typed twice.
             if buy:
                 same = _bought(second) == buy
             else:

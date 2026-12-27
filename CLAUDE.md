@@ -85,6 +85,7 @@ Typical module structure: `models.py · schemas.py · repositories.py · service
 | `dashboard` | Aggregated stats across all wallets |
 | `goals` | Savings goals, milestones, gamification (streaks, achievements) |
 | `line_bot` | LINE Messaging API webhook + account linking + group expense splitting |
+| `budgets` | Spending plan (`/budget`): limits read against the ledger, no totals stored |
 | `loans` | Peer loan tracking |
 | `peers` | Peer connections and comparison, shared savings goals, bill splitting and settling up (`splits.py`; share basis, see `docs/FINANCIAL_TERMINOLOGY.md`) |
 | `reports` | Spending, monthly-trend and goals reads behind `/review` |

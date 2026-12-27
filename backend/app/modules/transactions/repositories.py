@@ -870,6 +870,23 @@ class TransactionRepository:
             ),
         )
 
+    # The category the sell path books proceeds under (portfolio/services.py
+    # credit_sale_proceeds_to_life), which carry no holding_id.
+    SALE_CATEGORY = "Investment Sale"
+
+    @staticmethod
+    def sale_proceeds():
+        """True for the cash a sale brought back: the holding's own money, not earnings."""
+        return and_(
+            Transaction.type == TransactionType.INCOME,
+            or_(
+                Transaction.holding_id.isnot(None),
+                Transaction.category_id.in_(
+                    select(TransactionCategory.id).where(
+                        TransactionCategory.name == TransactionRepository.SALE_CATEGORY)),
+            ),
+        )
+
     @staticmethod
     def own_income():
         """True for income the user actually earned or was given.
@@ -883,7 +900,7 @@ class TransactionRepository:
         """
         return and_(
             Transaction.type == TransactionType.INCOME,
-            Transaction.holding_id.is_(None),
+            ~TransactionRepository.sale_proceeds(),
             ~TransactionRepository.loan_receipt(),
             ~TransactionRepository.transfer_leg(),
             Transaction.pass_through == False,  # noqa: E712

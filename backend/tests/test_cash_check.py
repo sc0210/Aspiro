@@ -21,8 +21,8 @@ D = Decimal
 TODAY = business_today()
 
 
-def _row(description, amount, day, holding=None, currency="TWD", type_="expense"):
-    return SimpleNamespace(id=uuid4(), description=description, amount=D(amount), currency=currency,
+def _row(description, amount, day, holding=None, currency="TWD", type_="expense", category=None):
+    return SimpleNamespace(id=uuid4(), category_obj=SimpleNamespace(name=category), description=description, amount=D(amount), currency=currency,
                            transaction_date=date(2026, 1, day), holding_id=holding, type=type_)
 
 
@@ -35,8 +35,10 @@ def _row(description, amount, day, holding=None, currency="TWD", type_="expense"
     (_row("Course", "4000", 1), _row("Course", "4000", 3), True),
     (_row("Course", "4000", 1), _row("Course", "4000", 5), False),
     (_row("Metro", "30", 1), _row("Metro", "30", 1), False),
-    # One sale across two lots: the app wrote both entries, one per holding.
-    (_row("Sell VT", "5000", 1, "h1"), _row("Sell VT", "5000", 1, "h2"), False),
+    # One sale across two lots: the app wrote both entries, and links neither to its holding.
+    (_row("Sell VT", "5000", 1, type_="income", category="Investment Sale"),
+     _row("Sell VT", "5000", 1, type_="income", category="Investment Sale"), False),
+    (_row("Buy VT ×1 @ 90.00 USD", "2900", 1, "h1"), _row("Buy VT ×1 @ 90.00 USD", "2900", 1, "h2"), False),
     (_row("Hotel", "5000", 1), _row("Hotel", "5000", 1, currency="JPY"), False),
     (_row("Bonus", "5000", 1, type_="income"), _row("Hotel", "5000", 1), False),
 ])

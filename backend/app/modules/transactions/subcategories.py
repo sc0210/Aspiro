@@ -13,6 +13,7 @@ SUBCATEGORIES: dict[str, tuple[str, ...]] = {
     "Shopping": ("Clothing", "Beauty", "Electronics", "Household", "Subscriptions"),
     "Transportation": ("Public Transit", "Fuel", "Taxi", "Car Maintenance", "Parking", "Car Rental"),
     "Travel": ("Flights", "Lodging", "Activities", "Souvenirs"),
+    "Healthcare": ("Fitness",),
 }
 
 

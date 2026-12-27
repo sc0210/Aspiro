@@ -1,0 +1,190 @@
+"""The spending plan against the ledger.
+
+Promise (app/modules/budgets/service.py): every living cost counts against one line
+at most, one-off plans stay out of the month, investing is not spending, and a plan
+belongs to one user.
+
+Harm when broken: a wedding deposit makes a month look overspent, or the page says
+there is money left that was already spent.
+"""
+
+from datetime import date
+from decimal import Decimal
+from types import SimpleNamespace
+from uuid import uuid4
+
+import pytest
+import pytest_asyncio
+from pydantic import ValidationError
+from sqlalchemy import select
+
+from app.core.exceptions import NotFoundException, ValidationException
+from app.modules.budgets.models import Budget
+from app.modules.budgets.schemas import BudgetWrite
+from app.modules.budgets.service import BudgetService, line_for, usual
+from app.modules.transactions.models import (
+    CategoryType,
+    Transaction,
+    TransactionCategory,
+    TransactionType,
+    TransactionWalletType,
+)
+
+D = Decimal
+TODAY = date(2026, 12, 27)
+
+
+def _line(name, category=None, subcategory=None, tag=None, kind="month"):
+    return SimpleNamespace(name=name, kind=kind, category=category, subcategory=subcategory, tag=tag)
+
+
+def test_the_closest_line_takes_the_cost():
+    lines = [_line("health", "Healthcare"), _line("gym", "Healthcare", "Fitness"),
+             _line("kid", tag="kid"), _line("wedding", tag="Wedding", kind="total")]
+
+    def taken_by(category, subcategory=None, tags=None):
+        line = line_for(SimpleNamespace(category=category, subcategory=subcategory, tags=tags), lines)
+        return line and line.name
+
+    assert taken_by("Healthcare") == "health"
+    assert taken_by("healthcare", "Fitness") == "gym"
+    assert taken_by("Healthcare", "Fitness", ["kid"]) == "kid"
+    assert taken_by("Healthcare", "Fitness", ["kid", "#wedding"]) == "wedding"
+    assert taken_by("Dining", None, []) is None
+
+
+def test_a_usual_month_ignores_a_one_off_and_counts_empty_months():
+    months = [date(2026, m, 1) for m in range(6, 12)]
+    assert usual({date(2026, 9, 1): D(90000)}, months) == 0
+    assert usual({m: D(500) for m in months[:5]} | {months[5]: D(90000)}, months) == 500
+    assert usual({}, []) == 0
+
+
+@pytest.mark.parametrize("body", [
+    {"kind": "month", "name": "Gym", "amount": 6000},                       # follows nothing
+    {"kind": "month", "name": " ", "amount": 6000, "category": "Dining"},   # no name
+    {"kind": "total", "name": "Wedding", "amount": 9, "category": "Gift"},  # needs a tag
+    {"kind": "month", "name": "Gym", "amount": 0, "category": "Dining"},
+    {"kind": "month", "name": "Gym", "amount": float("nan"), "category": "Dining"},
+])
+def test_a_line_that_could_not_be_followed_is_refused(body):
+    with pytest.raises(ValidationError):
+        BudgetWrite(**body)
+
+
+def test_a_line_keeps_only_what_it_follows():
+    tagged = BudgetWrite(kind="month", name="Gym", amount=1, category="Healthcare", subcategory="Fitness", tag="# gym ")
+    assert (tagged.tag, tagged.category, tagged.subcategory) == ("gym", None, None)
+    assert BudgetWrite(kind="income", amount=1, category="Salary", is_priority=True).category is None
+
+
+@pytest_asyncio.fixture
+async def ledger(async_session, test_user):
+    """Income 1,000 a month and food 300 from August; a December with a deposit in it."""
+    cats = {name: TransactionCategory(name=name, type=type_, color="#000000") for name, type_ in (
+        ("Salary", CategoryType.INCOME), ("Dining", CategoryType.EXPENSE), ("Healthcare", CategoryType.EXPENSE),
+        ("Others", CategoryType.EXPENSE), ("Investment Purchase", CategoryType.EXPENSE),
+        ("Transfer", CategoryType.EXPENSE), ("Investment Sale", CategoryType.INCOME))}
+    async_session.add_all(cats.values())
+    await async_session.flush()
+
+    def add(category, amount, day, tags=None, subcategory=None, **extra):
+        async_session.add(Transaction(
+            user_id=test_user.id, wallet_type=TransactionWalletType.LIFE, amount=D(amount), currency="TWD",
+            type=TransactionType.INCOME if category in ("Salary", "Investment Sale") else TransactionType.EXPENSE,
+            description=category, transaction_date=day, category_id=cats[category].id,
+            tags=tags, subcategory=subcategory, **extra))
+
+    for month in range(8, 13):
+        add("Salary", "1000", date(2026, month, 5))
+        add("Dining", "300", date(2026, month, 6))
+    add("Healthcare", "50", date(2026, 12, 7), subcategory="Fitness")
+    add("Others", "400", date(2026, 11, 7), tags=["wedding"])
+    add("Others", "600", date(2026, 12, 8), tags=["wedding"])
+    add("Others", "20", date(2026, 12, 9))
+    add("Others", "999", date(2026, 12, 9), pass_through=True)
+    add("Investment Purchase", "5000", date(2026, 12, 10))
+    # As the app books them: sale proceeds link to no holding, cash parked in Emergency does.
+    for month in range(9, 13):
+        add("Investment Sale", "2000", date(2026, month, 11))
+    add("Transfer", "700", date(2026, 12, 12), holding_id=uuid4())
+    await async_session.commit()
+    return test_user.id
+
+
+async def _add(db, user_id, **body):
+    return await BudgetService(db).save(user_id, BudgetWrite(**body))
+
+
+@pytest.mark.asyncio
+async def test_the_month_against_the_plan(async_session, ledger):
+    await _add(async_session, ledger, kind="month", name="Food", amount=250, category="Dining")
+    await _add(async_session, ledger, kind="month", name="Gym", amount=60, category="Healthcare", subcategory="Fitness",
+               is_priority=True)
+    await _add(async_session, ledger, kind="total", name="Wedding", amount=5000, tag="wedding")
+    await _add(async_session, ledger, kind="invest", amount=4000)
+    view = await BudgetService(async_session).overview(ledger, TODAY)
+
+    # A priority line leads; a one-off plan counts every month so far.
+    assert [(line.name, line.spent) for line in view.lines] == [("Gym", 50), ("Food", 300), ("Wedding", 1000)]
+    assert view.other_spent == 20  # not the wedding, the pass-through or the holding
+    assert (view.invest, view.invested) == (4000, 3000)
+    assert view.income is None and view.typical_income == 1000
+    # Read from September to November: August, where the ledger starts, is partial.
+    assert view.typical == {"Dining": 300}
+    assert view.typical_other == 0
+    assert view.cash == 5 * 1000 - 5 * 300 - 50 - 1000 - 20 - 999 - 5000 + 4 * 2000 - 700
+
+
+@pytest.mark.asyncio
+async def test_with_no_plan_every_cost_is_other(async_session, ledger):
+    view = await BudgetService(async_session).overview(ledger, TODAY)
+    assert (view.lines, view.other_spent, view.typical_other) == ([], 970, 300)
+
+
+@pytest.mark.asyncio
+async def test_a_usual_category_leaves_out_what_a_closer_line_takes(async_session, ledger):
+    await _add(async_session, ledger, kind="month", name="Out", amount=100, category="Dining", subcategory="Lunch")
+    assert (await BudgetService(async_session).overview(ledger, TODAY)).typical == {"Dining": 300}
+    for row in (await async_session.execute(select(Transaction).where(Transaction.description == "Dining"))).scalars():
+        row.subcategory = "Lunch"
+    await async_session.commit()
+    assert (await BudgetService(async_session).overview(ledger, TODAY)).typical == {}
+
+
+@pytest.mark.asyncio
+async def test_a_figure_can_be_cleared_again(async_session, ledger):
+    service = BudgetService(async_session)
+    await _add(async_session, ledger, kind="invest", amount=4000)
+    await service.delete(ledger, (await service.overview(ledger, TODAY)).invest_id)
+    assert (await service.overview(ledger, TODAY)).invest is None
+
+
+@pytest.mark.asyncio
+async def test_income_is_one_figure_and_a_second_line_on_the_same_spending_is_refused(async_session, ledger):
+    first = await _add(async_session, ledger, kind="income", amount=1000)
+    assert (await _add(async_session, ledger, kind="income", amount=1200)).id == first.id
+    food = await _add(async_session, ledger, kind="month", name="Food", amount=250, category="Dining")
+    with pytest.raises(ValidationException):
+        await _add(async_session, ledger, kind="month", name="Eating", amount=10, category="dining")
+    # Saving a line over itself is not a clash.
+    body = BudgetWrite(kind="month", name="Food", amount=280, category="Dining")
+    assert (await BudgetService(async_session).save(ledger, body, food.id)).amount == 280
+
+
+@pytest.mark.asyncio
+async def test_a_plan_is_its_owners(async_session, ledger):
+    food = await _add(async_session, ledger, kind="month", name="Food", amount=250, category="Dining")
+    service, stranger = BudgetService(async_session), uuid4()
+    with pytest.raises(NotFoundException):
+        await service.save(stranger, BudgetWrite(kind="month", name="X", amount=1, category="Dining"), food.id)
+    with pytest.raises(NotFoundException):
+        await service.delete(stranger, food.id)
+    assert (await service.overview(stranger, TODAY)).lines == []
+    await service.delete(ledger, food.id)
+    assert (await async_session.execute(select(Budget))).scalars().all() == []
+
+
+def test_the_endpoints_need_a_signed_in_user(client):
+    assert client.get("/api/v1/budgets/").status_code == 401
+    assert client.post("/api/v1/budgets/", json={"kind": "income", "amount": 1}).status_code == 401

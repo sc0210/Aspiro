@@ -101,6 +101,9 @@ export const SUBCATEGORIES: Record<string, { value: string; label: string; icon:
     { value: 'Activities', label: 'Activities', icon: '🎟️' },
     { value: 'Souvenirs',  label: 'Souvenirs',  icon: '🛍️' },
   ],
+  Healthcare: [
+    { value: 'Fitness', label: 'Fitness', icon: '🏋️' },
+  ],
 };
 
 /** One choice in a group's optional detail row: a category, or a category plus its detail. */
@@ -156,6 +159,7 @@ export const PICKER_GROUPS: CategoryGroup[] = [
   ] },
   { key: 'other', label: 'Others', icon: '📦', category: 'Others', options: [
     choice('Healthcare', 'Health', '🏥'),
+    ...detailsOf('Healthcare'),
     choice('Insurance', 'Insurance', '🛡️'),
     choice('Loan Payment', 'Loan', '💳'),
     choice('Others', 'Others', '📦'),
