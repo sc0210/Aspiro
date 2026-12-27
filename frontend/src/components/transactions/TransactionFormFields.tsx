@@ -23,6 +23,7 @@ import {
   ArrowDownLeftIcon, ArrowTrendingUpIcon, ArrowUpRightIcon, ArrowsRightLeftIcon,
   CheckIcon, ChevronDownIcon, InformationCircleIcon,
 } from '@heroicons/react/24/outline';
+import { plusMonths } from '@/lib/deposits/days';
 import { cn } from '@/utils/cn';
 import { formatCurrency, localDateString } from '@/utils/formatters';
 import { getCategoryColorGroup } from './categoryColorGroups';
@@ -216,6 +217,8 @@ export interface CashFormData {
   loanId: string;
   /** The goal whose reserved cash pays this Life expense, or that a transfer's money is for ('' or absent: none). */
   goalId?: string;
+  /** The day a deposit into Emergency matures ('' or absent: none). */
+  maturesOn?: string;
   /** Not the user's own spending or earning (transaction.pass_through). */
   passThrough?: boolean;
 }
@@ -928,6 +931,36 @@ export function CashFields({ idPrefix: p, formData, errors, onChange, onTagsChan
           {formData.type === 'transfer' && depositGoals.length > 0 && depositPicker}
 
           <DateRow id={`${p}-date`} value={formData.date} readOnly={splitLocked} onChange={(day) => onChange('date', day)} />
+
+          {formData.type === 'transfer' && formData.toWallet === 'emergency' && formData.maturesOn !== undefined && (
+            <div className={ROW}>
+              <label htmlFor={`${p}-matures`} className={ROW_LABEL}>
+                {t('goals:maturity.field')}<span className="font-normal"> {t('transactions:form.optional', '(optional)')}</span>
+              </label>
+              <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:flex-nowrap">
+                <div className={cn(SEGMENTED, 'flex flex-1 sm:flex-none')}>
+                  {[0, 6, 12].map((months) => {
+                    const day = months && formData.date ? plusMonths(formData.date, months) : '';
+                    const on = formData.maturesOn === day;
+                    return (
+                      <button key={months} type="button" aria-pressed={on} onClick={() => onChange('maturesOn', day)}
+                        className={cn(SEGMENT, 'flex-1 sm:flex-none px-2.5', on ? SEGMENT_ON : SEGMENT_OFF)}>
+                        {t(`goals:maturity.term${months}`)}
+                      </button>
+                    );
+                  })}
+                </div>
+                <input
+                  id={`${p}-matures`}
+                  type="date"
+                  value={formData.maturesOn}
+                  min={formData.date}
+                  onChange={(e) => onChange('maturesOn', e.target.value)}
+                  className={cn(FIELD_INPUT, 'min-w-[9.5rem] flex-1 sm:flex-none sm:w-[9.5rem] shrink-0 px-2.5 min-h-12 lg:min-h-0 lg:h-10 py-0')}
+                />
+              </div>
+            </div>
+          )}
 
           {/* Wallet: Life for almost every entry. */}
           {formData.type !== 'transfer' && (

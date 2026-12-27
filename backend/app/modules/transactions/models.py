@@ -465,6 +465,7 @@ class Transaction(BaseModel):
         Index("idx_transactions_merchant", "merchant_name"),
         Index("idx_transactions_recurring", "recurring_transaction_id"),
         Index("idx_transactions_transfer_group", "transfer_group_id"),
+        Index("idx_transactions_matures_on", "matures_on", postgresql_where=text("matures_on IS NOT NULL")),
         # Looked up on every holding edit/delete to find that holding's purchase entry.
         Index("idx_transactions_holding", "holding_id"),
         Index("idx_transactions_peer_split_share", "peer_split_share_id"),

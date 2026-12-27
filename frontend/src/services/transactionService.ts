@@ -66,6 +66,17 @@ interface TransactionStats {
 }
 
 /** One entry offered as a possible reason (amount in TWD). */
+export interface Deposit {
+  /** The transfer's group id. */
+  id: string;
+  description: string;
+  amount: number;
+  currency: string;
+  transactionDate: string;
+  maturesOn: string;
+  goalId: string | null;
+}
+
 export interface CashCheckEntry {
   id: string;
   day: string;
@@ -649,6 +660,8 @@ class TransactionService {
     notes?: string;
     /** The goal this money is for: '' for none, absent leaves it as it is. */
     goalId?: string;
+    /** The day a fixed deposit matures: '' for none, absent leaves it as it is. */
+    maturesOn?: string;
   }): Promise<ApiResponse<Record<string, unknown>>> {
     try {
       const payload = {
@@ -658,7 +671,8 @@ class TransactionService {
         currency: transferData.currency || 'TWD',
         transaction_date: toDateInputValue(transferData.date),
         notes: transferData.notes || null,
-        goal_id: transferData.goalId
+        goal_id: transferData.goalId,
+        matures_on: transferData.maturesOn
       };
 
       log.debug('Creating wallet transfer', payload, 'TransactionService');
@@ -675,6 +689,24 @@ class TransactionService {
     }
   }
 
+  /** Open fixed deposits (backend transactions/deposits.py), the first to mature first. */
+  async getDeposits(): Promise<Deposit[]> {
+    const { data } = await apiClient.get<Record<string, string | null>[]>('/transactions/deposits');
+    return (data ?? []).map((d) => ({
+      id: d.id!, description: d.description!, amount: Number(d.amount), currency: d.currency!,
+      transactionDate: d.transaction_date!, maturesOn: d.matures_on!, goalId: d.goal_id,
+    }));
+  }
+
+  /** Bring a deposit back to Life on `day`, with its interest as income. */
+  async returnDeposit(id: string, day: string, interest: number): Promise<void> {
+    await apiClient.post(`/transactions/deposits/${id}/return`, { transaction_date: day, interest });
+  }
+
+  async renewDeposit(id: string, maturesOn: string): Promise<void> {
+    await apiClient.post(`/transactions/deposits/${id}/renew`, { matures_on: maturesOn });
+  }
+
   /** Fetch both legs of a wallet transfer as a single editable unit. */
   async getTransfer(groupId: string): Promise<ApiResponse<{
     transferGroupId: string;
@@ -685,6 +717,7 @@ class TransactionService {
     date: string;
     notes?: string;
     goalId?: string;
+    maturesOn?: string;
   }>> {
     try {
       // apiClient already unwraps the {success, message, data} envelope —
@@ -709,7 +742,8 @@ class TransactionService {
           currency: data.currency as string,
           date: data.transaction_date as string,
           notes: data.notes as string | undefined,
-          goalId: (data.goal_id as string | null) ?? undefined
+          goalId: (data.goal_id as string | null) ?? undefined,
+          maturesOn: (data.matures_on as string | null) ?? undefined
         },
         message: 'Transfer retrieved successfully',
         success: true
@@ -734,6 +768,8 @@ class TransactionService {
     notes?: string;
     /** The goal this money is for: '' for none, absent leaves it as it is. */
     goalId?: string;
+    /** The day a fixed deposit matures: '' for none, absent leaves it as it is. */
+    maturesOn?: string;
   }): Promise<ApiResponse<Record<string, unknown>>> {
     try {
       const payload = {
@@ -743,7 +779,8 @@ class TransactionService {
         currency: transferData.currency || 'TWD',
         transaction_date: toDateInputValue(transferData.date),
         notes: transferData.notes || null,
-        goal_id: transferData.goalId
+        goal_id: transferData.goalId,
+        matures_on: transferData.maturesOn
       };
 
       log.debug('Updating wallet transfer', { groupId, payload }, 'TransactionService');

@@ -72,6 +72,7 @@ export function AddTransactionForm({ investmentOnly = false }: { investmentOnly?
     currency: prefill?.currency ?? 'TWD',
     loanId: '',
     goalId: '',
+    maturesOn: '',
     passThrough: prefill?.passThrough ?? false,
   });
 
@@ -134,6 +135,7 @@ export function AddTransactionForm({ investmentOnly = false }: { investmentOnly?
       tags: [],
       loanId: '',
       goalId: '',
+      maturesOn: '',
       passThrough: false,
       fromWallet: 'life',
       toWallet: 'emergency',
@@ -341,6 +343,7 @@ export function AddTransactionForm({ investmentOnly = false }: { investmentOnly?
           notes: formData.description,
           // Only what the picker shows.
           goalId: depositGoals.find((g) => g.id === formData.goalId)?.id,
+          maturesOn: formData.maturesOn,
         });
         if (response.success) {
           await queryClient.invalidateQueries({ queryKey: [QUERY_KEYS.TRANSACTIONS] });
@@ -902,7 +905,8 @@ export function AddTransactionForm({ investmentOnly = false }: { investmentOnly?
             {formData.type !== 'investment' && (
               <CashFields
                 idPrefix="tx"
-                formData={formData}
+                // The demo keeps no deposits, so it asks for no maturity day.
+                formData={isDemo ? { ...formData, maturesOn: undefined } : formData}
                 errors={errors}
                 onChange={handleInputChange}
                 onTagsChange={(tags) => setFormData(prev => ({ ...prev, tags }))}

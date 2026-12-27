@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { canMoveGoalCash, goalHorizonRisk, goalProgressAmount } from '@/lib/goals/goalMoney';
+import { DepositsCard } from '@/components/goals/DepositsCard';
 import { LifeCashSummary } from '@/components/goals/LifeCashSummary';
 import { GoalPlanCard } from '@/components/goals/GoalPlanCard';
 import { PurchaseCheckCard } from '@/components/goals/PurchaseCheckCard';
@@ -189,6 +190,7 @@ export function MobileGoals() {
 
                 {/* Life Wallet: what goals hold and what is left to spend */}
                 <LifeCashSummary compact />
+                <DepositsCard />
 
                 <GoalPlanCard compact goals={planGoals} />
 

@@ -16,6 +16,7 @@ import {
   ENTRY_PANEL, ENTRY_SECTION, ENTRY_CAPTION, ENTRY_INPUT, ENTRY_INPUT_INVALID, ERROR_TEXT, NOTE, ROW_LIST, SEGMENTED, SEGMENT, SEGMENT_ON,
   payableGoals,
   transferGoals,
+  type CashFormData,
 } from '@/components/transactions/TransactionFormFields';
 import { useGoals } from '@/hooks/useGoals';
 import { cn } from '@/utils/cn';
@@ -97,7 +98,7 @@ export default function EditTransactionPage() {
   const defaultCurrency = currentUser?.preferred_currency || 'TWD';
 
   const [isLoading, setIsLoading] = useState(true);
-  const [formData, setFormData] = useState({
+  const [formData, setFormData] = useState<CashFormData & { subcategory: string; goalId: string; passThrough: boolean }>({
     type: 'expense',
     amount: '',
     currency: 'TWD',
@@ -316,6 +317,7 @@ export default function EditTransactionPage() {
                 tags: txn.tags || [],
                 loanId: '',
                 goalId: transfer.goalId ?? '',
+                maturesOn: transfer.maturesOn ?? '',
                 passThrough: false,
               });
               setTransferGoal({ id: transfer.goalId ?? '', fromWallet: transfer.fromWallet });
@@ -550,6 +552,7 @@ export default function EditTransactionPage() {
           date: formData.date,
           notes: formData.description,
           goalId: formData.goalId,
+          maturesOn: formData.maturesOn,
         });
 
         if (response.success) {
