@@ -598,7 +598,11 @@ export function CashFields({ idPrefix: p, formData, errors, onChange, onTagsChan
     // Figures only on a new transfer: on edit they already count this one.
     if (depositGoal) {
       if (comingBack) return { text: t('goals:deposit.backHint') };
-      const extra = lifeCash ? amount - depositGoal.held : 0;
+      if (!lifeCash || !amount) return { text: t('goals:deposit.anyHint') };
+      const extra = amount - depositGoal.held;
+      if (extra > Math.max(lifeCash.available, 0)) {
+        return { text: t('goals:deposit.overWarning', { extra: twd(extra), amount: twd(Math.max(lifeCash.available, 0)) }), warn: true };
+      }
       return { text: extra > 0 ? t('goals:deposit.extraHint', { amount: twd(extra) }) : t('goals:deposit.hint') };
     }
     const free = lifeCash ? (comingBack

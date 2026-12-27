@@ -52,6 +52,15 @@ test('warns when the money looks like a goal\'s and none is named', () => {
   expect(screen.getByRole('status')).toBeInTheDocument();
 });
 
+test('warns when a goal lacks more than is free, and claims nothing it cannot work out', () => {
+  show({ goalId: 'loan', amount: '5000' });
+  expect(screen.queryByRole('status')).toBeNull();
+  show({ goalId: 'loan', amount: '5001' });
+  expect(screen.getByRole('status')).toBeInTheDocument();
+  show({ goalId: 'loan', amount: '1000', currency: 'USD' });
+  expect(screen.getByText(/Whatever is not yet set aside/)).toBeInTheDocument();
+});
+
 test('says nothing alarming within what is free, or without the figures (an edit)', () => {
   show({ amount: '5000' });
   expect(screen.queryByRole('status')).toBeNull();

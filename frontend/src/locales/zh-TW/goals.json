@@ -670,6 +670,8 @@
     "backWarning": "緊急錢包中沒有指定目標的只有 {{amount}}。若這筆是某個目標的定存，請選擇該目標。",
     "parked": "定存中",
     "history": "隨定存加入",
-    "summary": "緊急錢包 {{total}}：目標的定存 {{goals}}，沒有指定 {{free}}"
+    "summary": "緊急錢包 {{total}}：目標的定存 {{goals}}，沒有指定 {{free}}",
+    "anyHint": "存入定存後仍是此目標的錢。預留不足的部分會從可用金額加入此目標。",
+    "overWarning": "此目標還缺 {{extra}}，但可用金額只有 {{amount}}，其餘會用到預留給其他目標的錢。"
   }
 }

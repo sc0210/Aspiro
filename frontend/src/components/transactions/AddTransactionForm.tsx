@@ -238,7 +238,12 @@ export function AddTransactionForm({ investmentOnly = false }: { investmentOnly?
 
   const handleInputChange = (field: string, value: string) => {
     if (field === 'currency') hasUserSetCurrencyRef.current = true;
-    setFormData(prev => ({ ...prev, [field]: value }));
+    setFormData(prev => ({
+      ...prev,
+      [field]: value,
+      // The goal a transfer is for is not the goal that pays for an expense.
+      ...(field === 'type' && (prev.type === 'transfer') !== (value === 'transfer') ? { goalId: '' } : {}),
+    }));
     // The wallet pair shares one message, keyed `transfer`.
     const errorKey = field === 'fromWallet' || field === 'toWallet' ? 'transfer' : field;
     if (errors[errorKey]) setErrors(prev => ({ ...prev, [errorKey]: '' }));
@@ -334,7 +339,7 @@ export function AddTransactionForm({ investmentOnly = false }: { investmentOnly?
           currency: formData.currency,
           date: formData.date,
           notes: formData.description,
-          // Only what the picker shows: a goal picked before switching to Transfer is not for this.
+          // Only what the picker shows.
           goalId: depositGoals.find((g) => g.id === formData.goalId)?.id,
         });
         if (response.success) {

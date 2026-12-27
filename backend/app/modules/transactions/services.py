@@ -364,6 +364,8 @@ class TransactionService:
 
         created_items = []
         goal = self._goal_uuid(goal_id)
+        if goal is not None:
+            await self._goals.transfer_goal(uuid.UUID(str(user_id)), goal)
 
         try:
             # === Step 1: Debit from source wallet ===
@@ -474,12 +476,16 @@ class TransactionService:
             "goal_id": str(expense_leg.goal_id) if expense_leg.goal_id else None,
         }
 
-    async def _follow_transfer(self, expense_leg, user_id: str, goal_id, was_goal_id=None, deleted: bool = False) -> None:
-        """Settle the goals a transfer names or named, after its rows are written."""
+    @property
+    def _goals(self):
         from app.modules.goals.service import GoalService
 
+        return GoalService(self.transaction_repo.db)
+
+    async def _follow_transfer(self, expense_leg, user_id: str, goal_id, was_goal_id=None, deleted: bool = False) -> None:
+        """Settle the goals a transfer names or named, after its rows are written."""
         wallet = getattr(expense_leg.wallet_type, "value", expense_leg.wallet_type)
-        await GoalService(self.transaction_repo.db).follow_transfer(
+        await self._goals.follow_transfer(
             uuid.UUID(str(user_id)), expense_leg.transfer_group_id, goal_id, was_goal_id=was_goal_id,
             amount=(await self._goal_spend_twd(
                 TransactionType.EXPENSE, expense_leg.amount, expense_leg.currency)).quantize(Decimal("0.01")),
@@ -530,6 +536,7 @@ class TransactionService:
                 "Transfer amount must be positive", details={"amount": float(amount)}
             )
 
+        await self._goals.transfer_goal(uuid.UUID(str(user_id)), self._goal_uuid(goal_id))
         legs = await self.transaction_repo.get_by_transfer_group(group_id, user_id)
         expense_leg = next((t for t in legs if t.type == TransactionType.EXPENSE), None)
         income_leg = next((t for t in legs if t.type == TransactionType.INCOME), None)
@@ -549,6 +556,11 @@ class TransactionService:
 
         was_goal = expense_leg.goal_id
         goal = was_goal if goal_id is None else self._goal_uuid(goal_id)
+        # Only what moves money settles the goals: a rename must not restate a
+        # foreign-currency deposit at today's rate.
+        same_money = goal == was_goal and all(
+            self._same_value(stored, new) for stored, new in (
+                (expense_leg.wallet_type, from_wallet), (expense_leg.amount, amount), (expense_leg.currency, currency)))
 
         try:
             await self.transaction_repo.update_flush(
@@ -577,7 +589,9 @@ class TransactionService:
                     "goal_id": goal,
                 },
             )
-            if goal is not None or was_goal is not None:
+            if same_money:
+                await self._goals.redate_transfer(expense_leg.transfer_group_id, transaction_date)
+            elif goal is not None or was_goal is not None:
                 await self.transaction_repo.db.refresh(expense_leg)
                 await self._follow_transfer(expense_leg, user_id, goal, was_goal)
             await self.transaction_repo.db.commit()
@@ -989,6 +1003,10 @@ class TransactionService:
 
     async def delete_transaction(self, transaction_id: str, user_id: str) -> bool:
         """Soft delete a transaction"""
+        # A transfer for a goal settles it, and goals are locked before rows (transfer_goal).
+        first = await self.transaction_repo.get_by_id(transaction_id, user_id)
+        if first is not None and first.transfer_group_id and first.goal_id:
+            await self._goals.transfer_goal(uuid.UUID(str(user_id)), None)
         # Fetch before deleting so we can reverse any loan balance change
         existing = await self._lock_for_loan_edit(transaction_id, user_id)
 

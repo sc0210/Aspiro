@@ -681,6 +681,8 @@
     "backWarning": "Only {{amount}} in Emergency is not a goal's. If this is a goal's deposit, choose the goal.",
     "parked": "In deposits",
     "history": "Set aside by a transfer",
-    "summary": "Emergency Wallet {{total}}: {{goals}} in goals' deposits, {{free}} for nothing in particular"
+    "summary": "Emergency Wallet {{total}}: {{goals}} in goals' deposits, {{free}} for nothing in particular",
+    "anyHint": "It stays this goal's money. Whatever is not yet set aside joins it from your free cash.",
+    "overWarning": "This goal needs {{extra}} more, but only {{amount}} is free. The rest is set aside for other goals."
   }
 }

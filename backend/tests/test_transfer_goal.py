@@ -145,3 +145,44 @@ def test_cancelling_a_goal_leaves_its_deposits_as_nobodys(books):
     assert api.post("/api/v1/transactions/transfer", json=_body(1, goal)).status_code == 400
     assert api.delete(f"/api/v1/transactions/{deposit}").status_code == 204
     assert _state(books) == (200000, 0, 0, 0)
+
+
+def test_a_goal_turned_emergency_fund_follows_the_wallet_it_was_parked_in(books):
+    api, goal = books.api, books.goal_id  # noqa: F811
+    deposit = _move(api, 50000, goal)
+    _ok(api.put(f"/api/v1/goals/{goal}", json={"category": "emergency_fund"}))
+    assert _num(_listed(api, goal)["valueAmount"]) == 50000
+    assert books.cash()[1] == D(150000)                          # free cash has not moved
+    # Its deposit is the wallet's now, like any other: it comes back without a goal.
+    _ok(api.put(f"/api/v1/transactions/transfer/{deposit}", json=_body(50000, notes="Bank")))
+    _move(api, 50000, back=True)
+    assert _num(_listed(api, goal)["valueAmount"]) == 0 and books.cash()[1] == D(200000)
+
+
+def test_money_moved_out_without_its_goal_leaves_no_negative_fund(books):
+    api = books.api  # noqa: F811
+    fund = _goal(api, "Six months", "emergency_fund", 60000)
+    _move(api, 30000, books.goal_id)
+    _move(api, 30000, back=True)                                 # forgot to name it
+    assert _num(_listed(api, fund)["valueAmount"]) == 0
+    cash = _ok(api.get("/api/v1/goals/life-cash"))
+    assert (_num(cash["emergencyBalance"]), _num(cash["emergencyForGoals"])) == (0, 0)
+
+
+def test_a_rename_or_new_day_settles_nothing(books, monkeypatch):
+    """At today's rate a foreign deposit would otherwise be worth something else after a rename."""
+    from app.modules.goals.service import GoalService
+
+    api, goal = books.api, books.goal_id  # noqa: F811
+    deposit = _move(api, 50000, goal)
+    before = _state(books)
+
+    async def never(*args, **kwargs):
+        raise AssertionError("settled")
+
+    monkeypatch.setattr(GoalService, "follow_transfer", never)
+    _ok(api.put(f"/api/v1/transactions/transfer/{deposit}",
+                json={**_body(50000, goal, notes="Bank B"), "transaction_date": "2026-02-07"}))
+    assert _state(books) == before
+    own = next(r for r in _ok(api.get(f"/api/v1/goals/{goal}/contributions")) if r["transactionId"])
+    assert own["contributionDate"][:10] == "2026-02-07"

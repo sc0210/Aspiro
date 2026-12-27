@@ -309,8 +309,12 @@ class GoalService:
             and goal.status != GoalStatus.CANCELLED
         )
 
+        was_emergency = _is_emergency_goal(goal)
         for key, value in update_data.items():
             setattr(goal, key, value)
+        if _is_emergency_goal(goal) and not was_emergency:
+            # It follows the whole Emergency Wallet now, its own deposits included.
+            await self._let_go_of_deposits(goal)
 
         # A cancelled goal gives its cash back to Life: nothing is set aside
         # for a goal that is no longer pursued.
@@ -534,6 +538,30 @@ class GoalService:
                     details={"reserved": str(reserved), "amount": str(-delta)},
                 )
 
+    async def transfer_goal(self, user_id: UUID, goal_id: Optional[UUID]) -> None:
+        """Lock the user's goals and refuse one a transfer cannot be for.
+
+        Before the transfer's rows are written: writing one that names a goal
+        locks the goal too, and two transfers would then wait for each other.
+        """
+        await lock_user_goals(self.session, user_id)
+        if goal_id is None:
+            return
+        goal = await self.get_goal(goal_id, user_id)
+        if goal is None:
+            raise ValidationException("Goal not found", details={"goal_id": str(goal_id)})
+        if goal.status == GoalStatus.CANCELLED:
+            raise ValidationException("A cancelled goal holds no money")
+        if _is_emergency_goal(goal):
+            raise ValidationException(
+                "An emergency-fund goal follows the Emergency Wallet by itself; leave the goal off")
+
+    async def redate_transfer(self, transfer_id: UUID, day: date) -> None:
+        """Only the transfer's day changed: what it reserved moves to that day."""
+        own = await self.repository.transfer_reserve(transfer_id)
+        if own is not None:
+            own.contribution_date = _noon(day)
+
     async def follow_transfer(
         self, user_id: UUID, transfer_id: UUID, goal_id: Optional[UUID], *,
         was_goal_id: Optional[UUID] = None, amount: Decimal = Decimal("0"),
@@ -544,9 +572,9 @@ class GoalService:
         Into Emergency, the goal's reserve pays first and the transfer reserves
         the rest from Life's free cash: one row, tied to the transfer, so
         changing or deleting the transfer takes it back. Any other change that
-        would leave a goal with less than nothing is refused.
+        would leave a goal with less than nothing is refused. The caller has
+        locked the goals (transfer_goal).
         """
-        await lock_user_goals(self.session, user_id)
         own = await self.repository.transfer_reserve(transfer_id)
         if own is not None and (own.goal_id != goal_id or not into_emergency):
             await self.repository.delete_contribution(own)
@@ -557,15 +585,7 @@ class GoalService:
         await self.session.flush()
         for gid in {goal_id, was_goal_id} - {None}:
             goal = await self.get_goal(gid, user_id)
-            if gid == goal_id:
-                if goal is None:
-                    raise ValidationException("Goal not found", details={"goal_id": str(gid)})
-                if goal.status == GoalStatus.CANCELLED:
-                    raise ValidationException("A cancelled goal holds no money")
-                if _is_emergency_goal(goal):
-                    raise ValidationException(
-                        "An emergency-fund goal follows the Emergency Wallet by itself; leave the goal off")
-            elif goal is None or goal.status == GoalStatus.CANCELLED:
+            if goal is None or goal.status == GoalStatus.CANCELLED:
                 continue
             held = (await goal_money(self.session, user_id, [gid])).get(gid) or GoalMoney()
             short = -held.reserved
@@ -592,7 +612,8 @@ class GoalService:
             await self._settle(goal)
 
     async def _let_go_of_deposits(self, goal: Goal) -> None:
-        """A cancelled goal's deposits stay in Emergency, as nobody's in particular."""
+        """The goal's deposits stay in Emergency, as nobody's in particular (caller commits)."""
+        money = (await goal_money(self.session, goal.user_id, [goal.id])).get(goal.id)
         await self.session.execute(
             update(Transaction)
             .where(Transaction.goal_id == goal.id, Transaction.transfer_group_id.isnot(None))
@@ -601,6 +622,8 @@ class GoalService:
         await self.session.execute(
             update(GoalContribution).where(GoalContribution.goal_id == goal.id).values(transaction_id=None)
         )
+        if money and money.parked > 0:
+            await self._record(goal, ContributionKind.RELEASE, -money.parked, None, "Its deposits were let go")
 
     async def record_sale_gain(
         self, goal_id: UUID, user_id: UUID, amount: Decimal, when: datetime, notes: str

@@ -49,7 +49,7 @@ from app.modules.transactions.models import Transaction, TransactionType, Transa
 from app.utils.fx_sql import in_twd, twd_rates_for
 from app.modules.transactions.repositories import TransactionRepository
 
-from .models import ContributionKind, Goal, GoalContribution, GoalStatus
+from .models import ContributionKind, Goal, GoalCategory, GoalContribution, GoalStatus
 
 ZERO = Decimal("0")
 CENT = Decimal("0.01")
@@ -279,7 +279,9 @@ async def emergency_split(db: AsyncSession, user_id) -> tuple[Decimal, Decimal]:
     currencies = (await db.execute(
         select(PortfolioHolding.currency).where(and_(*lots)).distinct()
     )).scalars().all()
-    open_ids = await _open_goal_ids(db, uid)
+    open_ids = list((await db.execute(select(Goal.id).where(
+        Goal.id.in_(await _open_goal_ids(db, uid)), Goal.category != GoalCategory.EMERGENCY_FUND,
+    ))).scalars().all())
     held = for_goals = ZERO
     if currencies:
         value = in_twd(PortfolioHolding.total_value, PortfolioHolding.currency,
@@ -289,7 +291,10 @@ async def emergency_split(db: AsyncSession, user_id) -> tuple[Decimal, Decimal]:
             select(func.coalesce(func.sum(value), 0)).where(and_(*lots, PortfolioHolding.goal_id.in_(open_ids))))))
     money = await goal_money(db, uid, open_ids)
     for_goals += sum((max(ZERO, m.parked) for m in money.values()), ZERO)
-    return tuple(v.quantize(CENT, rounding=ROUND_HALF_UP) for v in (Decimal(str(cash)) + held, for_goals))
+    total = Decimal(str(cash)) + held
+    # Money moved out without naming its goal still counts as that goal's; no more than is there.
+    for_goals = min(for_goals, max(total, ZERO))
+    return total.quantize(CENT, rounding=ROUND_HALF_UP), for_goals.quantize(CENT, rounding=ROUND_HALF_UP)
 
 
 async def live_statuses(db: AsyncSession, user_id, goals) -> Dict:
@@ -300,8 +305,6 @@ async def live_statuses(db: AsyncSession, user_id, goals) -> Dict:
     GoalService.settle_emergency_goals stores the same rule; a reader that must
     not lock or write (achievements, the month review) uses this instead.
     """
-    from .models import GoalCategory, GoalStatus
-
     def follows_wallet(goal) -> bool:
         category = getattr(goal.category, "value", goal.category)
         return category == GoalCategory.EMERGENCY_FUND.value and goal.status in (
