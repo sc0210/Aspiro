@@ -342,6 +342,9 @@ class Transaction(BaseModel):
     transfer_group_id: Mapped[Optional[uuid.UUID]] = mapped_column(
         UUID(as_uuid=True), nullable=True
     )
+    # On both rows of a fixed deposit (a Life -> Emergency transfer) until it comes
+    # back: the day it matures (transactions/deposits.py). Null for anything else.
+    matures_on: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
     receipt_url: Mapped[Optional[str]] = mapped_column(String(500))
     receipt_data: Mapped[Optional[Dict[str, Any]]] = mapped_column(JSON)
 

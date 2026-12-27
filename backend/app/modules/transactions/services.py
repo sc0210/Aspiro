@@ -10,6 +10,7 @@ import logging
 import re
 import uuid
 
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from app.core.exceptions import BusinessLogicException, ValidationException
@@ -275,6 +276,9 @@ class TransactionService:
         transaction_date: date,
         notes: Optional[str] = None,
         goal_id: Optional[str] = None,
+        matures_on: Optional[str] = None,
+        returning: Optional[List[Transaction]] = None,
+        interest: Decimal = Decimal("0"),
     ) -> Dict[str, Any]:
         """
         Create a wallet-to-wallet transfer (atomic operation).
@@ -294,6 +298,9 @@ class TransactionService:
             notes: Optional notes
             goal_id: The goal this money is for: a fixed deposit made with its
                 money, or one coming back to it (goals/reservations.py)
+            matures_on: The day a fixed deposit matures (transactions/deposits.py)
+            returning, interest: The deposit's rows this transfer brings back, and
+                what it earned; settled in the same commit (return_deposit)
 
         Returns:
             Dict with created transactions/holdings
@@ -364,6 +371,7 @@ class TransactionService:
 
         created_items = []
         goal = self._goal_uuid(goal_id)
+        matures = self._maturity(matures_on, transaction_date, to_wallet)
         if goal is not None:
             await self._goals.transfer_goal(uuid.UUID(str(user_id)), goal)
 
@@ -387,6 +395,7 @@ class TransactionService:
                 "status": TransactionStatus.COMPLETED,
                 "processed_at": datetime.now(timezone.utc),
                 "goal_id": goal,
+                "matures_on": matures,
             }
 
             # Use flush (not commit) so both legs are in the same transaction
@@ -422,6 +431,7 @@ class TransactionService:
                 "processed_at": datetime.now(timezone.utc),
                 "transfer_group_id": source_transaction.id,
                 "goal_id": goal,
+                "matures_on": matures,
             }
 
             dest_transaction = await self.transaction_repo.create_flush(
@@ -433,7 +443,25 @@ class TransactionService:
             if goal is not None:
                 await self._follow_transfer(source_transaction, user_id, goal)
 
-            # Single commit covers both legs — atomicity guaranteed
+            for row in returning or []:
+                row.matures_on = None
+            if interest > 0:
+                await self.transaction_repo.create_flush({
+                    "user_id": user_id,
+                    "type": TransactionType.INCOME,
+                    "wallet_type": to_wallet,
+                    "category_id": await self._ensure_category_id(
+                        {"category_name": "Investment Returns", "type": TransactionType.INCOME.value}),
+                    "amount": interest,
+                    "currency": currency,
+                    "description": f"Interest: {source_description}"[:500],
+                    "transaction_date": transaction_date,
+                    "payment_method": "bank_transfer",
+                    "status": TransactionStatus.COMPLETED,
+                    "processed_at": datetime.now(timezone.utc),
+                }, user_id)
+
+            # Single commit covers every row — atomicity guaranteed
             await self.transaction_repo.db.commit()
             logger.debug(f"✅ Transfer committed atomically: {len(created_items)} items")
 
@@ -474,7 +502,62 @@ class TransactionService:
             "transaction_date": expense_leg.transaction_date.isoformat(),
             "notes": expense_leg.notes,
             "goal_id": str(expense_leg.goal_id) if expense_leg.goal_id else None,
+            "matures_on": expense_leg.matures_on.isoformat() if expense_leg.matures_on else None,
         }
+
+    @staticmethod
+    def _maturity(value: Optional[str], placed: date, to_wallet: str) -> Optional[date]:
+        """A deposit's maturity day from the API; only money put into Emergency has one."""
+        if not value or to_wallet != TransactionWalletType.EMERGENCY.value:
+            return None
+        try:
+            day = date.fromisoformat(value)
+        except ValueError:
+            raise ValidationException("Invalid maturity date", details={"matures_on": value})
+        if day <= placed:
+            raise ValidationException("A deposit matures after the day it is made", details={"matures_on": value})
+        return day
+
+    async def _open_deposit(self, user_id: str, group_id: str) -> List[Transaction]:
+        """Both rows of an open deposit, locked: a second tap finds it settled."""
+        rows = list((await self.transaction_repo.db.execute(
+            select(Transaction)
+            .where(
+                Transaction.transfer_group_id == uuid.UUID(str(group_id)),
+                Transaction.user_id == uuid.UUID(str(user_id)),
+                Transaction.is_deleted == False,  # noqa: E712
+                Transaction.matures_on.isnot(None),
+            )
+            .order_by(Transaction.type)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )).scalars().all())
+        if len(rows) != 2:
+            raise ValidationException("This deposit is not open; it may have come back already")
+        return rows
+
+    async def return_deposit(self, user_id: str, group_id: str, day: date, interest: Decimal) -> Dict[str, Any]:
+        """A matured deposit back to Life, to the goal it was for, and its interest as income."""
+        await self._goals.transfer_goal(uuid.UUID(str(user_id)), None)  # goals before rows
+        rows = await self._open_deposit(user_id, group_id)
+        placed = rows[0]
+        if day < placed.transaction_date:
+            raise ValidationException("A deposit cannot come back before it was made")
+        return await self.create_transfer(
+            user_id=user_id, from_wallet=TransactionWalletType.EMERGENCY.value,
+            to_wallet=TransactionWalletType.LIFE.value, amount=placed.amount, currency=placed.currency,
+            transaction_date=day, notes=placed.description,
+            goal_id=str(placed.goal_id) if placed.goal_id else None, returning=rows, interest=interest,
+        )
+
+    async def renew_deposit(self, user_id: str, group_id: str, matures_on: date) -> None:
+        """The bank kept it for another term: only the maturity day changes."""
+        rows = await self._open_deposit(user_id, group_id)
+        if matures_on <= rows[0].matures_on:
+            raise ValidationException("A renewed deposit matures later than before")
+        for row in rows:
+            row.matures_on = matures_on
+        await self.transaction_repo.db.commit()
 
     @property
     def _goals(self):
@@ -504,6 +587,7 @@ class TransactionService:
         transaction_date: date,
         notes: Optional[str] = None,
         goal_id: Optional[str] = None,
+        matures_on: Optional[str] = None,
     ) -> Dict[str, Any]:
         """
         Update both legs of an existing wallet transfer atomically.
@@ -513,7 +597,7 @@ class TransactionService:
         amount, currency, date) so there is no path that leaves the wallets
         unbalanced by editing only one leg.
 
-        goal_id: None keeps the transfer's goal, "" takes it off.
+        goal_id, matures_on: None keeps the transfer's own, "" takes it off.
         """
         from app.modules.transactions.models import TransactionWalletType
 
@@ -561,6 +645,8 @@ class TransactionService:
         same_money = goal == was_goal and all(
             self._same_value(stored, new) for stored, new in (
                 (expense_leg.wallet_type, from_wallet), (expense_leg.amount, amount), (expense_leg.currency, currency)))
+        kept = expense_leg.matures_on.isoformat() if expense_leg.matures_on else None
+        matures = self._maturity(kept if matures_on is None else matures_on, transaction_date, to_wallet)
 
         try:
             await self.transaction_repo.update_flush(
@@ -574,6 +660,7 @@ class TransactionService:
                     "description": source_description,
                     "notes": fixed_notes,
                     "goal_id": goal,
+                    "matures_on": matures,
                 },
             )
             await self.transaction_repo.update_flush(
@@ -587,6 +674,7 @@ class TransactionService:
                     "description": dest_description,
                     "notes": fixed_notes,
                     "goal_id": goal,
+                    "matures_on": matures,
                 },
             )
             if same_money:

@@ -9,6 +9,7 @@ from decimal import Decimal
 
 logger = logging.getLogger(__name__)
 from typing import Optional, List
+from uuid import UUID
 from fastapi import (
     APIRouter,
     Depends,
@@ -46,11 +47,15 @@ from .dependencies import (
 )
 from .attachment_service import ReceiptImageTooLargeError
 from .cash_check import cash_check
+from .deposits import open_deposits
 from .demo_service import demo_transaction_service
 from .services import ReminderConflict
 from app.utils.fx_sql import twd_rates_for
 from .schemas import (
     CashCheckResponse,
+    DepositRenew,
+    DepositResponse,
+    DepositReturn,
     TransactionCreate,
     TransactionUpdate,
     TransactionResponse,
@@ -117,6 +122,7 @@ async def create_wallet_transfer(
     transaction_date: Optional[date] = Body(None, description="Transfer date"),
     notes: Optional[str] = Body(None, description="Optional notes"),
     goal_id: Optional[str] = Body(None, description="The goal this money is for, e.g. a fixed deposit"),
+    matures_on: Optional[str] = Body(None, description="The day a fixed deposit matures (into Emergency only)"),
 ):
     """
     Create a wallet-to-wallet transfer.
@@ -140,6 +146,7 @@ async def create_wallet_transfer(
             transaction_date=transaction_date or business_today(),
             notes=notes,
             goal_id=goal_id,
+            matures_on=matures_on,
         )
 
         return {
@@ -153,6 +160,41 @@ async def create_wallet_transfer(
     except Exception as e:
         logger.error("Transfer failed: %s", e, exc_info=True)
         raise HTTPException(status_code=500, detail="An internal error occurred")
+
+
+@router.get("/deposits", response_model=ApiResponse[List[DepositResponse]])
+async def list_deposits(
+    current_user: User = Depends(get_current_user), session: AsyncSession = Depends(get_db),
+):
+    """The user's open fixed deposits, the first to mature first."""
+    return ApiResponse.success_response(
+        data=[DepositResponse.model_validate(row) for row in await open_deposits(session, current_user.id)]
+    )
+
+
+@router.post("/deposits/{group_id}/return")
+async def return_deposit(
+    transaction_service: TransactionServiceDepends,
+    group_id: UUID,
+    body: DepositReturn,
+    current_user: User = Depends(get_current_user),
+):
+    """Bring a deposit back to Life (and to its goal), with its interest as income."""
+    await transaction_service.return_deposit(
+        str(current_user.id), str(group_id), body.transaction_date or business_today(), body.interest)
+    return ApiResponse.success_response(data=None, message="Deposit returned")
+
+
+@router.post("/deposits/{group_id}/renew")
+async def renew_deposit(
+    transaction_service: TransactionServiceDepends,
+    group_id: UUID,
+    body: DepositRenew,
+    current_user: User = Depends(get_current_user),
+):
+    """Give an open deposit its next maturity day."""
+    await transaction_service.renew_deposit(str(current_user.id), str(group_id), body.matures_on)
+    return ApiResponse.success_response(data=None, message="Deposit renewed")
 
 
 @router.get("/transfer/{group_id}")
@@ -192,6 +234,7 @@ async def update_wallet_transfer(
     transaction_date: Optional[date] = Body(None, description="Transfer date"),
     notes: Optional[str] = Body(None, description="Optional notes"),
     goal_id: Optional[str] = Body(None, description="The goal this money is for; '' for none, omitted to keep it"),
+    matures_on: Optional[str] = Body(None, description="The day it matures; '' for none, omitted to keep it"),
 ):
     """
     Update both legs of an existing wallet transfer atomically.
@@ -212,6 +255,7 @@ async def update_wallet_transfer(
             transaction_date=transaction_date or business_today(),
             notes=notes,
             goal_id=goal_id,
+            matures_on=matures_on,
         )
 
         return {

@@ -158,6 +158,7 @@
       "crypto_price_update": "Crypto prices",
       "daily_historical_sync": "Historical price sync",
       "daily_payment_due_reminders": "Payment-due reminders",
+      "daily_deposit_reminders": "Deposit maturity reminders",
       "daily_spending_alerts": "Spending alerts"
     },
     "jobSummary": {
