@@ -31,6 +31,8 @@ from app.modules.loans.reminders import (  # noqa: E402
     generate_payment_due_reminders,
 )
 
+from app.modules.transactions.deposits import generate_deposit_reminders  # noqa: E402
+
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
 logger = logging.getLogger("run_payment_reminders")
 
@@ -38,6 +40,7 @@ logger = logging.getLogger("run_payment_reminders")
 async def main(days_ahead: int) -> None:
     async with async_session() as session:
         created = await generate_payment_due_reminders(session, days_ahead=days_ahead)
+        created += await generate_deposit_reminders(session)
         await session.commit()
     logger.info("Done: created %d payment-due notification(s)", created)
 

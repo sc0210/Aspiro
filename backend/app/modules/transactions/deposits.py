@@ -2,8 +2,9 @@
 
 A deposit is open while its two rows carry ``matures_on``. Nothing comes back by
 itself: banks renew a deposit as often as they pay it out, and only the user
-knows the interest. The day before it matures they are told, and settle it with
-one tap: back to Life (TransactionService.return_deposit) or renewed.
+knows the interest. A week before it matures they are told, and settle it with
+one tap: back to Life (TransactionService.return_deposit) or renewed. Deleting the
+transfer that brought one back opens it again.
 """
 
 import logging
@@ -17,7 +18,7 @@ from app.modules.notifications.models import Notification, NotificationPriority,
 from app.modules.notifications.services import create_notification
 from app.utils.datetime_helpers import business_today
 
-from .models import Transaction, TransactionType
+from .models import Transaction
 from .repositories import TransactionRepository
 
 logger = logging.getLogger(__name__)
@@ -26,22 +27,9 @@ logger = logging.getLogger(__name__)
 DAYS_AHEAD = 7
 
 
-def _open_deposits():
-    """One row per open deposit: the side that left Life."""
-    return (
-        select(Transaction)
-        .where(
-            Transaction.matures_on.isnot(None),
-            Transaction.type == TransactionType.EXPENSE,
-            *TransactionRepository.countable_conditions(),
-        )
-        .order_by(Transaction.matures_on, Transaction.transaction_date, Transaction.id)
-    )
-
-
 async def open_deposits(session: AsyncSession, user_id) -> list[Transaction]:
     """The user's open deposits, the first to mature first."""
-    return list((await session.execute(_open_deposits().where(Transaction.user_id == user_id))).scalars().all())
+    return list((await session.execute(TransactionRepository.open_deposits().where(Transaction.user_id == user_id))).scalars().all())
 
 
 async def generate_deposit_reminders(session: AsyncSession, *, reference_date: Optional[date] = None) -> int:
@@ -52,7 +40,7 @@ async def generate_deposit_reminders(session: AsyncSession, *, reference_date: O
     """
     today = reference_date or business_today()
     due = (await session.execute(
-        _open_deposits().where(Transaction.matures_on <= today + timedelta(days=DAYS_AHEAD))
+        TransactionRepository.open_deposits().where(Transaction.matures_on <= today + timedelta(days=DAYS_AHEAD))
     )).scalars().all()
     created = 0
     for deposit in due:

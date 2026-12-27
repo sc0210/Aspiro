@@ -702,8 +702,14 @@
     "interestHint": "Recorded separately, as Life Wallet income.",
     "renewTo": "New maturity day",
     "renewHint": "Only the day changes; the amount and goal stay.",
-    "returned": "Moved back to the Life Wallet",
-    "renewed": "Deposit renewed",
-    "failed": "Could not update this deposit"
+    "failed": "Could not update this deposit",
+    "close": "Already back",
+    "closeHint": "If you already moved it back with an ordinary transfer, this takes it off the list. No money moves.",
+    "closeSubmit": "Take off the list",
+    "done": {
+      "back": "Moved back to the Life Wallet",
+      "renew": "Deposit renewed",
+      "close": "Taken off the list"
+    }
   }
 }

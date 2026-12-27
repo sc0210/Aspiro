@@ -10,7 +10,6 @@ import logging
 import re
 import uuid
 
-from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from app.core.exceptions import BusinessLogicException, ValidationException
@@ -44,6 +43,9 @@ from app.utils.datetime_helpers import business_day_of, business_today
 from .subcategories import is_detail_of, listed_detail
 
 logger = logging.getLogger(__name__)
+
+# reference_id of the rows that brought a deposit back: "deposit:<its transfer>:<its maturity day>".
+DEPOSIT_REFERENCE = "deposit:"
 
 # The catch-all an unknown category_name resolves to, per type. Both are in the
 # fresh-install seed (scripts/seed/categories.sql); "Others" matches the LINE bot's.
@@ -372,6 +374,9 @@ class TransactionService:
         created_items = []
         goal = self._goal_uuid(goal_id)
         matures = self._maturity(matures_on, transaction_date, to_wallet)
+        # Which deposit this brings back, so deleting it can undo that (delete_transaction).
+        reference = (f"{DEPOSIT_REFERENCE}{returning[0].transfer_group_id}:{returning[0].matures_on.isoformat()}"
+                     if returning else None)
         if goal is not None:
             await self._goals.transfer_goal(uuid.UUID(str(user_id)), goal)
 
@@ -396,6 +401,7 @@ class TransactionService:
                 "processed_at": datetime.now(timezone.utc),
                 "goal_id": goal,
                 "matures_on": matures,
+                "reference_id": reference,
             }
 
             # Use flush (not commit) so both legs are in the same transaction
@@ -432,6 +438,7 @@ class TransactionService:
                 "transfer_group_id": source_transaction.id,
                 "goal_id": goal,
                 "matures_on": matures,
+                "reference_id": reference,
             }
 
             dest_transaction = await self.transaction_repo.create_flush(
@@ -446,15 +453,19 @@ class TransactionService:
             for row in returning or []:
                 row.matures_on = None
             if interest > 0:
+                # Installs seeded from scripts/seed have the singular name.
+                category = (await self.category_repo.get_by_name("Investment Returns", TransactionType.INCOME)
+                            or await self.category_repo.get_by_name("Investment Return", TransactionType.INCOME))
                 await self.transaction_repo.create_flush({
                     "user_id": user_id,
                     "type": TransactionType.INCOME,
                     "wallet_type": to_wallet,
-                    "category_id": await self._ensure_category_id(
+                    "category_id": str(category.id) if category else await self._ensure_category_id(
                         {"category_name": "Investment Returns", "type": TransactionType.INCOME.value}),
                     "amount": interest,
                     "currency": currency,
-                    "description": f"Interest: {source_description}"[:500],
+                    "description": f"Interest: {notes}"[:500] if notes else "Deposit interest",
+                    "reference_id": reference,
                     "transaction_date": transaction_date,
                     "payment_method": "bank_transfer",
                     "status": TransactionStatus.COMPLETED,
@@ -519,19 +530,8 @@ class TransactionService:
         return day
 
     async def _open_deposit(self, user_id: str, group_id: str) -> List[Transaction]:
-        """Both rows of an open deposit, locked: a second tap finds it settled."""
-        rows = list((await self.transaction_repo.db.execute(
-            select(Transaction)
-            .where(
-                Transaction.transfer_group_id == uuid.UUID(str(group_id)),
-                Transaction.user_id == uuid.UUID(str(user_id)),
-                Transaction.is_deleted == False,  # noqa: E712
-                Transaction.matures_on.isnot(None),
-            )
-            .order_by(Transaction.type)
-            .with_for_update()
-            .execution_options(populate_existing=True)
-        )).scalars().all())
+        """An open deposit's rows, locked: a second tap finds it settled."""
+        rows = await self.transaction_repo.lock_open_deposit(group_id, user_id)
         if len(rows) != 2:
             raise ValidationException("This deposit is not open; it may have come back already")
         return rows
@@ -543,10 +543,12 @@ class TransactionService:
         placed = rows[0]
         if day < placed.transaction_date:
             raise ValidationException("A deposit cannot come back before it was made")
+        # Its own words, not the default ones: those say which way the money went.
+        named = placed.description != "Transfer to Emergency Wallet"
         return await self.create_transfer(
             user_id=user_id, from_wallet=TransactionWalletType.EMERGENCY.value,
             to_wallet=TransactionWalletType.LIFE.value, amount=placed.amount, currency=placed.currency,
-            transaction_date=day, notes=placed.description,
+            transaction_date=day, notes=placed.description if named else None,
             goal_id=str(placed.goal_id) if placed.goal_id else None, returning=rows, interest=interest,
         )
 
@@ -557,6 +559,12 @@ class TransactionService:
             raise ValidationException("A renewed deposit matures later than before")
         for row in rows:
             row.matures_on = matures_on
+        await self.transaction_repo.db.commit()
+
+    async def close_deposit(self, user_id: str, group_id: str) -> None:
+        """Its money was already moved back by hand: stop following it, move nothing."""
+        for row in await self._open_deposit(user_id, group_id):
+            row.matures_on = None
         await self.transaction_repo.db.commit()
 
     @property
@@ -1142,6 +1150,8 @@ class TransactionService:
                             await self.transaction_repo.soft_delete(
                                 str(sibling.id), user_id, commit=False
                             )
+                    if (existing.reference_id or "").startswith(DEPOSIT_REFERENCE):
+                        await self.transaction_repo.undo_deposit_return(existing.reference_id, user_id)
                     if existing.goal_id is not None:
                         # Its money returns to where it came from, if it is still there.
                         await self._follow_transfer(existing, user_id, None, existing.goal_id, deleted=True)

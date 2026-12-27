@@ -197,6 +197,17 @@ async def renew_deposit(
     return ApiResponse.success_response(data=None, message="Deposit renewed")
 
 
+@router.post("/deposits/{group_id}/close")
+async def close_deposit(
+    transaction_service: TransactionServiceDepends,
+    group_id: UUID,
+    current_user: User = Depends(get_current_user),
+):
+    """Stop following a deposit whose money was already moved back by hand."""
+    await transaction_service.close_deposit(str(current_user.id), str(group_id))
+    return ApiResponse.success_response(data=None, message="Deposit closed")
+
+
 @router.get("/transfer/{group_id}")
 async def get_wallet_transfer(
     transaction_service: TransactionServiceDepends,

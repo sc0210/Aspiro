@@ -1,14 +1,15 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
+import { QueryErrorCard } from '@/components/ui/QueryErrorCard';
 import { ROW_SEGMENT, ROW_SEGMENTED, SEGMENT, SEGMENT_OFF, SEGMENT_ON } from '@/components/transactions/TransactionFormFields';
 import { usePrivacy } from '@/contexts/PrivacyContext';
-import { useDeposits, useSettleDeposit } from '@/hooks/useDeposits';
+import { useDeposits, useSettleDeposit, type Settlement } from '@/hooks/useDeposits';
 import { useGoals } from '@/hooks/useGoals';
 import { daysTo, plusMonths } from '@/lib/deposits/days';
 import { businessToday } from '@/lib/portfolio/businessDate';
@@ -26,15 +27,22 @@ const SOON_DAYS = 7;
  */
 export function DepositsCard() {
   const { t } = useTranslation('goals');
-  const { data: deposits } = useDeposits();
+  const { data: deposits, isError, refetch } = useDeposits();
   const { data: goals = [] } = useGoals();
   const { isValueVisible } = usePrivacy();
   const [openId, setOpenId] = useState<string | null>(null);
+  // The bell links here, and the page scrolls before there is a card to scroll to.
+  const section = useRef<HTMLElement>(null);
+  const shown = !!deposits?.length;
+  useEffect(() => {
+    if (shown && window.location.hash === '#deposits') section.current?.scrollIntoView();
+  }, [shown]);
+  if (isError && !deposits) return <QueryErrorCard onRetry={() => refetch()} title={t('goals:maturity.title')} />;
   if (!deposits?.length) return null;
 
   const today = businessToday();
   return (
-    <section id="deposits" aria-labelledby="deposits-title" className="scroll-mt-20">
+    <section ref={section} id="deposits" aria-labelledby="deposits-title" className="scroll-mt-20">
       <Card padding="md" radius="xl" shadow="none">
         <h2 id="deposits-title" className="text-base font-semibold text-gray-900 dark:text-white">{t('goals:maturity.title')}</h2>
         <ul className="mt-1 divide-y divide-gray-200 dark:divide-gray-700">
@@ -80,16 +88,19 @@ export function DepositsCard() {
 function Settle({ deposit, today, onDone }: { deposit: Deposit; today: string; onDone: () => void }) {
   const { t } = useTranslation('goals');
   const settle = useSettleDeposit();
-  const [renew, setRenew] = useState(false);
+  const [how, setHow] = useState<'back' | 'renew' | 'close'>('back');
   const [interest, setInterest] = useState('');
   // Entered late, it still came back the day it matured; broken early, today.
   const [day, setDay] = useState(deposit.maturesOn < today ? deposit.maturesOn : today);
   const [renewTo, setRenewTo] = useState(plusMonths(deposit.maturesOn, 12));
 
+  const settlement: Record<typeof how, Settlement> = {
+    back: { back: day, interest: Number(interest) || 0 }, renew: { renewTo }, close: { close: true },
+  };
   const save = () => settle.mutate(
-    renew ? { id: deposit.id, renewTo } : { id: deposit.id, back: day, interest: Number(interest) || 0 },
+    { id: deposit.id, ...settlement[how] },
     {
-      onSuccess: () => { toast.success(t(renew ? 'goals:maturity.renewed' : 'goals:maturity.returned')); onDone(); },
+      onSuccess: () => { toast.success(t(`goals:maturity.done.${how}`)); onDone(); },
       onError: (error) => toast.error(serverMessage(error, t('goals:maturity.failed'))),
     },
   );
@@ -97,14 +108,16 @@ function Settle({ deposit, today, onDone }: { deposit: Deposit; today: string; o
   return (
     <div className="mt-3 space-y-3 rounded-xl bg-gray-50 p-3 dark:bg-gray-900/50">
       <div role="group" aria-label={t('goals:maturity.settle')} className={ROW_SEGMENTED}>
-        {[false, true].map((on) => (
-          <button key={String(on)} type="button" aria-pressed={renew === on} onClick={() => setRenew(on)}
-            className={cn(SEGMENT, ROW_SEGMENT, renew === on ? SEGMENT_ON : SEGMENT_OFF)}>
-            {t(on ? 'goals:maturity.renew' : 'goals:maturity.back')}
+        {(['back', 'renew', 'close'] as const).map((choice) => (
+          <button key={choice} type="button" aria-pressed={how === choice} onClick={() => setHow(choice)}
+            className={cn(SEGMENT, ROW_SEGMENT, 'px-2', how === choice ? SEGMENT_ON : SEGMENT_OFF)}>
+            {t(`goals:maturity.${choice}`)}
           </button>
         ))}
       </div>
-      {renew ? (
+      {how === 'close' ? (
+        <p className="text-sm text-gray-600 dark:text-gray-300">{t('goals:maturity.closeHint')}</p>
+      ) : how === 'renew' ? (
         <Input type="date" label={t('goals:maturity.renewTo')} value={renewTo} min={deposit.maturesOn}
           onChange={(e) => setRenewTo(e.target.value)} helpText={t('goals:maturity.renewHint')} />
       ) : (
@@ -115,8 +128,8 @@ function Settle({ deposit, today, onDone }: { deposit: Deposit; today: string; o
             helpText={t('goals:maturity.interestHint')} />
         </div>
       )}
-      <Button size="sm" fullWidth onClick={save} isLoading={settle.isPending} disabled={settle.isPending || !(renew ? renewTo : day)}>
-        {t(renew ? 'goals:maturity.renew' : 'goals:maturity.back')}
+      <Button size="sm" fullWidth onClick={save} isLoading={settle.isPending} disabled={settle.isPending || (how === 'renew' && !renewTo) || (how === 'back' && !day)}>
+        {t(how === 'close' ? 'goals:maturity.closeSubmit' : `goals:maturity.${how}`)}
       </Button>
     </div>
   );

@@ -930,7 +930,13 @@ export function CashFields({ idPrefix: p, formData, errors, onChange, onTagsChan
 
           {formData.type === 'transfer' && depositGoals.length > 0 && depositPicker}
 
-          <DateRow id={`${p}-date`} value={formData.date} readOnly={splitLocked} onChange={(day) => onChange('date', day)} />
+          <DateRow id={`${p}-date`} value={formData.date} readOnly={splitLocked} onChange={(day) => {
+            // A term picked by its length keeps that length when the day it starts changes.
+            const term = formData.date && formData.maturesOn
+              ? [6, 12].find((months) => plusMonths(formData.date, months) === formData.maturesOn) : undefined;
+            onChange('date', day);
+            if (term && day) onChange('maturesOn', plusMonths(day, term));
+          }} />
 
           {formData.type === 'transfer' && formData.toWallet === 'emergency' && formData.maturesOn !== undefined && (
             <div className={ROW}>

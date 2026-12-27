@@ -703,6 +703,11 @@ class TransactionService {
     await apiClient.post(`/transactions/deposits/${id}/return`, { transaction_date: day, interest });
   }
 
+  /** Its money was already moved back by hand: stop listing it. */
+  async closeDeposit(id: string): Promise<void> {
+    await apiClient.post(`/transactions/deposits/${id}/close`, {});
+  }
+
   async renewDeposit(id: string, maturesOn: string): Promise<void> {
     await apiClient.post(`/transactions/deposits/${id}/renew`, { matures_on: maturesOn });
   }

@@ -10,14 +10,16 @@ export function useDeposits() {
   return useDualModeQuery<Deposit[]>([QUERY_KEYS.DEPOSITS], () => transactionService.getDeposits(), () => []);
 }
 
-/** Bring one back to Life with its interest, or give it its next maturity day. */
+export type Settlement = { back: string; interest: number } | { renewTo: string } | { close: true };
+
+/** Bring one back to Life with its interest, give it its next maturity day, or stop following it. */
 export function useSettleDeposit() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, ...how }: { id: string } & ({ back: string; interest: number } | { renewTo: string })) =>
-      'renewTo' in how
-        ? transactionService.renewDeposit(id, how.renewTo)
-        : transactionService.returnDeposit(id, how.back, how.interest),
+    mutationFn: ({ id, ...how }: { id: string } & Settlement) =>
+      'renewTo' in how ? transactionService.renewDeposit(id, how.renewTo)
+        : 'close' in how ? transactionService.closeDeposit(id)
+          : transactionService.returnDeposit(id, how.back, how.interest),
     // Refused means it changed elsewhere (settled on another device): read it again too.
     onSettled: async () => {
       await queryClient.invalidateQueries({ queryKey: [QUERY_KEYS.TRANSACTIONS] });

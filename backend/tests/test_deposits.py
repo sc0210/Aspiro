@@ -14,9 +14,7 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
-from sqlalchemy import select
 
-from app.modules.notifications.models import Notification
 from app.modules.transactions.deposits import generate_deposit_reminders
 from tests.test_goal_portfolio_journey import _num, _ok, api  # noqa: F401  fixture
 from tests.test_goal_reservations import api_user  # noqa: F401  fixture
@@ -108,3 +106,37 @@ def test_told_once_for_each_maturity_day(books, async_session):  # noqa: F811
     _ok(api.post(f"{T}/deposits/{deposit}/renew", json={"matures_on": "2028-01-05"}))
     assert told(date(2027, 1, 10)) == 0
     assert told(date(2028, 1, 1)) == 2          # the renewed one again, and the other, long matured
+
+
+def test_deleting_a_return_opens_the_deposit_again(books):  # noqa: F811
+    api, goal = books.api, books.goal_id  # noqa: F811
+    deposit = _deposit(api, 20000, goal)
+    before = books.wallets(), _state(books)
+    _ok(api.post(f"{T}/deposits/{deposit}/return", json={"transaction_date": "2027-01-05", "interest": 350}))
+    rows = _ok(api.get(f"{T}/?limit=20"))["transactions"]
+    back = next(r for r in rows if r["transfer_group_id"] not in (None, deposit))
+    assert api.delete(f"{T}/{back['id']}").status_code == 204
+    assert _open(api) == [(deposit, "2027-01-05")] and (books.wallets(), _state(books)) == before
+    # Deleting only the interest leaves the return alone.
+    _ok(api.post(f"{T}/deposits/{deposit}/return", json={"transaction_date": "2027-01-05", "interest": 350}))
+    interest = next(r for r in _ok(api.get(f"{T}/?limit=20"))["transactions"] if r["description"] == "Interest: Bank A")
+    assert api.delete(f"{T}/{interest['id']}").status_code == 204
+    assert _open(api) == [] and books.wallets() == (D(200000), D(0), D(0))
+
+
+def test_an_unnamed_deposit_comes_back_under_the_right_words(books):  # noqa: F811
+    api = books.api  # noqa: F811
+    deposit = _ok(api.post(f"{T}/transfer", json=_body(1000, matures_on="2027-01-05")))["items"][0]["item"]["id"]
+    _ok(api.post(f"{T}/deposits/{deposit}/return", json={"interest": 5}))
+    words = {r["description"] for r in _ok(api.get(f"{T}/?limit=20"))["transactions"] if r["transfer_group_id"] != deposit}
+    assert words == {"Salary", "Transfer to Life Wallet", "Transfer from Emergency Wallet", "Deposit interest"}
+
+
+def test_one_moved_back_by_hand_is_closed_without_moving_money(books):  # noqa: F811
+    api = books.api  # noqa: F811
+    deposit = _deposit(api)
+    _ok(api.post(f"{T}/transfer", json=_body(50000, back=True)))
+    before = books.wallets()
+    _ok(api.post(f"{T}/deposits/{deposit}/close"))
+    assert _open(api) == [] and books.wallets() == before
+    assert api.post(f"{T}/deposits/{deposit}/close").status_code == 422
