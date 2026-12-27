@@ -237,6 +237,10 @@
     "paymentNone": "未設定",
     "removeTag": "移除標籤 {{tag}}",
     "transferTypeLocked": "轉帳的類型無法變更。若要修改，請刪除後重新新增。",
+    "splitEdit": {
+      "title": "與夥伴分帳",
+      "note": "金額、日期和錢包跟著分帳走，要修改或取消請到分帳頁面。"
+    },
     "transferUnlinked": "這筆較舊的轉帳沒有連結到另一筆，因此無法在此編輯。請刪除後重新新增轉帳。",
     "saving": "儲存中…",
     "updating": "更新中…",

@@ -237,6 +237,10 @@
     "paymentNone": "Not set",
     "removeTag": "Remove tag {{tag}}",
     "transferTypeLocked": "A transfer stays a transfer. To change it, delete it and add a new one.",
+    "splitEdit": {
+      "title": "Split with your partner",
+      "note": "The amount, date and wallet follow the split. Change or cancel it there."
+    },
     "transferUnlinked": "This older transfer isn't linked to its other half, so it can't be edited here. Delete it and add the transfer again.",
     "saving": "Saving…",
     "updating": "Updating…",

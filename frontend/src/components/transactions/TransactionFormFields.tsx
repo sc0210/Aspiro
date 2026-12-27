@@ -227,10 +227,10 @@ export interface PayableGoal {
 /** The goals a cash form offers under "Pay from goal": those holding cash, plus the row's own. */
 export function payableGoals(
   goals: { id: string; title: string; status: string; reservedAmount?: number | string }[],
-  currentGoalId?: string,
+  ...currentGoalIds: (string | undefined)[]
 ): PayableGoal[] {
   return goals
-    .filter((g) => g.id === currentGoalId || (g.status !== 'cancelled' && (Number(g.reservedAmount) || 0) > 0))
+    .filter((g) => currentGoalIds.includes(g.id) || (g.status !== 'cancelled' && (Number(g.reservedAmount) || 0) > 0))
     .map((g) => ({ id: g.id, title: g.title, reservedAmount: Number(g.reservedAmount) || 0 }));
 }
 
@@ -435,6 +435,8 @@ interface CashFieldsProps {
   /** Life cash free to spend and the part goals hold (goals/reservations.py);
    *  shown under the wallet for a Life expense. Absent in demo mode. */
   lifeCash?: { available: number; reserved: number } | null;
+  /** A share of an open split: amount, currency, date, wallet and loan are shown, not changed. */
+  splitLocked?: boolean;
   /** The transfer hint points at the Investment tab, which only the add form has. */
   showInvestmentHint?: boolean;
   /** Focus the amount on mount. For a new entry only: on edit it would open the
@@ -449,7 +451,7 @@ interface CashFieldsProps {
  * The entry panel (amount, description) first, then the category, then the
  * settings list: date, wallet, and More options (loan link, payment method, tags).
  */
-export function CashFields({ idPrefix: p, formData, errors, onChange, onTagsChange, onPassThroughChange, activeLoans, loansAvailable = true, goals: goalOptions = [], lifeCash = null, showInvestmentHint = false, autoFocusAmount = false }: CashFieldsProps) {
+export function CashFields({ idPrefix: p, formData, errors, onChange, onTagsChange, onPassThroughChange, activeLoans, loansAvailable = true, goals: goalOptions = [], lifeCash = null, splitLocked = false, showInvestmentHint = false, autoFocusAmount = false }: CashFieldsProps) {
   const { t } = useTranslation(['transactions', 'goals']);
   const categories = formData.type === 'transfer' ? [] : CATEGORIES[formData.type as keyof typeof CATEGORIES] || [];
   const tone = TYPE_TONE[formData.type] ?? TYPE_TONE.expense;
@@ -457,7 +459,7 @@ export function CashFields({ idPrefix: p, formData, errors, onChange, onTagsChan
   // A loan is paid down by the link, not the category, so a mortgage filed under
   // Housing can still be linked. The picker sits inline for a Loan Payment
   // expense, and in More options for any other expense.
-  const loanEligible = formData.type === 'expense' && activeLoans.length > 0;
+  const loanEligible = !splitLocked && formData.type === 'expense' && activeLoans.length > 0;
   const loanInline = loanEligible && formData.category === LOAN_CATEGORY;
   const linkedLoan = activeLoans.find((loan) => loan.id === formData.loanId);
 
@@ -482,7 +484,7 @@ export function CashFields({ idPrefix: p, formData, errors, onChange, onTagsChan
     if ((formData.subcategory ?? '') !== subcategory) onChange('subcategory', subcategory);
     if (formData.category === category) return;
     onChange('category', category);
-    if (category === LOAN_CATEGORY && formData.type === 'expense' && !formData.loanId && activeLoans.length === 1) {
+    if (category === LOAN_CATEGORY && loanEligible && !formData.loanId && activeLoans.length === 1) {
       onChange('loanId', activeLoans[0].id);
     }
   };
@@ -613,6 +615,7 @@ export function CashFields({ idPrefix: p, formData, errors, onChange, onTagsChan
               <select
                 value={formData.currency}
                 onChange={(e) => onChange('currency', e.target.value)}
+                disabled={splitLocked}
                 className="shrink-0 min-h-11 lg:min-h-0 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 pl-2.5 pr-7 py-1.5 text-base sm:text-sm font-semibold text-gray-700 dark:text-gray-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
                 aria-label={t('transactions:form.currency', 'Currency')}
               >
@@ -630,10 +633,11 @@ export function CashFields({ idPrefix: p, formData, errors, onChange, onTagsChan
                 id={`${p}-amount`}
                 value={formData.amount}
                 onValueChange={(v) => onChange('amount', v)}
+                readOnly={splitLocked}
                 placeholder="0"
                 className={cn(
                   ENTRY_INPUT,
-                  'min-h-14 py-1 font-bold tracking-tight tabular-nums placeholder-gray-300 dark:placeholder-gray-600',
+                  'min-h-14 py-1 font-bold tracking-tight tabular-nums placeholder-gray-300 dark:placeholder-gray-600 read-only:text-gray-600 dark:read-only:text-gray-300',
                   // Phones step down with length; from sm the field is wide enough for the
                   // fixed size, and sm:text-4xl must stay to override ENTRY_INPUT's sm:text-sm.
                   amountTextSize(formData.amount),
@@ -779,7 +783,7 @@ export function CashFields({ idPrefix: p, formData, errors, onChange, onTagsChan
             </div>
           )}
           {/* Loan Payment with no loan to link: say where loans come from. */}
-          {formData.type === 'expense' && formData.category === LOAN_CATEGORY && activeLoans.length === 0 && (
+          {!splitLocked && formData.type === 'expense' && formData.category === LOAN_CATEGORY && activeLoans.length === 0 && (
             <p className="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
               {t('transactions:form.noActiveLoans', 'No active loans to link.')}{' '}
               {loansAvailable && (
@@ -841,7 +845,7 @@ export function CashFields({ idPrefix: p, formData, errors, onChange, onTagsChan
             </div>
           ))}
 
-          <DateRow id={`${p}-date`} value={formData.date} onChange={(day) => onChange('date', day)} />
+          <DateRow id={`${p}-date`} value={formData.date} readOnly={splitLocked} onChange={(day) => onChange('date', day)} />
 
           {/* Wallet: Life for almost every entry. */}
           {formData.type !== 'transfer' && (
@@ -849,6 +853,11 @@ export function CashFields({ idPrefix: p, formData, errors, onChange, onTagsChan
               <span id={`${p}-group-wallet-type`} className={ROW_LABEL}>
                 {t('transactions:form.walletTypeLabel', 'Wallet Type')}
               </span>
+              {splitLocked ? (
+                <span className="text-sm font-semibold text-gray-600 dark:text-gray-300">
+                  {t(`transactions:form.wallets.${formData.walletType}`, WALLET_TYPES.find((w) => w.value === formData.walletType)?.label ?? formData.walletType)}
+                </span>
+              ) : (
               <div role="group" aria-labelledby={`${p}-group-wallet-type`} className={ROW_SEGMENTED}>
                 {WALLET_TYPES.map((wallet) => {
                   const isSelected = formData.walletType === wallet.value;
@@ -865,6 +874,7 @@ export function CashFields({ idPrefix: p, formData, errors, onChange, onTagsChan
                   );
                 })}
               </div>
+              )}
             </div>
           )}
 

@@ -85,6 +85,9 @@ jest.mock('@/hooks/api-hooks', () => ({
   useDeleteTransaction: () => ({ mutateAsync: (...a: unknown[]) => mockDeleteTransaction(...a), isPending: false }),
 }));
 
+const mockGoals: unknown[] = [];
+jest.mock('@/hooks/useGoals', () => ({ useGoals: () => ({ data: mockGoals }) }));
+
 // ─── Data-sync ────────────────────────────────────────────────────────────────
 jest.mock('@/hooks/useDataSynchronization', () => ({
   QUERY_KEYS: {
@@ -742,6 +745,47 @@ describe('EditTransactionPage — split with a partner', () => {
     await renderAndLoad({ ...expenseTx, peerSplitShareId: 'share-1' });
     expect(screen.getByRole('link', { name: /Manage split/ })).toHaveAttribute('href', '/savings?tab=splits');
     expect(screen.queryByRole('button', { name: /Split with partner/ })).not.toBeInTheDocument();
+  });
+
+  it('shows what the split owns without offering to change it, and no delete', async () => {
+    await renderAndLoad({ ...expenseTx, peerSplitShareId: 'share-1' });
+    expect(document.getElementById('txe-amount')).toHaveAttribute('readonly');
+    expect(document.getElementById('txe-date')).toHaveAttribute('readonly');
+    expect(screen.getByRole('combobox', { name: 'Currency' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: /Emergency/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Income/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Delete transaction/ })).not.toBeInTheDocument();
+    // What stays the row's own is still editable.
+    expect(document.getElementById('txe-description')).not.toHaveAttribute('readonly');
+  });
+
+  it("saves only the share's own fields, so a page left open cannot undo a cancelled split", async () => {
+    mockUpdateTransaction.mockResolvedValue({ success: true, data: {} });
+    await renderAndLoad({ ...expenseTx, peerSplitShareId: 'share-1' });
+    fireEvent.change(document.getElementById('txe-description')!, { target: { value: 'Dinner' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Update Transaction' }));
+    await waitFor(() => expect(mockUpdateTransaction).toHaveBeenCalled());
+    const sent = mockUpdateTransaction.mock.calls[0][1];
+    expect(sent.description).toBe('Dinner');
+    for (const field of ['type', 'amount', 'currency', 'date', 'walletType', 'loan_id', 'goal_id']) expect(sent).not.toHaveProperty(field);
+  });
+
+  it('lets a split share leave its goal, but offers no other goal', async () => {
+    mockGoals.splice(0, mockGoals.length,
+      { id: 'g1', title: 'Home', status: 'active', reservedAmount: 0 },
+      { id: 'g2', title: 'Trip', status: 'active', reservedAmount: 5000 });
+    try {
+      await renderAndLoad({ ...expenseTx, peerSplitShareId: 'share-1', goal_id: 'g1' });
+      expect(screen.queryByRole('button', { name: /Trip/ })).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Not from a goal' }));
+      // Still there to go back to, though it holds nothing now.
+      expect(screen.getByRole('button', { name: /Home/ })).toHaveAttribute('aria-pressed', 'false');
+      cleanup();
+      await renderAndLoad({ ...expenseTx, goal_id: 'g1' });
+      expect(screen.getByRole('button', { name: /Trip/ })).toBeInTheDocument();
+    } finally {
+      mockGoals.length = 0;
+    }
   });
 
   it('offers no split on income, a holding leg, a loan payment or in demo', async () => {
