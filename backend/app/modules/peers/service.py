@@ -211,7 +211,7 @@ class PeerService:
             await self.session.flush()  # populate conn.id before notification
 
         # 6. Insert notification for receiver
-        requester_username = requester.username if requester else str(requester_id)
+        requester_username = (requester.username or requester.name) if requester else str(requester_id)
         self._notify(
             receiver.id,
             "New peer invite",

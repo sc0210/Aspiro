@@ -12,6 +12,7 @@ import { usePrivacy } from '@/contexts/PrivacyContext';
 import { useDeposits, useSettleDeposit, type Settlement } from '@/hooks/useDeposits';
 import { useGoals } from '@/hooks/useGoals';
 import { daysTo, plusMonths } from '@/lib/deposits/days';
+import { depositName } from '@/lib/notificationText';
 import { businessToday } from '@/lib/portfolio/businessDate';
 import { serverMessage } from '@/lib/serverMessage';
 import type { Deposit } from '@/services/transactionService';
@@ -26,7 +27,7 @@ const SOON_DAYS = 7;
  * its interest, or renewed. Nothing without one.
  */
 export function DepositsCard() {
-  const { t } = useTranslation('goals');
+  const { t } = useTranslation(['goals', 'common']);
   const { data: deposits, isError, refetch } = useDeposits();
   const { data: goals = [] } = useGoals();
   const { isValueVisible } = usePrivacy();
@@ -55,7 +56,7 @@ export function DepositsCard() {
                 <div className="flex items-center gap-3">
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium text-gray-900 dark:text-white">
-                      {d.description}{goal && <span className="font-normal text-gray-500 dark:text-gray-400"> · {goal.title}</span>}
+                      {depositName(d.description, t)}{goal && <span className="font-normal text-gray-500 dark:text-gray-400"> · {goal.title}</span>}
                     </p>
                     <p className={cn('text-xs tabular-nums', days <= SOON_DAYS
                       ? 'font-medium text-amber-700 dark:text-amber-400' : 'text-gray-500 dark:text-gray-400')}>
@@ -69,7 +70,7 @@ export function DepositsCard() {
                     size="sm"
                     variant={days <= SOON_DAYS ? 'primary' : 'outline'}
                     aria-expanded={isOpen}
-                    aria-label={t('goals:maturity.settleFor', { name: d.description })}
+                    aria-label={t('goals:maturity.settleFor', { name: depositName(d.description, t) })}
                     onClick={() => setOpenId(isOpen ? null : d.id)}
                   >
                     {t('goals:maturity.settle')}

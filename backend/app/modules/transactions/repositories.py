@@ -716,6 +716,15 @@ class TransactionRepository:
         )).scalars().all()
         return sorted(rows, key=lambda row: row.type != TransactionType.EXPENSE)
 
+    async def transfers_with_reference(self, reference: str, user_id: str) -> List[Transaction]:
+        """The live transfer rows a deposit's return or renewal wrote (a trailing % matches any day)."""
+        return list((await self.db.execute(select(Transaction).where(
+            Transaction.user_id == uuid_module.UUID(str(user_id)),
+            Transaction.reference_id.like(reference),
+            Transaction.transfer_group_id.isnot(None),
+            Transaction.is_deleted == False,  # noqa: E712
+        ))).scalars().all())
+
     async def undo_deposit_return(self, reference: str, user_id: str) -> None:
         """Open a deposit again and withdraw the interest its deleted return recorded (caller commits)."""
         _, group_id, matures_on = reference.split(":")

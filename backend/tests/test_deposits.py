@@ -155,6 +155,45 @@ def test_renewing_with_interest_makes_the_deposit_and_its_goal_grow(books):  # n
     placed = _ok(api.get(f"{T}/transfer/{second}"))
     assert placed["transaction_date"] == "2026-02-05"        # the day the old one matured
     assert api.post(renew, json={"matures_on": "2028-02-05", "interest": 1}).status_code == 422
-    # A refusal half way leaves nothing behind.
     assert api.post(f"{T}/deposits/{second}/renew", json={"matures_on": "2026-02-05", "interest": 1}).status_code == 422
     assert _open(api) == [(second, day)] and books.wallets() == (D(180000), D(0), D(20350))
+
+
+def _ids(api):  # noqa: F811
+    return {r["id"]: r for r in _ok(api.get(f"{T}/?limit=50"))["transactions"]}
+
+
+@pytest.mark.parametrize("named", [True, False])
+def test_a_renewal_with_interest_is_undone_from_its_end(books, named):  # noqa: F811
+    api = books.api  # noqa: F811
+    deposit = _deposit(api, 20000, books.goal_id if named else None, matures="2026-02-05")
+    before = books.wallets(), _state(books)
+    _ok(api.post(f"{T}/deposits/{deposit}/renew", json={"matures_on": "2027-02-05", "interest": "350"}))
+    [(second, _)] = _open(api)
+    renewed = books.wallets(), _state(books)
+    returned = next(r for r in _ids(api).values() if r["transfer_group_id"] not in (None, deposit, second))
+    # Not the old deposit, nor its return, while the new one stands on them.
+    for row in (deposit, returned["id"]):
+        assert api.delete(f"{T}/{row}").status_code == 400
+        assert (books.wallets(), _state(books)) == renewed
+    assert api.delete(f"{T}/{second}").status_code == 204
+    assert _open(api) == [(deposit, "2026-02-05")] and (books.wallets(), _state(books)) == before
+
+
+def test_a_renewal_that_fails_half_way_leaves_the_deposit_as_it_was(books, monkeypatch):  # noqa: F811
+    from app.modules.transactions.services import TransactionService
+
+    api = books.api  # noqa: F811
+    deposit = _deposit(api, 20000, books.goal_id, matures="2026-02-05")
+    before = books.wallets(), _state(books)
+    write = TransactionService.create_transfer
+
+    async def second_fails(self, *args, **kwargs):
+        if kwargs.get("renewing"):
+            raise ValueError("no")
+        return await write(self, *args, **kwargs)
+
+    monkeypatch.setattr(TransactionService, "create_transfer", second_fails)
+    with pytest.raises(ValueError):
+        api.post(f"{T}/deposits/{deposit}/renew", json={"matures_on": "2027-02-05", "interest": "350"})
+    assert _open(api) == [(deposit, "2026-02-05")] and (books.wallets(), _state(books)) == before

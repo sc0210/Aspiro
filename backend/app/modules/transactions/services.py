@@ -46,6 +46,8 @@ logger = logging.getLogger(__name__)
 
 # reference_id of the rows that brought a deposit back: "deposit:<its transfer>:<its maturity day>".
 DEPOSIT_REFERENCE = "deposit:"
+# And of the larger deposit one was renewed into: "renewal:<its transfer>:<its maturity day>".
+RENEWAL_REFERENCE = "renewal:"
 # What create_transfer calls a deposit the user did not name.
 DEPOSIT_DESCRIPTION = "Transfer to Emergency Wallet"
 
@@ -282,6 +284,7 @@ class TransactionService:
         goal_id: Optional[str] = None,
         matures_on: Optional[str] = None,
         returning: Optional[List[Transaction]] = None,
+        renewing: Optional[str] = None,
         interest: Decimal = Decimal("0"),
         sets_aside: Decimal = Decimal("0"),
         commit: bool = True,
@@ -307,6 +310,7 @@ class TransactionService:
             matures_on: The day a fixed deposit matures (transactions/deposits.py)
             returning, interest: The deposit's rows this transfer brings back, and
                 what it earned; settled in the same commit (return_deposit)
+            renewing: The reference of the return this deposit goes on from
             sets_aside: The part of a goal's deposit that is new money for it, whatever
                 it has reserved already (interest a renewed deposit kept)
 
@@ -382,7 +386,7 @@ class TransactionService:
         matures = self._maturity(matures_on, transaction_date, to_wallet)
         # Which deposit this brings back, so deleting it can undo that (delete_transaction).
         reference = (f"{DEPOSIT_REFERENCE}{returning[0].transfer_group_id}:{returning[0].matures_on.isoformat()}"
-                     if returning else None)
+                     if returning else RENEWAL_REFERENCE + renewing if renewing else None)
         if goal is not None:
             await self._goals.transfer_goal(uuid.UUID(str(user_id)), goal)
 
@@ -582,6 +586,7 @@ class TransactionService:
             raise ValidationException("A renewed deposit matures later than before")
         if interest > 0:
             day = min(rows[0].matures_on, business_today())
+            term = f"{group_id}:{rows[0].matures_on.isoformat()}"
             placed = await self.return_deposit(user_id, group_id, day, interest, commit=False)
             await self.create_transfer(
                 user_id=user_id, from_wallet=TransactionWalletType.LIFE.value,
@@ -589,7 +594,7 @@ class TransactionService:
                 currency=placed.currency, transaction_date=day,
                 notes=placed.description if placed.description != DEPOSIT_DESCRIPTION else None,
                 goal_id=str(placed.goal_id) if placed.goal_id else None, matures_on=matures_on.isoformat(),
-                sets_aside=interest,
+                sets_aside=interest, renewing=term,
             )
             return
         for row in rows:
@@ -1137,6 +1142,20 @@ class TransactionService:
         """Order one day's rows as the user dragged them (#478); see the repository."""
         return await self.transaction_repo.set_day_order(str(user_id), day, ids)
 
+    async def _refuse_out_of_order(self, existing, user_id: str) -> None:
+        """A deposit's story is undone from its end: not a deposit that came back, nor a return that was renewed."""
+        if existing is None or existing.transfer_group_id is None:
+            return
+        if await self.transaction_repo.transfers_with_reference(
+                f"{DEPOSIT_REFERENCE}{existing.transfer_group_id}:%", user_id):
+            raise BusinessLogicException(
+                "This deposit has come back. Delete the transfer that brought it back first.")
+        reference = existing.reference_id or ""
+        if reference.startswith(DEPOSIT_REFERENCE) and await self.transaction_repo.transfers_with_reference(
+                RENEWAL_REFERENCE + reference.removeprefix(DEPOSIT_REFERENCE), user_id):
+            raise BusinessLogicException(
+                "This deposit was renewed with its interest. Delete the renewed deposit instead; that undoes both.")
+
     async def delete_transaction(self, transaction_id: str, user_id: str) -> bool:
         """Soft delete a transaction"""
         # A transfer for a goal settles it, and goals are locked before rows (transfer_goal).
@@ -1145,6 +1164,8 @@ class TransactionService:
             await self._goals.transfer_goal(uuid.UUID(str(user_id)), None)
         # Fetch before deleting so we can reverse any loan balance change
         existing = await self._lock_for_loan_edit(transaction_id, user_id)
+
+        await self._refuse_out_of_order(existing, user_id)
 
         # The cash side of a holding goes with the holding (DELETE
         # /portfolio/holdings/{id} removes its linked rows). Deleting it alone would
@@ -1190,11 +1211,20 @@ class TransactionService:
                             await self.transaction_repo.soft_delete(
                                 str(sibling.id), user_id, commit=False
                             )
-                    if (existing.reference_id or "").startswith(DEPOSIT_REFERENCE):
-                        await self.transaction_repo.undo_deposit_return(existing.reference_id, user_id)
                     if existing.goal_id is not None:
                         # Its money returns to where it came from, if it is still there.
                         await self._follow_transfer(existing, user_id, None, existing.goal_id, deleted=True)
+                    reference = existing.reference_id or ""
+                    if reference.startswith(RENEWAL_REFERENCE):
+                        # Renewed with its interest: the return it went on from goes with it.
+                        reference = DEPOSIT_REFERENCE + reference.removeprefix(RENEWAL_REFERENCE)
+                        back = await self.transaction_repo.transfers_with_reference(reference, user_id)
+                        for row in back:
+                            await self.transaction_repo.soft_delete(str(row.id), user_id, commit=False)
+                        if back and back[0].goal_id is not None:
+                            await self._follow_transfer(back[0], user_id, None, back[0].goal_id, deleted=True)
+                    if reference.startswith(DEPOSIT_REFERENCE):
+                        await self.transaction_repo.undo_deposit_return(reference, user_id)
             await db.commit()
         except Exception:
             await db.rollback()
