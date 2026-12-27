@@ -573,7 +573,10 @@
     "openFor": "{{title}}的紀錄與投資",
     "holdingsTitle": "計入此目標的持股",
     "noHoldings": "目前沒有計入此目標的持股。",
-    "chooseHolding": "選擇投資組合中的持股"
+    "chooseHolding": "選擇投資組合中的持股",
+    "spendingTitle": "從此目標支出",
+    "spendingHint": "記錯了？點開那筆，在「從目標支付」選「不從目標支付」，錢就會回到目標。",
+    "spendingFailed": "讀不到支出紀錄，請稍後再試。"
   },
   "plan": {
     "title": "目標計畫",

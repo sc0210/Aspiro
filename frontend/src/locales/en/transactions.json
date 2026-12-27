@@ -229,6 +229,7 @@
     "errCategory": "Select category",
     "errSameWallet": "Source and destination wallets must be different",
     "backToList": "Back to Transactions",
+    "backToGoals": "Back to Goals",
     "moreOptions": "More options",
     "loanPickHint": "Pick the loan this repays, or no loan balance goes down.",
     "noActiveLoans": "No active loans to link.",

@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import case, literal
 
 from app.core.exceptions import BusinessLogicException, ValidationException
+from app.modules.transactions.models import Transaction
 
 from .models import (
     ContributionKind,
@@ -25,7 +26,9 @@ from .models import (
     GoalPriority,
 )
 from .repositories import GoalRepository
-from .reservations import GoalMoney, LifeCash, emergency_balance, goal_money, life_cash, live_statuses, lock_user_goals
+from .reservations import (
+    GoalMoney, LifeCash, emergency_balance, goal_money, goal_spending, life_cash, live_statuses, lock_user_goals,
+)
 from .schemas import (
     GoalCreate,
     GoalUpdate,
@@ -442,6 +445,12 @@ class GoalService:
         if not await self.get_goal(goal_id, user_id):
             return None
         return await self.repository.contributions(goal_id)
+
+    async def list_spending(self, goal_id: UUID, user_id: UUID) -> Optional[List[Transaction]]:
+        """The expenses paid from a goal, newest first; None when the goal is not the user's."""
+        if not await self.get_goal(goal_id, user_id):
+            return None
+        return await goal_spending(self.session, user_id, goal_id)
 
     async def update_contribution(
         self, goal_id: UUID, contribution_id: UUID, user_id: UUID, data: GoalContributionUpdate

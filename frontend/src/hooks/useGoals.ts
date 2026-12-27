@@ -81,6 +81,16 @@ export interface GoalContribution {
     createdAt: string;
 }
 
+export interface GoalSpending {
+    id: string;
+    description?: string | null;
+    /** A decimal string from the API, in `currency`. */
+    amount: number | string;
+    currency: string;
+    /** YYYY-MM-DD. */
+    transactionDate: string;
+}
+
 export interface CreateGoalData {
     title: string;
     description?: string;
@@ -478,6 +488,19 @@ export function useGoalContributions(goalId: string | undefined) {
             return (response.data ?? []).map((r) => ({ ...r, amount: Number(r.amount) || 0 }));
         },
         enabled: !!goalId && !isDemo,
+    });
+}
+
+/** The expenses paid from a goal: what its "spent" figure is made of. Newest first; demo mode has none. */
+export function useGoalSpending(goalId: string) {
+    const { isDemo } = useAppMode();
+    return useQuery({
+        queryKey: [QUERY_KEYS.GOALS, goalId, 'spending'],
+        queryFn: async (): Promise<GoalSpending[]> => {
+            const response = await apiClient.get<GoalSpending[]>(`/goals/${goalId}/spending`);
+            return response.data ?? [];
+        },
+        enabled: !isDemo,
     });
 }
 

@@ -578,7 +578,10 @@
     "openFor": "Entries and investments of {{title}}",
     "holdingsTitle": "Holdings counted toward this goal",
     "noHoldings": "No holdings count toward this goal yet.",
-    "chooseHolding": "Choose a Portfolio holding"
+    "chooseHolding": "Choose a Portfolio holding",
+    "spendingTitle": "Paid from this goal",
+    "spendingHint": "Recorded here by mistake? Open the entry and set “Pay from goal” to none; the money goes back to the goal.",
+    "spendingFailed": "Could not load what was paid from this goal. Please try again later."
   },
   "plan": {
     "title": "Goal plan",

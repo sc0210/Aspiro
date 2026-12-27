@@ -685,7 +685,8 @@ class TransactionService:
         # the split is open, so only the row's own fields (description, notes,
         # tags, category, payment method) change here. Nor may it gain or lose a
         # loan: accepting or cancelling resizes the row, which would leave the
-        # loan's balance out of step.
+        # loan's balance out of step. It may not move to a goal either, as a later
+        # resize could outgrow what that goal holds; leaving one is safe.
         if (self._HOLDING_OWNED_FIELDS | {"loan_id", "goal_id"}) & data.keys():
             stored = await stored_row()
             if stored is not None and await self._split_is_open(stored):
@@ -694,13 +695,17 @@ class TransactionService:
                     if not self._same_value(getattr(stored, field), data[field])
                 ]
                 for link in ("loan_id", "goal_id"):
+                    if link == "goal_id" and not data.get(link):
+                        continue
                     if link in data and (str(data[link]) if data[link] else None) != (
                             str(getattr(stored, link)) if getattr(stored, link) else None):
                         changed.append(link)
                 if changed:
                     raise BusinessLogicException(
                         "This entry is your share of a bill split with your partner. "
-                        "Change the split on Savings to change its amount or date.",
+                        + ("While the split is open it can leave a goal, but not be paid from another."
+                           if changed == ["goal_id"]
+                           else "Change the split on Savings to change its amount or date."),
                         details={"fields": sorted(changed)},
                     )
 
