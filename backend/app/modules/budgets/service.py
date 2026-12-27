@@ -1,7 +1,8 @@
 """The plan against the ledger.
 
 Every living cost counts once: a row goes to the first line that follows it, one-off
-plans before monthly limits, a tag before a detail, a detail before a whole category.
+plans before monthly limits, a tag before a detail, a detail before a whole category,
+a category before its group.
 So a wedding deposit does not eat the month's "Others", and Healthcare leaves alone
 what Healthcare · Fitness already took. What no line follows is ``other``.
 
@@ -26,7 +27,7 @@ from app.modules.transactions.repositories import TransactionRepository
 from app.utils.datetime_helpers import business_today
 from app.utils.fx_sql import to_twd, twd_rates_for
 
-from .models import Budget, BudgetKind
+from .models import Budget, BudgetKind, group_of, target
 from .repositories import BudgetRepository
 from .schemas import BudgetLine, BudgetOverview, BudgetWrite
 
@@ -49,6 +50,8 @@ def line_for(row, lines: List[Budget]) -> Optional[Budget]:
             if line.tag.lower() not in tags:
                 return None
             return 0 if line.kind == BudgetKind.TOTAL.value else 1
+        if line.category == group_of(row.category):
+            return 4
         if not _same(line.category, row.category):
             return None
         if not line.subcategory:
@@ -83,7 +86,7 @@ class BudgetService:
             for line in lines:
                 if line is budget or line.kind in (BudgetKind.INCOME.value, BudgetKind.INVEST.value):
                     continue
-                if (_same(line.tag, data.tag) and _same(line.category, data.category)
+                if (_same(line.tag, data.tag) and _same(target(line.category), target(data.category))
                         and _same(line.subcategory, data.subcategory)):
                     raise ValidationException(f"“{line.name}” already follows the same spending.")
         if budget is None:
@@ -145,6 +148,9 @@ class BudgetService:
             if line is None or not (line.tag or line.subcategory):
                 # What a limit on the whole category would have to cover.
                 by_category[row.category or "Others"].append(row)
+                group = group_of(row.category)
+                if line is None or line.category == group:  # not what a category's own limit takes
+                    by_category[group].append(row)
             if line is None:
                 unfollowed.append(row)
         other = monthly(unfollowed)

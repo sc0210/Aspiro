@@ -9,7 +9,7 @@ export const demoBudget: BudgetOverview = {
   lines: [
     line('demo-gym', '健身教練', 5000, 3750, { category: 'Healthcare', subcategory: 'Fitness', is_priority: true }),
     line('demo-rent', '房租', 25000, 25000, { category: 'Housing' }),
-    line('demo-food', '外食', 9000, 7800, { category: 'Dining' }),
+    line('demo-food', '飲食', 9000, 7800, { category: 'group:food' }),
     line('demo-shopping', '購物', 6000, 7200, { category: 'Shopping' }),
     line('demo-trip', '日本旅行', 60000, 22000, { kind: 'total', tag: '日本' }),
   ],

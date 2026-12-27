@@ -36,6 +36,7 @@ it('an overspent one-off plan has nothing more to pay', () => {
 it('suggests trimming only lines with room, never a priority or a fixed bill', () => {
   const lines = [
     line('Gym', 9_000, 0, { is_priority: true }), line('Rent', 90_000, 0, { category: 'Housing' }),
+    line('Home', 80_000, 0, { category: 'group:housing' }),
     line('Fun', 3_000, 0), line('Food', 5_000, 0), line('Taxi', 2_000, 0), line('Clothes', 4_000, 4_500),
   ];
   expect(readPlan(overview({ lines })).trim.map((l) => l.name)).toEqual(['Food', 'Fun']);

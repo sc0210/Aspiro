@@ -8,8 +8,8 @@ export function lineState(line: Pick<BudgetLine, 'amount' | 'spent'>): LineState
   return line.spent >= line.amount * 0.8 ? 'near' : 'ok';
 }
 
-/** Bills that cannot be trimmed this month, so they are never suggested. */
-const FIXED = new Set(['Housing', 'Loan Payment', 'Utilities', 'Insurance']);
+/** Bills that cannot be trimmed this month, so they are never suggested; "other" holds insurance. */
+const FIXED = new Set(['Housing', 'Loan Payment', 'Utilities', 'Insurance', 'group:housing', 'group:loan', 'group:other']);
 
 export interface BudgetPlan {
   income: number;
