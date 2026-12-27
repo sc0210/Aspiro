@@ -7,7 +7,6 @@ import { useRouter, useParams, useSearchParams } from 'next/navigation';
 import { RETURN_TO_PARAM, safeReturnTo } from '@/lib/transactions/returnTo';
 import { useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
-import { ApiError } from '@/lib/api-client';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
@@ -668,8 +667,7 @@ export default function EditTransactionPage() {
       }
     } catch (error) {
       log.error('Error updating transaction:', error);
-      // The server's reason (as the add form shows), not only that it failed.
-      toast.error(error instanceof ApiError ? error.message : t('transactions:toast.updateFailed'));
+      toast.error(t('transactions:toast.updateFailed'));
     } finally {
       setIsSubmitting(false);
     }
@@ -724,7 +722,7 @@ export default function EditTransactionPage() {
       router.push(returnTo);
     } catch (error) {
       log.error('Error deleting transaction:', error);
-      toast.error(error instanceof ApiError ? error.message : t('transactions:toast.deleteFailed', 'Could not delete the transaction'));
+      toast.error(t('transactions:toast.deleteFailed', 'Could not delete the transaction'));
     }
   };
 

@@ -216,7 +216,6 @@ jest.mock('@heroicons/react/24/outline', () => ({
 
 // ─── Component under test ─────────────────────────────────────────────────────
 import EditTransactionPage from '@/app/transactions/edit/[id]/page';
-import { ApiError } from '@/lib/api-client';
 
 // ─── Test data ────────────────────────────────────────────────────────────────
 const investTx = {
@@ -646,13 +645,6 @@ describe('EditTransactionPage — what an edit may and may not change', () => {
     await renderAndLoad(expenseTx);
     fireEvent.click(screen.getByRole('button', { name: 'Update Transaction' }));
     await waitFor(() => expect(mockToastError).toHaveBeenCalledWith('Category not found'));
-  });
-
-  it("gives the server's reason when the save is refused, not only that it failed", async () => {
-    mockUpdateTransaction.mockRejectedValue(new ApiError('Only NT$100 is reserved for Trip.', 400));
-    await renderAndLoad(expenseTx);
-    fireEvent.click(screen.getByRole('button', { name: 'Update Transaction' }));
-    await waitFor(() => expect(mockToastError).toHaveBeenCalledWith('Only NT$100 is reserved for Trip.'));
   });
 
   it('keeps a category the form does not list, instead of re-categorising the row on save', async () => {
