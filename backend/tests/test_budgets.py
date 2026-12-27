@@ -52,6 +52,14 @@ def test_the_closest_line_takes_the_cost():
     assert taken_by("Healthcare", "Fitness", ["kid", "#wedding"]) == "wedding"
     assert taken_by("Dining", None, []) is None
 
+    lines += [_line("rest", "group:other"), _line("eat", "group:food"), _line("shop", "Groceries")]
+    assert taken_by("Dining") == "eat"
+    assert taken_by("Groceries") == "shop"  # its own line is closer than the group's
+    assert taken_by("Healthcare", "Fitness") == "gym"
+    assert [taken_by(c) for c in ("Insurance", "Personal Care", None)] == ["rest"] * 3
+    assert taken_by("Food & Dining") == "eat"  # an older spelling
+    assert taken_by("Loan Payment") is None and taken_by("Utilities") is None
+
 
 def test_a_usual_month_ignores_a_one_off_and_counts_empty_months():
     months = [date(2026, m, 1) for m in range(6, 12)]
@@ -64,6 +72,7 @@ def test_a_usual_month_ignores_a_one_off_and_counts_empty_months():
     {"kind": "month", "name": "Gym", "amount": 6000},                       # follows nothing
     {"kind": "month", "name": " ", "amount": 6000, "category": "Dining"},   # no name
     {"kind": "total", "name": "Wedding", "amount": 9, "category": "Gift"},  # needs a tag
+    {"kind": "month", "name": "Gym", "amount": 6000, "category": "group:gym"},  # no such group
     {"kind": "month", "name": "Gym", "amount": 0, "category": "Dining"},
     {"kind": "month", "name": "Gym", "amount": float("nan"), "category": "Dining"},
 ])
@@ -133,9 +142,20 @@ async def test_the_month_against_the_plan(async_session, ledger):
     assert (view.invest, view.invested) == (4000, 3000)
     assert view.income is None and view.typical_income == 1000
     # Read from September to November: August, where the ledger starts, is partial.
-    assert view.typical == {"Dining": 300}
+    assert view.typical == {"Dining": 300}  # the food group has nothing left to cover
     assert view.typical_other == 0
     assert view.cash == 5 * 1000 - 5 * 300 - 50 - 1000 - 20 - 999 - 5000 + 4 * 2000 - 700
+
+
+@pytest.mark.asyncio
+async def test_a_group_takes_what_no_closer_line_does(async_session, ledger):
+    await _add(async_session, ledger, kind="month", name="Gym", amount=60, category="Healthcare", subcategory="Fitness")
+    await _add(async_session, ledger, kind="month", name="Rest", amount=90, category="group:other")
+    await _add(async_session, ledger, kind="month", name="Food", amount=400, category="group:food")
+    await _add(async_session, ledger, kind="total", name="Wedding", amount=5000, tag="wedding")
+    view = await BudgetService(async_session).overview(ledger, TODAY)
+    assert {line.name: line.spent for line in view.lines} == {"Gym": 50, "Rest": 20, "Food": 300, "Wedding": 1000}
+    assert (view.other_spent, view.typical_other) == (0, 0)
 
 
 @pytest.mark.asyncio
@@ -147,7 +167,7 @@ async def test_with_no_plan_every_cost_is_other(async_session, ledger):
 @pytest.mark.asyncio
 async def test_a_usual_category_leaves_out_what_a_closer_line_takes(async_session, ledger):
     await _add(async_session, ledger, kind="month", name="Out", amount=100, category="Dining", subcategory="Lunch")
-    assert (await BudgetService(async_session).overview(ledger, TODAY)).typical == {"Dining": 300}
+    assert (await BudgetService(async_session).overview(ledger, TODAY)).typical == {"Dining": 300, "group:food": 300}
     for row in (await async_session.execute(select(Transaction).where(Transaction.description == "Dining"))).scalars():
         row.subcategory = "Lunch"
     await async_session.commit()
@@ -169,6 +189,11 @@ async def test_income_is_one_figure_and_a_second_line_on_the_same_spending_is_re
     food = await _add(async_session, ledger, kind="month", name="Food", amount=250, category="Dining")
     with pytest.raises(ValidationException):
         await _add(async_session, ledger, kind="month", name="Eating", amount=10, category="dining")
+    # Shopping is all there is in its group; food is more than eating out.
+    await _add(async_session, ledger, kind="month", name="Shop", amount=5, category="Shopping")
+    with pytest.raises(ValidationException):
+        await _add(async_session, ledger, kind="month", name="Shops", amount=5, category="group:shopping")
+    await _add(async_session, ledger, kind="month", name="All food", amount=5, category="group:food")
     # Saving a line over itself is not a clash.
     body = BudgetWrite(kind="month", name="Food", amount=280, category="Dining")
     assert (await BudgetService(async_session).save(ledger, body, food.id)).amount == 280

@@ -6,6 +6,9 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
+from .models import CATEGORY_GROUPS, GROUP, OTHER_GROUP
+
+
 class BudgetWrite(BaseModel):
     kind: Literal["income", "invest", "month", "total"]
     name: str = Field("", max_length=60)
@@ -39,6 +42,10 @@ class BudgetWrite(BaseModel):
             self.category = self.subcategory = None
         elif not self.category:
             raise ValueError("Choose a category or a tag to follow")
+        elif self.category.startswith(GROUP):
+            if self.category not in {OTHER_GROUP, *CATEGORY_GROUPS.values()}:
+                raise ValueError("Unknown group")
+            self.subcategory = None
         return self
 
 
@@ -74,5 +81,5 @@ class BudgetOverview(BaseModel):
     # Living costs no line follows: this month's, and a usual month's.
     other_spent: float
     typical_other: float
-    # A usual month per category, to set a limit by.
+    # A usual month per category and per group ("group:food"), to set a limit by.
     typical: dict[str, float]

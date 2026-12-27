@@ -36,7 +36,7 @@ export interface BudgetOverview {
   /** Living costs no line follows. */
   other_spent: number;
   typical_other: number;
-  /** A usual month per category. */
+  /** A usual month per category, and per group ("group:food"). */
   typical: Record<string, number>;
 }
 

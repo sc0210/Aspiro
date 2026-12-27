@@ -37,11 +37,51 @@ beforeEach(() => {
       { id: 'gym', kind: 'month', name: 'Coach', amount: 6000, spent: 1500, category: 'Healthcare', subcategory: 'Fitness', tag: null, is_priority: true },
       { id: 'wed', kind: 'total', name: 'Wedding', amount: 400_000, spent: 35_000, category: null, subcategory: null, tag: 'wedding', is_priority: false },
     ],
-    other_spent: 4000, typical_other: 5000, typical: { Dining: 9_400 },
+    other_spent: 4000, typical_other: 5000, typical: { Dining: 9_400, 'group:food': 12_600 },
   };
 });
 
 const submit = async () => { await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'budget.form.save' })); }); };
+
+it('offers each group without a limit, and fills in its usual month', async () => {
+  const limit = (category: string) => ({ id: category, kind: 'month' as const, name: `My ${category}`, amount: 3_000, spent: 0, category, subcategory: null, tag: null, is_priority: false });
+  data.lines.push(limit('Housing'), limit('Entertainment'), limit('Gift'), limit('group:travel'));
+  render(<BudgetPage />);
+  // A group stays until all of it has a limit; one on a detail (Fitness) leaves it whole.
+  expect(screen.getByRole('button', { name: /form\.groups\.housing/ })).toHaveTextContent(/housingUtilities$/);
+  expect(screen.queryByRole('button', { name: /^\S+ transactions:form\.groups\.(fun|travel)/ })).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /form\.groups\.other/ })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: /form\.groups\.food/ }));
+  expect(screen.getByLabelText('budget.form.follows')).toHaveValue('group:food|');
+  const amount = screen.getByLabelText('budget.form.amount');
+  expect(amount).toHaveValue('12,600');
+  // The suggestion follows the choice; it is not the next group's limit.
+  fireEvent.change(screen.getByLabelText('budget.form.follows'), { target: { value: 'group:transport|' } });
+  expect(amount).toHaveValue('');
+  fireEvent.change(screen.getByLabelText('budget.form.follows'), { target: { value: 'group:food|' } });
+  fireEvent.change(amount, { target: { value: '12600' } });
+  await submit();
+  expect(save).toHaveBeenCalledWith({ id: undefined, body: {
+    kind: 'month', amount: 12_600, name: 'transactions:form.groups.food', is_priority: false, category: 'group:food', subcategory: null, tag: null,
+  } });
+});
+
+it('counts what a line already takes when it is widened to its group', () => {
+  data.typical = { Housing: 8_000, 'group:housing': 500 };
+  data.lines = [{ id: 'rent', kind: 'month', name: 'Rent', amount: 9_000, spent: 0, category: 'Housing', subcategory: null, tag: null, is_priority: false }];
+  render(<BudgetPage />);
+  fireEvent.click(screen.getByRole('button', { name: /^Rent/ }));
+  fireEvent.change(screen.getByLabelText('budget.form.follows'), { target: { value: 'group:housing|' } });
+  expect(screen.getByText(/budget\.form\.usual/)).toHaveTextContent('8,500');
+  expect(screen.getByLabelText('budget.form.amount')).toHaveValue('9,000');
+});
+
+it('keeps a limit on a category that is now offered as its group', () => {
+  data.lines = [{ id: 'shop', kind: 'month', name: 'Shop', amount: 5_000, spent: 0, category: 'Shopping', subcategory: null, tag: null, is_priority: false }];
+  render(<BudgetPage />);
+  fireEvent.click(screen.getByRole('button', { name: /^Shop/ }));
+  expect(screen.getByLabelText('budget.form.follows')).toHaveValue('Shopping|');
+});
 
 it('shows what is left after the limits and everything without one', () => {
   render(<BudgetPage />);

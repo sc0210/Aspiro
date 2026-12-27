@@ -9,6 +9,7 @@ import { Modal } from '@/components/ui/Modal';
 import { CATEGORIES, SUBCATEGORIES } from '@/components/transactions/TransactionFormFields';
 import { usePrivacy } from '@/contexts/PrivacyContext';
 import { useBudgetActions } from '@/hooks/useBudget';
+import { BUDGET_GROUPS, budgetGroupOf, followsLabel } from '@/lib/budget/groups';
 import { serverMessage } from '@/lib/serverMessage';
 import { categoryLabel, subcategoryLabel } from '@/lib/transactions/categoryLabel';
 import type { BudgetKind } from '@/services/budgetService';
@@ -29,6 +30,8 @@ export interface BudgetDraft {
 const FIELD = 'w-full h-11 rounded-xl border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 text-base sm:text-sm text-gray-900 dark:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500';
 const LABEL = 'block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1';
 const HINT = 'mt-1 text-xs text-gray-500 dark:text-gray-400';
+/** Categories that are a whole group by themselves: offered once, as the group. */
+const WHOLE_GROUP = new Set(BUDGET_GROUPS.filter((g) => g.categories.length === 1).map((g) => g.categories[0]));
 /** The select's value for "a tag instead of a category". */
 const BY_TAG = '#';
 
@@ -52,15 +55,27 @@ export function BudgetForm({ initial, typical, typicalIncome, onClose }: {
   const amount = Number(draft.amount);
   const valid = amount >= 1 && (single || (draft.name.trim() !== '' && (byTag ? draft.tag.trim() !== '' : follows !== '')));
   // What this amount could be compared with; a detail has no figure of its own.
-  const usual = draft.kind === 'income' ? typicalIncome : draft.kind === 'month' && !byTag && !draft.subcategory ? typical[draft.category] : undefined;
+  const usualOf = (category: string, subcategory: string) => {
+    if (!category || subcategory) return undefined;
+    // Widening this line from a category to its group: the group's figure leaves out what the line takes now.
+    const widened = initial.id && initial.category && !initial.subcategory && category !== initial.category && budgetGroupOf(initial.category) === category;
+    return (typical[category] ?? 0) + (widened ? typical[initial.category] ?? 0 : 0) || undefined;
+  };
+  const usual = draft.kind === 'income' ? typicalIncome : draft.kind === 'month' && !byTag ? usualOf(draft.category, draft.subcategory) : undefined;
 
   const pick = (value: string) => {
     setFollows(value);
     const [category, subcategory = ''] = value === BY_TAG ? ['', ''] : value.split('|');
-    const label = (c: string, s: string) => (s ? subcategoryLabel(s, t) : categoryLabel(c, t));
+    const label = (c: string, s: string) => (s ? subcategoryLabel(s, t) : followsLabel(c, t));
     // A name nobody typed follows the choice.
     const auto = draft.name === '' || draft.name === label(draft.category, draft.subcategory);
-    set({ category, subcategory, tag: '', ...(auto ? { name: label(category, subcategory) } : {}) });
+    // So does an amount that was only suggested.
+    const suggested = !draft.id && !!usual && draft.amount === String(Math.round(usual));
+    const next = usualOf(category, subcategory);
+    set({
+      category, subcategory, tag: '', ...(auto ? { name: label(category, subcategory) } : {}),
+      ...(suggested ? { amount: next ? String(Math.round(next)) : '' } : {}),
+    });
   };
 
   const submit = async (e: React.FormEvent) => {
@@ -111,12 +126,23 @@ export function BudgetForm({ initial, typical, typicalIncome, onClose }: {
             <label htmlFor="budget-follows" className={LABEL}>{t('budget.form.follows')}</label>
             <select id="budget-follows" data-autofocus className={FIELD} value={follows} onChange={(e) => pick(e.target.value)}>
               <option value="" disabled>{t('budget.form.choose')}</option>
-              {CATEGORIES.expense.map((c) => [
-                <option key={c.value} value={`${c.value}|`}>{c.icon} {categoryLabel(c.value, t)}</option>,
-                ...(SUBCATEGORIES[c.value] ?? []).map((d) => (
-                  <option key={`${c.value}|${d.value}`} value={`${c.value}|${d.value}`}>{'  '}{d.icon} {categoryLabel(c.value, t)} · {subcategoryLabel(d.value, t)}</option>
-                )),
-              ])}
+              <optgroup label={t('budget.form.groups')}>
+                {BUDGET_GROUPS.map((g) => (
+                  <option key={g.value} value={`${g.value}|`}>
+                    {`${g.icon} ${followsLabel(g.value, t)}${g.categories.length > 1 ? ` (${g.categories.map((c) => categoryLabel(c, t)).join(t('budget.and'))})` : ''}`}
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label={t('budget.form.details')}>
+                {CATEGORIES.expense.map((c) => [
+                  (!WHOLE_GROUP.has(c.value) || c.value === initial.category) && (
+                    <option key={c.value} value={`${c.value}|`}>{c.icon} {categoryLabel(c.value, t)}</option>
+                  ),
+                  ...(SUBCATEGORIES[c.value] ?? []).map((d) => (
+                    <option key={`${c.value}|${d.value}`} value={`${c.value}|${d.value}`}>{d.icon} {categoryLabel(c.value, t)} · {subcategoryLabel(d.value, t)}</option>
+                  )),
+                ])}
+              </optgroup>
               <option value={BY_TAG}># {t('budget.form.byTag')}</option>
             </select>
           </div>
