@@ -29,6 +29,8 @@ export const QUERY_KEYS = {
   LOANS: 'loans',
   // The Life Wallet balance, what goals have reserved of it, and what is free.
   LIFE_CASH: 'life-cash',
+  // The books against the user's own accounts, and the entries that may be wrong.
+  CASH_CHECK: 'cash-check',
 
 
   // Derived from transactions — these read the same ledger the wallets do, so
@@ -159,6 +161,7 @@ const LEDGER_DERIVED: readonly QueryKeyValue[] = [
   // spent amounts and the Life Wallet's free cash.
   QUERY_KEYS.GOALS,
   QUERY_KEYS.LIFE_CASH,
+  QUERY_KEYS.CASH_CHECK,
 ];
 
 /**

@@ -72,7 +72,7 @@ export function AddTransactionForm({ investmentOnly = false }: { investmentOnly?
     currency: prefill?.currency ?? 'TWD',
     loanId: '',
     goalId: '',
-    passThrough: false,
+    passThrough: prefill?.passThrough ?? false,
   });
 
   // Investment sub-form state

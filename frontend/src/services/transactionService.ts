@@ -65,6 +65,29 @@ interface TransactionStats {
   categoryBreakdown: ChartDataPoint[];
 }
 
+/** One entry offered as a possible reason (amount in TWD). */
+export interface CashCheckEntry {
+  id: string;
+  day: string;
+  type: string;
+  amount: number;
+  description: string;
+}
+
+/** Cash on the books in TWD, and what may explain a gap (transactions/cash_check.py). */
+export interface CashCheck {
+  life: number;
+  emergency: number;
+  /** Cash entered as a holding. */
+  held: number;
+  /** Pairs that look like one payment entered twice. */
+  repeated: [CashCheckEntry, CashCheckEntry][];
+  /** Lots bought with no cash entry. */
+  unpaid_buys: { holding_id: string; symbol: string; day: string; cost: number; description: string }[];
+  /** Entries of exactly the gap, or half of it. */
+  exact: CashCheckEntry[];
+}
+
 export interface LoggingStreak {
   current_streak: number;
   /** False: the streak counts up to yesterday and today has nothing yet. */
@@ -782,6 +805,13 @@ class TransactionService {
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(objectUrl);
+  }
+
+  async getCashCheck(gap?: number, since?: string): Promise<CashCheck> {
+    const params = new URLSearchParams({ ...(gap ? { gap: String(gap) } : {}), ...(since ? { since } : {}) });
+    const res = await apiClient.get<CashCheck>(`/transactions/cash-check?${params}`);
+    if (!res.data) throw new Error('No cash check in the response');
+    return res.data;
   }
 
   /** Days in a row with something recorded (Taipei days), for the home page. */

@@ -5,6 +5,7 @@ Provides comprehensive REST API for transaction management with Asian market fea
 
 import logging
 from datetime import date, datetime
+from decimal import Decimal
 
 logger = logging.getLogger(__name__)
 from typing import Optional, List
@@ -44,10 +45,12 @@ from .dependencies import (
     ImportExportServiceDepends,
 )
 from .attachment_service import ReceiptImageTooLargeError
+from .cash_check import cash_check
 from .demo_service import demo_transaction_service
 from .services import ReminderConflict
 from app.utils.fx_sql import twd_rates_for
 from .schemas import (
+    CashCheckResponse,
     TransactionCreate,
     TransactionUpdate,
     TransactionResponse,
@@ -228,6 +231,22 @@ async def get_logging_streak(
     """Days in a row with something recorded (Taipei days), for the home page."""
     return ApiResponse.success_response(
         data=LoggingStreakResponse(**await transaction_service.logging_streak(current_user.id))
+    )
+
+
+@router.get("/cash-check", response_model=ApiResponse[CashCheckResponse])
+async def get_cash_check(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+    gap: Optional[Decimal] = Query(
+        None, ge=-10**13, le=10**13,
+        description="Cash the user really has less what the books say, in TWD",
+    ),
+    since: Optional[date] = Query(None, description="Look for causes from this day on"),
+):
+    """The cash on the books and, given a gap, the entries that may explain it."""
+    return ApiResponse.success_response(
+        data=CashCheckResponse.model_validate(await cash_check(db, current_user.id, gap, since))
     )
 
 

@@ -10,6 +10,7 @@ import {
   ChartBarIcon,
   ArrowDownTrayIcon,
   CalendarDaysIcon,
+  ClipboardDocumentCheckIcon,
 } from '@heroicons/react/24/outline';
 import { useIsMobile } from '@/hooks/useMediaQuery';
 import { useAccessTier } from '@/hooks/useAccessTier';
@@ -260,6 +261,14 @@ function DesktopTransactionsPage() {
         >
           <CalendarDaysIcon className="w-4 h-4" />
           <span className={TOP_BAR_LABEL}>{t('transactions:bills.link', 'Bills')}</span>
+        </Link>
+        <Link
+          href="/transactions/reconcile"
+          title={t('transactions:cashCheck.link')}
+          className={TOP_BAR_BUTTON}
+        >
+          <ClipboardDocumentCheckIcon className="w-4 h-4" />
+          <span className={TOP_BAR_LABEL}>{t('transactions:cashCheck.link')}</span>
         </Link>
         {/* Receipt scan — the page existed with no link to it from anywhere. */}
         <Link

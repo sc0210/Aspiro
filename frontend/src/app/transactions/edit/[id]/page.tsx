@@ -684,7 +684,8 @@ export default function EditTransactionPage() {
   // Nor a share of a split: the API refuses both its delete and a change to what the
   // split owns. A linked row always means an open split (splits.py _detach_rows).
   const isSplitRow = !!loaded?.peerSplitShareId;
-  const canDelete = !!loaded && !isInvestMode && !isSaleMode && !loaded.holdingId && !isSplitRow;
+  // An older buy with no link may be a double entry, so it can go: deleteMessage says what that does.
+  const canDelete = !!loaded && (!isInvestMode || investLink === 'unlinked') && !isSaleMode && !loaded.holdingId && !isSplitRow;
   const isTransferRow = formData.type === 'transfer';
   const walletName = (w: string) => t(`transactions:form.wallets.${w}`, w === 'emergency' ? 'Emergency Wallet' : 'Life Wallet');
   const deleteMessage = (() => {
@@ -701,6 +702,7 @@ export default function EditTransactionPage() {
         defaultValue: 'This removes both sides of the transfer: {{amount}} from {{from}} to {{to}}.',
       });
     }
+    if (isInvestMode) return t('transactions:form.deleteUnlinkedBuy', { amount, defaultValue: '{{amount}} goes back to the Life Wallet and the holding stays. Delete it only if this buy was entered twice.' });
     const loan = loaded.loanId ? activeLoans.find((l) => l.id === loaded.loanId) : undefined;
     if (loaded.loanId) {
       return t('transactions:form.deleteLoanLinked', {
@@ -783,7 +785,8 @@ export default function EditTransactionPage() {
           variant="flat"
           title={t('transactions:edit', 'Edit Transaction')}
           backHref={returnTo}
-          backLabel={returnTo.startsWith('/goals') ? t('transactions:form.backToGoals') : t('transactions:form.backToList', 'Back to Transactions')}
+          backLabel={returnTo.startsWith('/goals') ? t('transactions:form.backToGoals')
+            : returnTo.startsWith('/transactions/reconcile') ? t('transactions:form.backToCashCheck') : t('transactions:form.backToList', 'Back to Transactions')}
           className="mb-3 animate-none"
         />
         <Card padding="none" radius="xl" shadow="none" className="p-4 sm:p-6">

@@ -1,10 +1,12 @@
 import { CATEGORIES, CURRENCIES, PAYMENT_METHODS, SUBCATEGORIES } from '@/components/transactions/TransactionFormFields';
 
 type CashType = 'expense' | 'income';
+/** Not on the form's list: only the cash check asks for it, for a buy whose cash was never entered. */
+const BUY_CATEGORY = 'Investment Purchase';
 
 /**
- * What a link may start the add form with: today, every cash field of a row the
- * edit page's "Duplicate" copies. A query string
+ * What a link may start the add form with: every cash field of a row the edit
+ * page's "Duplicate" copies, and the entries the cash check suggests. A query string
  * is user input, so each value is checked against what the form itself offers and
  * dropped (never an error) when it does not fit. Never a transfer or an investment:
  * those have their own pairing and holding rules. Never a Portfolio wallet: cash
@@ -14,7 +16,7 @@ type CashType = 'expense' | 'income';
 export function readPrefill(params: Pick<URLSearchParams, 'get'>) {
   const type = params.get('type');
   if (type !== 'expense' && type !== 'income') return null;
-  const out: { type: CashType; amount?: string; currency?: string; description?: string; category?: string; subcategory?: string; walletType?: string; paymentMethod?: string; date?: string } = { type };
+  const out: { type: CashType; amount?: string; currency?: string; description?: string; category?: string; subcategory?: string; walletType?: string; paymentMethod?: string; date?: string; passThrough?: boolean } = { type };
   const amount = Number(params.get('amount'));
   if (params.get('amount') && Number.isFinite(amount) && amount > 0) out.amount = String(amount);
   const currency = params.get('currency');
@@ -22,7 +24,7 @@ export function readPrefill(params: Pick<URLSearchParams, 'get'>) {
   const description = params.get('description')?.trim();
   if (description) out.description = description.slice(0, 200);
   const category = params.get('category');
-  if (category && CATEGORIES[type].some((c) => c.value === category)) out.category = category;
+  if (category && (CATEGORIES[type].some((c) => c.value === category) || (type === 'expense' && category === BUY_CATEGORY))) out.category = category;
   // A detail only with a category, and never one that belongs to another category
   // (no "Dining · Beauty"). A custom one (an imported "Books") is kept, as the edit
   // form keeps it, so Duplicate copies what the row shows.
@@ -36,5 +38,6 @@ export function readPrefill(params: Pick<URLSearchParams, 'get'>) {
   if (payment && PAYMENT_METHODS.some((m) => m.value === payment)) out.paymentMethod = payment;
   const date = params.get('date');
   if (date && /^\d{4}-\d{2}-\d{2}$/.test(date) && !isNaN(new Date(date).getTime())) out.date = date;
+  if (params.get('passThrough') === '1') out.passThrough = true;
   return out;
 }
