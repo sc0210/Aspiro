@@ -19,6 +19,19 @@ from app.core.exceptions import AspiroException
 from app.utils.datetime_helpers import business_day_of, to_utc, utc_now
 
 
+async def _redate_buy_records(session, holding_id, previous_day, purchase_date) -> None:
+    """Move a lot's buy records to its new day by the rule its wallet legs follow: a
+    lone record always, of several only those on the day being corrected."""
+    from ..models import PortfolioTransaction as _PT
+
+    buys = (await session.execute(select(_PT).where(
+        _PT.holding_id == holding_id, _PT.type == "buy",
+    ))).scalars().all()
+    for buy in buys:
+        if len(buys) == 1 or business_day_of(to_utc(buy.transaction_date)) == previous_day:
+            buy.transaction_date = purchase_date
+
+
 async def _sync_buy_records(session, holding_id, new_qty: Decimal, new_cost: Decimal) -> None:
     """Restate a lot's buy records to the lot as edited: an edit means the
     recorded purchase was wrong, so the records should say what the lot now says."""
@@ -648,7 +661,8 @@ async def update_holding(
                         linked.amount = twd_amount
                         linked.currency = display_currency
                         leg_restated = True
-                        linked.description = (
+                        # Cash parked in a wallet was moved, not bought: its text stays.
+                        linked.description = linked.description if holding.type == "cash" else (
                             f"Buy {holding.symbol} ×{Decimal(str(new_qty)):g} @ "
                             f"{Decimal(str(new_cost)):,.2f} "
                             f"{(holding.currency or 'TWD').upper()}"
@@ -751,6 +765,9 @@ async def update_holding(
                             "transaction(s) with it",
                             holding.id, previous_purchase_day, new_day, len(legs),
                         )
+
+            if date_changed:
+                await _redate_buy_records(session, holding.id, previous_purchase_day, holding.purchase_date)
 
             # The buy records follow the lot. A sold-out lot's units are read back
             # from them (twr.py), so a stale quantity misplaces its sale there.

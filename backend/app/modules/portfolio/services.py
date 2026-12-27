@@ -684,11 +684,13 @@ class PortfolioService:
 
             if is_cash:
                 # ── CASH path: transfer between Life Wallet and portfolio/emergency ──
-                category = await category_repo.get_by_name("Transfer")
+                # Each direction has a "Transfer" of its own; by name alone both match.
+                side = CategoryType.EXPENSE if is_deposit else CategoryType.INCOME
+                category = await category_repo.get_by_name("Transfer", side)
                 if not category:
                     category = await category_repo.create_flush({
                         "name": "Transfer",
-                        "type": CategoryType.EXPENSE,
+                        "type": side,
                         "color": "#6B7280",
                         "icon": "🔄",
                         "description": "Money transfers between wallets",
