@@ -610,6 +610,15 @@ async def update_holding(
             # shape production has. The lookup above used to be `.first()` on an
             # unordered query, which corrected an arbitrary one of them.
             leg_restated = False
+            # The user's own units plus some a goal bought: its one leg is only the
+            # goal's share, so it no more equals the lot than two legs would.
+            goal_paid = any(leg.goal_id is not None for leg in legs)
+            mixed = False
+            if holding.goal_id is not None:
+                from app.modules.goals.service import GoalService
+
+                goal_service = GoalService(session)
+                mixed = goal_paid and await goal_service.is_linked(holding)
             if not legs:
                 # Holdings bought before transactions.holding_id existed have no
                 # link (the backfill leaves ambiguous ones NULL on purpose). Say
@@ -626,7 +635,7 @@ async def update_holding(
                     # block now, and restating the amount there would rewrite a
                     # figure nobody touched — at today's FX rate, via _to_twd,
                     # rather than the one the purchase was booked at.
-                    if len(legs) == 1 and not offsetting:
+                    if len(legs) == 1 and not offsetting and not mixed:
                         # _to_twd lives in here, not above: on a multi-leg lot its
                         # result goes unused. Restated at the leg's own day's rate
                         # (its stored FX close when there is one), so correcting a
@@ -650,14 +659,15 @@ async def update_holding(
 
                             if display_currency != "TWD":
                                 raise ValueError(
-                                    f"No {holding.currency}→TWD rate to check this "
-                                    "against the goal's reserve"
+                                    f"No {holding.currency}→TWD rate is available right now, "
+                                    "so this goal holding can't be corrected. Try again later."
                                 )
-                            await assert_goal_can_cover(
-                                session, current_user.id, holding.goal_id, twd_amount,
-                                already=Decimal(str(previous_amount)),
-                                otherwise="edit it with a smaller amount",
-                            )
+                            if linked.goal_id is not None:  # a linked lot was paid with the user's own cash
+                                await assert_goal_can_cover(
+                                    session, current_user.id, holding.goal_id, twd_amount,
+                                    already=Decimal(str(previous_amount)),
+                                    otherwise="edit it with a smaller amount",
+                                )
                         linked.amount = twd_amount
                         linked.currency = display_currency
                         leg_restated = True
@@ -768,6 +778,9 @@ async def update_holding(
 
             if date_changed:
                 await _redate_buy_records(session, holding.id, previous_purchase_day, holding.purchase_date)
+
+            if (quantity_changed or cost_changed) and holding.goal_id is not None and not goal_paid:
+                await goal_service.linked_lot_corrected(holding, previous_quantity * previous_cost)
 
             # The buy records follow the lot. A sold-out lot's units are read back
             # from them (twr.py), so a stale quantity misplaces its sale there.
@@ -1095,6 +1108,11 @@ async def remove_holding(
                 "the original Life Wallet expense (if any) remains.",
                 holding_id,
             )
+
+        if holding.goal_id is not None:
+            from app.modules.goals.service import GoalService
+
+            await GoalService(session).linked_lot_deleted(holding)
 
         # Perform soft delete
         success = await holding_repo.delete_holding(

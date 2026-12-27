@@ -184,6 +184,8 @@ class GoalResponse(GoalBase):
     reserved_amount: Decimal = Field(Decimal("0"), serialization_alias="reservedAmount")
     spent_amount: Decimal = Field(Decimal("0"), serialization_alias="spentAmount")
     legacy_amount: Decimal = Field(Decimal("0"), serialization_alias="legacyAmount")
+    # Its fixed deposits: transfers to the Emergency Wallet that name the goal.
+    parked_amount: Decimal = Field(Decimal("0"), serialization_alias="parkedAmount")
     # Market value of the lots the goal's money bought, the part of it that
     # moves with a market, and progress at market value (reservations.py).
     shared_goal_id: Optional[UUID4] = Field(None, serialization_alias="sharedGoalId")
@@ -273,5 +275,8 @@ class LifeCashResponse(BaseModel):
     life_balance: Decimal = Field(serialization_alias="lifeBalance")
     reserved: Decimal
     available: Decimal
+    # The Emergency Wallet, and the part of it that is goals' deposits.
+    emergency_balance: Decimal = Field(serialization_alias="emergencyBalance")
+    emergency_for_goals: Decimal = Field(serialization_alias="emergencyForGoals")
 
     model_config = ConfigDict(populate_by_name=True)

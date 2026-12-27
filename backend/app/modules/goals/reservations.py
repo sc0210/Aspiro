@@ -7,7 +7,8 @@ money is an ordinary Life Wallet expense that carries the goal's id, which moves
 the goal's money from "reserved" to "spent" without a second drop in Life's
 available figure.
 
-    reserved(goal) = Σ reserve/release rows + Σ signed TWD of its linked transactions
+    reserved(goal) = Σ reserve/release rows + Σ signed TWD of its linked Life transactions
+    parked(goal)   = Σ signed TWD of its linked Emergency transactions (its transfers' other side)
     spent(goal)    = Σ its linked expenses, in TWD (not the holdings it bought)
     legacy(goal)   = progress recorded before reservations existed (holds no cash)
     progress       = Σ every contribution row: reserve/release, legacy, the
@@ -15,7 +16,7 @@ available figure.
                      gain) and the cost of lots linked to it (kind assign), which
                      keeps it equal to the money the goal has
     invested(goal) = market value, in TWD, of its active lots (bought or linked)
-    value          = reserved + spent + legacy + invested (progress at market value)
+    value          = reserved + parked + spent + legacy + invested (progress at market value)
 
 Investing goal money (portfolio_holdings.goal_id) is a Life expense carrying the
 goal's id, like paying from it, so reserved drops by the cost and Life's
@@ -23,6 +24,11 @@ available cash does not move; the lot's market value is the goal's instead. A
 sale's proceeds carry the id back, so the reserve grows by what the lot fetched.
 A lot the user already owned can be linked instead (GoalService.link_holding):
 no cash moves, progress gains its cost, and from then on it is the goal's lot.
+
+A fixed deposit is a Life → Emergency transfer; naming a goal on it puts the
+goal's id on both rows, so the money moves from "reserved" to "parked" and stays
+the goal's until a transfer back. What the goal had not reserved is reserved by
+the transfer itself (GoalService.follow_transfer).
 
     Life available = Life balance − Σ reserved over the user's goals
 
@@ -43,7 +49,7 @@ from app.modules.transactions.models import Transaction, TransactionType, Transa
 from app.utils.fx_sql import in_twd, twd_rates_for
 from app.modules.transactions.repositories import TransactionRepository
 
-from .models import ContributionKind, Goal, GoalContribution, GoalStatus
+from .models import ContributionKind, Goal, GoalCategory, GoalContribution, GoalStatus
 
 ZERO = Decimal("0")
 CENT = Decimal("0.01")
@@ -58,6 +64,8 @@ class GoalMoney:
     reserved: Decimal = ZERO
     spent: Decimal = ZERO
     legacy: Decimal = ZERO
+    # In the Emergency Wallet for this goal: the fixed deposits made with its money.
+    parked: Decimal = ZERO
     # Market value of the goal's active lots, and the part of it in lots that
     # move with a market (stocks, funds, crypto), all in TWD.
     invested: Decimal = ZERO
@@ -67,8 +75,8 @@ class GoalMoney:
 
     @property
     def value(self) -> Decimal:
-        """Progress at market value: cash held, spent, tracked and invested."""
-        return self.reserved + self.spent + self.legacy + self.invested
+        """Progress at market value: cash held or parked, spent, tracked and invested."""
+        return self.reserved + self.parked + self.spent + self.legacy + self.invested
 
 
 @dataclass(frozen=True)
@@ -115,6 +123,7 @@ async def goal_money(
     reserved: Dict[UUID, Decimal] = {}
     spent: Dict[UUID, Decimal] = {}
     legacy: Dict[UUID, Decimal] = {}
+    parked: Dict[UUID, Decimal] = {}
     for goal_id, kind, total in (await db.execute(contributions)).all():
         total = Decimal(str(total))
         if kind in (ContributionKind.GAIN.value, ContributionKind.ASSIGN.value):
@@ -125,7 +134,7 @@ async def goal_money(
         bucket[goal_id] = bucket.get(goal_id, ZERO) + total
 
     # Linked transactions, over the same rows every balance counts. Signed: an
-    # expense spends the reserve, an income (none yet) would return to it.
+    # expense spends the reserve, an income (a sale, a deposit back) returns to it.
     repo = TransactionRepository(db)
     conditions = [*repo.counted_conditions(uid), Transaction.goal_id.isnot(None)]
     if ids is not None:
@@ -133,13 +142,14 @@ async def goal_money(
     signed = await repo.signed_amount_twd(conditions)
     is_spend = _is_spend()
     flows = (
-        select(Transaction.goal_id, is_spend, func.coalesce(func.sum(signed), 0))
+        select(Transaction.goal_id, Transaction.wallet_type, is_spend, func.coalesce(func.sum(signed), 0))
         .where(and_(*conditions))
-        .group_by(Transaction.goal_id, is_spend)
+        .group_by(Transaction.goal_id, Transaction.wallet_type, is_spend)
     )
-    for goal_id, spend, total in (await db.execute(flows)).all():
+    for goal_id, wallet, spend, total in (await db.execute(flows)).all():
         total = Decimal(str(total))
-        reserved[goal_id] = reserved.get(goal_id, ZERO) + total
+        held = parked if wallet == TransactionWalletType.EMERGENCY else reserved
+        held[goal_id] = held.get(goal_id, ZERO) + total
         if spend:
             spent[goal_id] = spent.get(goal_id, ZERO) - total
 
@@ -187,21 +197,26 @@ async def goal_money(
             reserved=cents(reserved, goal_id),
             spent=cents(spent, goal_id),
             legacy=cents(legacy, goal_id),
+            parked=cents(parked, goal_id),
             invested=cents(invested, goal_id),
             at_risk=cents(at_risk, goal_id),
             invested_cost=cents(invested_cost, goal_id),
         )
-        for goal_id in {*reserved, *spent, *legacy, *invested}
+        for goal_id in {*reserved, *parked, *spent, *legacy, *invested}
     }
 
 
 def _is_spend():
-    """What left for good: a goal expense that bought no holding.
+    """What left for good: a goal expense that bought no holding and moved to no wallet.
 
-    A holding's buy leg and a sale's proceeds only move money between the
-    goal's cash and its investments.
+    A holding's buy leg, a sale's proceeds and a transfer only move money
+    between the goal's cash, its investments and its deposits.
     """
-    return and_(Transaction.holding_id.is_(None), Transaction.type != TransactionType.INCOME)
+    return and_(
+        Transaction.holding_id.is_(None),
+        Transaction.transfer_group_id.is_(None),
+        Transaction.type != TransactionType.INCOME,
+    )
 
 
 async def goal_spending(db: AsyncSession, user_id, goal_id) -> list[Transaction]:
@@ -220,19 +235,29 @@ async def goal_spending(db: AsyncSession, user_id, goal_id) -> list[Transaction]
 
 async def reserved_total(db: AsyncSession, user_id) -> Decimal:
     """How much Life Wallet cash the user's goals hold, in TWD."""
-    # A cancelled goal holds nothing: cancelling releases its cash, and an
-    # expense of it deleted later must not quietly take Life cash back.
-    open_ids = (await db.execute(
-        select(Goal.id).where(Goal.user_id == _uuid(user_id), Goal.status != GoalStatus.CANCELLED)
-    )).scalars().all()
-    money = await goal_money(db, user_id, open_ids)
+    money = await goal_money(db, user_id, await _open_goal_ids(db, user_id))
     # A goal can only dip below zero through an FX move on a foreign-currency
     # expense; it never frees cash for another goal.
     return sum((max(ZERO, m.reserved) for m in money.values()), ZERO)
 
 
+async def _open_goal_ids(db: AsyncSession, user_id) -> list:
+    """A cancelled goal holds nothing: cancelling releases its cash, and an
+    expense of it deleted later must not quietly take Life cash back."""
+    return list((await db.execute(
+        select(Goal.id).where(Goal.user_id == _uuid(user_id), Goal.status != GoalStatus.CANCELLED)
+    )).scalars().all())
+
+
 async def emergency_balance(db: AsyncSession, user_id) -> Decimal:
-    """The Emergency Wallet in TWD: its cash plus holdings parked there.
+    """What the Emergency Wallet holds for emergencies: all of it but other goals' deposits."""
+    total, for_goals = await emergency_split(db, user_id)
+    return total - for_goals
+
+
+async def emergency_split(db: AsyncSession, user_id) -> tuple[Decimal, Decimal]:
+    """The Emergency Wallet in TWD (cash plus holdings parked there), and the
+    part of it that is other goals' money: their deposits and their lots there.
 
     What an emergency-fund goal tracks: that money is set aside by living in
     the Emergency Wallet (a Life → Emergency transfer), not by reserving Life
@@ -254,12 +279,22 @@ async def emergency_balance(db: AsyncSession, user_id) -> Decimal:
     currencies = (await db.execute(
         select(PortfolioHolding.currency).where(and_(*lots)).distinct()
     )).scalars().all()
-    held = ZERO
+    open_ids = list((await db.execute(select(Goal.id).where(
+        Goal.id.in_(await _open_goal_ids(db, uid)), Goal.category != GoalCategory.EMERGENCY_FUND,
+    ))).scalars().all())
+    held = for_goals = ZERO
     if currencies:
         value = in_twd(PortfolioHolding.total_value, PortfolioHolding.currency,
                        await twd_rates_for(db, currencies))
         held = Decimal(str(await db.scalar(select(func.coalesce(func.sum(value), 0)).where(and_(*lots)))))
-    return (Decimal(str(cash)) + held).quantize(CENT, rounding=ROUND_HALF_UP)
+        for_goals = Decimal(str(await db.scalar(
+            select(func.coalesce(func.sum(value), 0)).where(and_(*lots, PortfolioHolding.goal_id.in_(open_ids))))))
+    money = await goal_money(db, uid, open_ids)
+    for_goals += sum((max(ZERO, m.parked) for m in money.values()), ZERO)
+    total = Decimal(str(cash)) + held
+    # Money moved out without naming its goal still counts as that goal's; no more than is there.
+    for_goals = min(for_goals, max(total, ZERO))
+    return total.quantize(CENT, rounding=ROUND_HALF_UP), for_goals.quantize(CENT, rounding=ROUND_HALF_UP)
 
 
 async def live_statuses(db: AsyncSession, user_id, goals) -> Dict:
@@ -270,8 +305,6 @@ async def live_statuses(db: AsyncSession, user_id, goals) -> Dict:
     GoalService.settle_emergency_goals stores the same rule; a reader that must
     not lock or write (achievements, the month review) uses this instead.
     """
-    from .models import GoalCategory, GoalStatus
-
     def follows_wallet(goal) -> bool:
         category = getattr(goal.category, "value", goal.category)
         return category == GoalCategory.EMERGENCY_FUND.value and goal.status in (
@@ -340,4 +373,4 @@ async def lock_user_goals(db: AsyncSession, user_id) -> None:
     )
 
 
-__all__ = ["STEADY_TYPES", "GoalMoney", "assert_goal_can_cover", "emergency_balance", "LifeCash", "goal_money", "life_cash", "lock_user_goals", "reserved_total"]
+__all__ = ["STEADY_TYPES", "GoalMoney", "assert_goal_can_cover", "emergency_balance", "emergency_split", "LifeCash", "goal_money", "life_cash", "lock_user_goals", "reserved_total"]

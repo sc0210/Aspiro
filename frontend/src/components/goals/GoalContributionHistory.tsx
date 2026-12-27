@@ -19,7 +19,8 @@ interface Props {
 /**
  * A goal's rows, newest first, each correctable: its amount or date, or the
  * whole row. A sale's gain or loss follows the sale, so it is shown, not edited;
- * so is a linked holding, undone by unlinking it. Rendered inside the reserve
+ * so is a linked holding, undone by unlinking it, and what a transfer set aside,
+ * changed on the transfer. Rendered inside the reserve
  * modal, so its delete confirm is too (a dialog beside it would be inert).
  */
 export function GoalContributionHistory({ goalId, currency }: Props) {
@@ -61,7 +62,7 @@ export function GoalContributionHistory({ goalId, currency }: Props) {
                 {rows.map((r) => {
                     const kind = r.kind ?? 'reserve';
                     const isEditing = editing?.id === r.id;
-                    const editable = kind !== 'gain' && kind !== 'assign';
+                    const editable = kind !== 'gain' && kind !== 'assign' && !r.transactionId;
                     return (
                         <li key={r.id} className="py-2">
                             {isEditing ? (
@@ -93,7 +94,7 @@ export function GoalContributionHistory({ goalId, currency }: Props) {
                                     <div className="min-w-0 flex-1">
                                         <p className="text-sm text-gray-900 dark:text-white">
                                             <span className="tabular-nums">{day(r)}</span>
-                                            <span className="ml-2 text-xs text-gray-500 dark:text-gray-400">{t(`goals:history.kind.${kind}`)}</span>
+                                            <span className="ml-2 text-xs text-gray-500 dark:text-gray-400">{r.transactionId ? t('goals:deposit.history') : t(`goals:history.kind.${kind}`)}</span>
                                         </p>
                                         {r.notes && <p className="text-xs text-gray-500 dark:text-gray-400 truncate">{r.notes}</p>}
                                     </div>

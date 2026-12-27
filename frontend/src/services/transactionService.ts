@@ -647,6 +647,8 @@ class TransactionService {
     currency: string;
     date: string | Date;
     notes?: string;
+    /** The goal this money is for: '' for none, absent leaves it as it is. */
+    goalId?: string;
   }): Promise<ApiResponse<Record<string, unknown>>> {
     try {
       const payload = {
@@ -655,7 +657,8 @@ class TransactionService {
         amount: transferData.amount,
         currency: transferData.currency || 'TWD',
         transaction_date: toDateInputValue(transferData.date),
-        notes: transferData.notes || null
+        notes: transferData.notes || null,
+        goal_id: transferData.goalId
       };
 
       log.debug('Creating wallet transfer', payload, 'TransactionService');
@@ -681,6 +684,7 @@ class TransactionService {
     currency: string;
     date: string;
     notes?: string;
+    goalId?: string;
   }>> {
     try {
       // apiClient already unwraps the {success, message, data} envelope —
@@ -704,7 +708,8 @@ class TransactionService {
           amount: data.amount as number,
           currency: data.currency as string,
           date: data.transaction_date as string,
-          notes: data.notes as string | undefined
+          notes: data.notes as string | undefined,
+          goalId: (data.goal_id as string | null) ?? undefined
         },
         message: 'Transfer retrieved successfully',
         success: true
@@ -727,6 +732,8 @@ class TransactionService {
     currency: string;
     date: string | Date;
     notes?: string;
+    /** The goal this money is for: '' for none, absent leaves it as it is. */
+    goalId?: string;
   }): Promise<ApiResponse<Record<string, unknown>>> {
     try {
       const payload = {
@@ -735,7 +742,8 @@ class TransactionService {
         amount: transferData.amount,
         currency: transferData.currency || 'TWD',
         transaction_date: toDateInputValue(transferData.date),
-        notes: transferData.notes || null
+        notes: transferData.notes || null,
+        goal_id: transferData.goalId
       };
 
       log.debug('Updating wallet transfer', { groupId, payload }, 'TransactionService');

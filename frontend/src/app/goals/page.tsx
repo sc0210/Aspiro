@@ -524,6 +524,7 @@ function DesktopGoalsPage() {
                                     monthlyNeeded={getMonthlyNeeded(goal)}
                                     reservedAmount={goal.reservedAmount}
                                     spentAmount={goal.spentAmount}
+                                    parkedAmount={goal.parkedAmount}
                                     legacyAmount={goal.legacyAmount}
                                     investedAmount={goal.investedAmount}
                                     atRiskAmount={goal.atRiskAmount}
@@ -565,6 +566,7 @@ function DesktopGoalsPage() {
                                     priority={goal.priority}
                                     reservedAmount={goal.reservedAmount}
                                     spentAmount={goal.spentAmount}
+                                    parkedAmount={goal.parkedAmount}
                                     legacyAmount={goal.legacyAmount}
                                     investedAmount={goal.investedAmount}
                                     atRiskAmount={goal.atRiskAmount}

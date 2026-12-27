@@ -22,6 +22,7 @@ from .schemas import (
     GoalSpendingResponse,
     LifeCashResponse,
 )
+from .reservations import emergency_split
 from .service import get_goal_service
 
 router = APIRouter()
@@ -97,9 +98,11 @@ async def get_life_cash(
 ):
     """The Life Wallet balance, what goals have reserved of it, and what is free."""
     cash = await get_goal_service(session).life_cash(current_user.id)
+    emergency, for_goals = await emergency_split(session, current_user.id)
     return ApiResponse.success_response(
         data=LifeCashResponse(
-            life_balance=cash.balance, reserved=cash.reserved, available=cash.available
+            life_balance=cash.balance, reserved=cash.reserved, available=cash.available,
+            emergency_balance=emergency, emergency_for_goals=for_goals,
         ),
         message="Life Wallet cash retrieved",
     )

@@ -116,6 +116,7 @@ async def create_wallet_transfer(
     currency: str = Body("TWD", description="Currency code"),
     transaction_date: Optional[date] = Body(None, description="Transfer date"),
     notes: Optional[str] = Body(None, description="Optional notes"),
+    goal_id: Optional[str] = Body(None, description="The goal this money is for, e.g. a fixed deposit"),
 ):
     """
     Create a wallet-to-wallet transfer.
@@ -138,6 +139,7 @@ async def create_wallet_transfer(
             currency=currency,
             transaction_date=transaction_date or business_today(),
             notes=notes,
+            goal_id=goal_id,
         )
 
         return {
@@ -189,6 +191,7 @@ async def update_wallet_transfer(
     currency: str = Body("TWD", description="Currency code"),
     transaction_date: Optional[date] = Body(None, description="Transfer date"),
     notes: Optional[str] = Body(None, description="Optional notes"),
+    goal_id: Optional[str] = Body(None, description="The goal this money is for; '' for none, omitted to keep it"),
 ):
     """
     Update both legs of an existing wallet transfer atomically.
@@ -208,6 +211,7 @@ async def update_wallet_transfer(
             currency=currency,
             transaction_date=transaction_date or business_today(),
             notes=notes,
+            goal_id=goal_id,
         )
 
         return {

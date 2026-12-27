@@ -518,7 +518,7 @@
     "mobileButton": "預留 / 釋出",
     "mobileButtonFor": "為 {{title}} 預留或釋出資金",
     "mobileMore": "里程碑與成就",
-    "tracksEmergency": "依緊急錢包餘額計算。用「生活 → 緊急」轉帳來增加。",
+    "tracksEmergency": "依緊急錢包餘額計算，不含其他目標的定存。用「生活 → 緊急」轉帳來增加。",
     "emergencyCreateHint": "緊急預備金依緊急錢包的餘額計算，這裡不需要預留金額。"
   },
   "invest": {
@@ -658,5 +658,20 @@
     },
     "thisMonth": "本月，記帳後請移除，以免重複計算",
     "monthlyRunning": "{{date}}起每月。如果上面的每月收支已包含，請移除"
+  },
+  "deposit": {
+    "label": "這筆錢屬於",
+    "none": "沒有指定",
+    "noneHint": "緊急預備金，或還沒決定用途的錢。",
+    "hint": "存入定存後仍是此目標的錢，可用金額不變。",
+    "extraHint": "存入定存後仍是此目標的錢。預留不足的 {{amount}} 會從可用金額加入此目標。",
+    "backHint": "錢會回到此目標的預留，可用金額不變。",
+    "warning": "可用金額只有 {{amount}}，其餘是預留給目標的錢。若這筆是某個目標的錢，請選擇該目標。",
+    "backWarning": "緊急錢包中沒有指定目標的只有 {{amount}}。若這筆是某個目標的定存，請選擇該目標。",
+    "parked": "定存中",
+    "history": "隨定存加入",
+    "summary": "緊急錢包 {{total}}：目標的定存 {{goals}}，沒有指定 {{free}}",
+    "anyHint": "存入定存後仍是此目標的錢。預留不足的部分會從可用金額加入此目標。",
+    "overWarning": "此目標還缺 {{extra}}，但可用金額只有 {{amount}}，其餘會用到預留給其他目標的錢。"
   }
 }
