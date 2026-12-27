@@ -7,6 +7,7 @@ import { useRouter, useParams, useSearchParams } from 'next/navigation';
 import { RETURN_TO_PARAM, safeReturnTo } from '@/lib/transactions/returnTo';
 import { useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
+import { ApiError } from '@/lib/api-client';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
@@ -621,22 +622,26 @@ export default function EditTransactionPage() {
         };
       } else {
         updateData = {
-          type: formData.type as 'income' | 'expense',
-          amount: parseFloat(formData.amount),
-          currency: formData.currency,
+          // A split share's money, day and wallet are the split's: sent back as loaded,
+          // they would undo a split accepted or cancelled since the page opened.
+          ...(isSplitRow ? {} : {
+            type: formData.type as 'income' | 'expense',
+            amount: parseFloat(formData.amount),
+            currency: formData.currency,
+            date: formData.date,
+            walletType: formData.walletType as 'life' | 'emergency',
+            // Link/unlink the loan (expenses only). Sending null unlinks and
+            // restores the loan balance; the backend re-syncs on any change.
+            ...(formData.type === 'expense' ? { loan_id: formData.loanId || null } : {}),
+          }),
           description: formData.description,
-          date: formData.date,
           category: formData.category,
           // null, not undefined: undefined is left out of the request, so a payment
           // method (or detail) cleared in the form stayed saved.
           subcategory: (formData.subcategory || null) as string | undefined,
           paymentMethod: (formData.paymentMethod || null) as string | undefined,
-          walletType: formData.walletType as 'life' | 'emergency',
           tags: formData.tags,
           passThrough: formData.passThrough,
-          // Link/unlink the loan (expenses only). Sending null unlinks and
-          // restores the loan balance; the backend re-syncs on any change.
-          ...(formData.type === 'expense' ? { loan_id: formData.loanId || null } : {}),
           // Pay from a goal (a Life expense only); '' unlinks and the money goes
           // back to the goal. Sent only when it changed, so an untouched row
           // never re-checks the goal's reserve.
@@ -663,7 +668,8 @@ export default function EditTransactionPage() {
       }
     } catch (error) {
       log.error('Error updating transaction:', error);
-      toast.error(t('transactions:toast.updateFailed'));
+      // The server's reason (as the add form shows), not only that it failed.
+      toast.error(error instanceof ApiError ? error.message : t('transactions:toast.updateFailed'));
     } finally {
       setIsSubmitting(false);
     }
@@ -674,7 +680,10 @@ export default function EditTransactionPage() {
   // leave the holding (or the realized P/L) with no money behind it, which is
   // the double count the Life -> Portfolio bridge exists to prevent.
   // Keyed on the link too, not only the category: any cash leg of a holding.
-  const canDelete = !!loaded && !isInvestMode && !isSaleMode && !loaded.holdingId;
+  // Nor a share of a split: the API refuses both its delete and a change to what the
+  // split owns. A linked row always means an open split (splits.py _detach_rows).
+  const isSplitRow = !!loaded?.peerSplitShareId;
+  const canDelete = !!loaded && !isInvestMode && !isSaleMode && !loaded.holdingId && !isSplitRow;
   const isTransferRow = formData.type === 'transfer';
   const walletName = (w: string) => t(`transactions:form.wallets.${w}`, w === 'emergency' ? 'Emergency Wallet' : 'Life Wallet');
   const deleteMessage = (() => {
@@ -715,7 +724,7 @@ export default function EditTransactionPage() {
       router.push(returnTo);
     } catch (error) {
       log.error('Error deleting transaction:', error);
-      toast.error(t('transactions:toast.deleteFailed', 'Could not delete the transaction'));
+      toast.error(error instanceof ApiError ? error.message : t('transactions:toast.deleteFailed', 'Could not delete the transaction'));
     }
   };
 
@@ -825,7 +834,7 @@ export default function EditTransactionPage() {
                 </span>
               </div>
             )}
-            {!isInvestMode && !isSaleMode && formData.type !== 'transfer' && (
+            {!isInvestMode && !isSaleMode && !isSplitRow && formData.type !== 'transfer' && (
               <TypeToggle
                 idPrefix="txe"
                 types={['expense', 'income']}
@@ -838,6 +847,19 @@ export default function EditTransactionPage() {
                   if (type !== 'expense') handleInputChange('loanId', '');
                 }}
               />
+            )}
+
+            {isSplitRow && (
+              <p className={NOTE}>
+                <InformationCircleIcon className="w-5 h-5 shrink-0 text-gray-500 dark:text-gray-400" aria-hidden="true" />
+                <span>
+                  <strong className="font-semibold text-gray-900 dark:text-white">{t('transactions:form.splitEdit.title', 'Split with your partner')}</strong>{' · '}
+                  {t('transactions:form.splitEdit.note', 'The amount, date and wallet follow the split. Change or cancel it there.')}{' '}
+                  <Link href={SPLITS_HREF} className="font-medium text-primary-700 dark:text-primary-400 underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-primary-500 rounded">
+                    {t('transactions:list.manageSplit', 'Manage split')}
+                  </Link>
+                </span>
+              </p>
             )}
 
             {transferUnlinked && (
@@ -1039,7 +1061,9 @@ export default function EditTransactionPage() {
                 onPassThroughChange={(passThrough) => setFormData(prev => ({ ...prev, passThrough }))}
                 activeLoans={activeLoans}
                 loansAvailable={isPremium}
-                goals={payableGoals(allGoals, formData.goalId)}
+                // A split share may leave its goal but not be paid from another.
+                goals={payableGoals(isSplitRow ? allGoals.filter((g) => g.id === baseline?.goalId) : allGoals, baseline?.goalId, formData.goalId)}
+                splitLocked={isSplitRow}
               />
             )}
 
@@ -1050,7 +1074,7 @@ export default function EditTransactionPage() {
 
             {/* Quiet secondary actions at the end of the form, outside the sticky
                 bar, so a thumb reaching for Update cannot land on Delete. */}
-            {(canDelete && !transferUnlinked) || duplicateHref || canSplitHere || loaded?.peerSplitShareId ? (
+            {(canDelete && !transferUnlinked) || duplicateHref || canSplitHere ? (
               <div className="space-y-1 -my-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="-ml-2 flex flex-wrap items-center gap-1">
@@ -1070,12 +1094,6 @@ export default function EditTransactionPage() {
                     <UsersIcon className="w-4 h-4" aria-hidden="true" />
                     {t('transactions:list.split', 'Split with partner')}
                   </button>
-                )}
-                {loaded?.peerSplitShareId && (
-                  <Link href={SPLITS_HREF} className={SECONDARY_ACTION}>
-                    <UsersIcon className="w-4 h-4" aria-hidden="true" />
-                    {t('transactions:list.manageSplit', 'Manage split')} →
-                  </Link>
                 )}
                 </div>
                 {canDelete && !transferUnlinked && deleteButton('-mr-2')}
