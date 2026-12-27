@@ -845,7 +845,27 @@
     "markAllRead": "Mark all read",
     "new": "new",
     "noNew": "No new notifications.",
-    "unreadCount": "{{label}}, {{count}} unread"
+    "unreadCount": "{{label}}, {{count}} unread",
+    "deposit": {
+      "title": "🏦 A deposit is maturing",
+      "message": "{{name}} ({{amount}}) matures on {{date}}. Move it back to Life or renew it."
+    },
+    "loan": {
+      "title": "💳 A payment is due soon",
+      "message": "{{name}}: {{amount}} due by {{date}}."
+    },
+    "spending": {
+      "title": "📊 Spending above your usual",
+      "message": "You've spent {{spent}} so far this month, {{percent}}% above your recent average of {{average}}."
+    },
+    "achievement": {
+      "title": "🏆 Achievement unlocked",
+      "message": "You earned “{{name}}” (+{{points}} XP)"
+    },
+    "goal": {
+      "title": "🎯 Goal reached",
+      "message": "You completed your goal “{{name}}”!"
+    }
   },
   "portfolio": {
     "heatmapColorToggleHint": "Switch gain/loss colours (TW markets use red for gains)",

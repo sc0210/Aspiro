@@ -95,7 +95,8 @@ function Settle({ deposit, today, onDone }: { deposit: Deposit; today: string; o
   const [renewTo, setRenewTo] = useState(plusMonths(deposit.maturesOn, 12));
 
   const settlement: Record<typeof how, Settlement> = {
-    back: { back: day, interest: Number(interest) || 0 }, renew: { renewTo }, close: { close: true },
+    back: { back: day, interest: Number(interest) || 0 },
+    renew: { renewTo, interest: Number(interest) || 0 }, close: { close: true },
   };
   const save = () => settle.mutate(
     { id: deposit.id, ...settlement[how] },
@@ -118,8 +119,12 @@ function Settle({ deposit, today, onDone }: { deposit: Deposit; today: string; o
       {how === 'close' ? (
         <p className="text-sm text-gray-600 dark:text-gray-300">{t('goals:maturity.closeHint')}</p>
       ) : how === 'renew' ? (
-        <Input type="date" label={t('goals:maturity.renewTo')} value={renewTo} min={deposit.maturesOn}
-          onChange={(e) => setRenewTo(e.target.value)} helpText={t('goals:maturity.renewHint')} />
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Input type="date" label={t('goals:maturity.renewTo')} value={renewTo} min={deposit.maturesOn}
+            onChange={(e) => setRenewTo(e.target.value)} />
+          <Input label={t('goals:maturity.interest', { currency: deposit.currency })} value={interest} onValueChange={setInterest}
+            helpText={t('goals:maturity.renewHint')} />
+        </div>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2">
           <Input type="date" label={t('goals:maturity.backOn')} value={day} min={deposit.transactionDate}

@@ -66,7 +66,7 @@ async def generate_deposit_reminders(session: AsyncSession, *, reference_date: O
             action_url="/goals#deposits",
             related_entity_type="deposit",
             related_entity_id=deposit.id,
-            data={"matures_on": day, "amount": str(deposit.amount), "currency": deposit.currency},
+            data={"name": deposit.description, "matures_on": day, "amount": str(deposit.amount), "currency": deposit.currency},
         ):
             created += 1
     logger.info("Deposit reminders: %d due, created %d notifications", len(due), created)

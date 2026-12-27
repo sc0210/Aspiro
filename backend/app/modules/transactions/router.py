@@ -192,8 +192,8 @@ async def renew_deposit(
     body: DepositRenew,
     current_user: User = Depends(get_current_user),
 ):
-    """Give an open deposit its next maturity day."""
-    await transaction_service.renew_deposit(str(current_user.id), str(group_id), body.matures_on)
+    """Give an open deposit its next maturity day, its interest added to it if any."""
+    await transaction_service.renew_deposit(str(current_user.id), str(group_id), body.matures_on, body.interest)
     return ApiResponse.success_response(data=None, message="Deposit renewed")
 
 

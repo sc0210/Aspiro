@@ -701,7 +701,7 @@
     "interest": "Interest ({{currency}}, optional)",
     "interestHint": "Recorded separately, as Life Wallet income.",
     "renewTo": "New maturity day",
-    "renewHint": "Only the day changes; the amount and goal stay.",
+    "renewHint": "Only if the bank keeps it in the deposit: it is added to the amount. Leave it empty to change just the day.",
     "failed": "Could not update this deposit",
     "close": "Already back",
     "closeHint": "If you already moved it back with an ordinary transfer, this takes it off the list. No money moves.",

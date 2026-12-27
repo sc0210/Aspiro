@@ -708,8 +708,9 @@ class TransactionService {
     await apiClient.post(`/transactions/deposits/${id}/close`, {});
   }
 
-  async renewDeposit(id: string, maturesOn: string): Promise<void> {
-    await apiClient.post(`/transactions/deposits/${id}/renew`, { matures_on: maturesOn });
+  /** Give it its next maturity day; interest the bank kept in it makes it larger. */
+  async renewDeposit(id: string, maturesOn: string, interest: number): Promise<void> {
+    await apiClient.post(`/transactions/deposits/${id}/renew`, { matures_on: maturesOn, interest });
   }
 
   /** Fetch both legs of a wallet transfer as a single editable unit. */

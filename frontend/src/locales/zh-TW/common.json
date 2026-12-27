@@ -845,7 +845,27 @@
     "markAllRead": "全部標為已讀",
     "new": "則新通知",
     "noNew": "沒有新通知。",
-    "unreadCount": "{{label}}，{{count}} 則未讀"
+    "unreadCount": "{{label}}，{{count}} 則未讀",
+    "deposit": {
+      "title": "🏦 定存即將到期",
+      "message": "{{name}}（{{amount}}）{{date}} 到期。可以轉回活存或續存。"
+    },
+    "loan": {
+      "title": "💳 還款日快到了",
+      "message": "{{name}}：{{date}} 前應繳 {{amount}}。"
+    },
+    "spending": {
+      "title": "📊 支出比平常多",
+      "message": "這個月已花 {{spent}}，比近期平均 {{average}} 多 {{percent}}%。"
+    },
+    "achievement": {
+      "title": "🏆 解鎖成就",
+      "message": "你獲得了「{{name}}」（+{{points}} XP）"
+    },
+    "goal": {
+      "title": "🎯 目標達成",
+      "message": "你完成了目標「{{name}}」！"
+    }
   },
   "portfolio": {
     "heatmapColorToggleHint": "切換漲跌顏色（台股以紅色代表上漲）",

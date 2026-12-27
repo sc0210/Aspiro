@@ -52,7 +52,7 @@ test('renewing sends only the next day, a year on', () => {
   fireEvent.click(screen.getByRole('button', { name: /Bank A/ }));
   fireEvent.click(screen.getByRole('button', { name: 'Renew' }));
   fireEvent.click(screen.getAllByRole('button', { name: 'Renew' }).at(-1)!);
-  expect(mutate.mock.calls[0][0]).toEqual({ id: 'd', renewTo: '2028-01-05' });
+  expect(mutate.mock.calls[0][0]).toEqual({ id: 'd', renewTo: '2028-01-05', interest: 0 });
 });
 
 test('one already moved back by hand is only taken off the list', () => {

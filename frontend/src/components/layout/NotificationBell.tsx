@@ -10,6 +10,7 @@ import {
 } from '@/hooks/api-hooks';
 import { useAppMode } from '@/hooks/useAppMode';
 import { apiClient } from '@/lib/api-client';
+import { notificationText, relativeTime } from '@/lib/notificationText';
 import { useQuery } from '@tanstack/react-query';
 
 interface NotifData {
@@ -21,6 +22,8 @@ interface NotifData {
   is_read: boolean;
   is_actionable?: boolean;
   action_url?: string;
+  related_entity_type?: string | null;
+  data?: Record<string, unknown> | null;
   created_at: string;
 }
 
@@ -68,20 +71,6 @@ const DEMO_NOTIFICATIONS: NotifData[] = [
 // Helpers
 // ---------------------------------------------------------------------------
 
-function relativeTime(date: Date | string): string {
-  const d = typeof date === 'string' ? new Date(date) : date;
-  const diffMs = Date.now() - d.getTime();
-  const mins = Math.floor(diffMs / 60000);
-  const hours = Math.floor(mins / 60);
-  const days = Math.floor(hours / 24);
-  if (mins < 1) return 'just now';
-  if (mins < 60) return `${mins}m ago`;
-  if (hours < 24) return `${hours}h ago`;
-  if (days === 1) return 'yesterday';
-  if (days < 7) return `${days}d ago`;
-  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-}
-
 interface TypeStyle {
   bg: string;
   color: string;
@@ -103,6 +92,8 @@ const DEFAULT_STYLE: TypeStyle = { bg: 'bg-gray-100 dark:bg-gray-700', color: 't
 
 function NotifItem({ n, onRead }: { n: NotifData; onRead: (id: string) => void }) {
   const router = useRouter();
+  const { t, i18n } = useTranslation('common');
+  const { title, message } = notificationText(n, t);
   const style = TYPE_STYLES[n.type] ?? DEFAULT_STYLE;
 
   function handleClick() {
@@ -127,13 +118,13 @@ function NotifItem({ n, onRead }: { n: NotifData; onRead: (id: string) => void }
       </span>
       <span className="min-w-0 flex-1">
         <span className={cn('block text-sm font-medium', !n.is_read ? 'text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300')}>
-          {n.title}
+          {title}
         </span>
         <span className="mt-0.5 block text-xs text-gray-500 dark:text-gray-400 line-clamp-2">
-          {n.message}
+          {message}
         </span>
         <span className="mt-1 block text-xs text-gray-500 dark:text-gray-400">
-          {relativeTime(n.created_at)}
+          {relativeTime(n.created_at, i18n.language)}
         </span>
       </span>
     </button>

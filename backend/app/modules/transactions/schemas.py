@@ -675,4 +675,7 @@ class DepositReturn(BaseModel):
 
 
 class DepositRenew(BaseModel):
+    """The next maturity day, and the interest the bank kept in the deposit."""
+
     matures_on: date
+    interest: Decimal = Field(Decimal("0"), ge=0, le=Decimal("9999999999"), decimal_places=2)

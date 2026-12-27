@@ -46,6 +46,8 @@ logger = logging.getLogger(__name__)
 
 # reference_id of the rows that brought a deposit back: "deposit:<its transfer>:<its maturity day>".
 DEPOSIT_REFERENCE = "deposit:"
+# What create_transfer calls a deposit the user did not name.
+DEPOSIT_DESCRIPTION = "Transfer to Emergency Wallet"
 
 # The catch-all an unknown category_name resolves to, per type. Both are in the
 # fresh-install seed (scripts/seed/categories.sql); "Others" matches the LINE bot's.
@@ -281,6 +283,8 @@ class TransactionService:
         matures_on: Optional[str] = None,
         returning: Optional[List[Transaction]] = None,
         interest: Decimal = Decimal("0"),
+        sets_aside: Decimal = Decimal("0"),
+        commit: bool = True,
     ) -> Dict[str, Any]:
         """
         Create a wallet-to-wallet transfer (atomic operation).
@@ -303,6 +307,8 @@ class TransactionService:
             matures_on: The day a fixed deposit matures (transactions/deposits.py)
             returning, interest: The deposit's rows this transfer brings back, and
                 what it earned; settled in the same commit (return_deposit)
+            sets_aside: The part of a goal's deposit that is new money for it, whatever
+                it has reserved already (interest a renewed deposit kept)
 
         Returns:
             Dict with created transactions/holdings
@@ -448,7 +454,7 @@ class TransactionService:
             logger.debug(f"✅ Flushed destination transaction: {dest_transaction.id}")
 
             if goal is not None:
-                await self._follow_transfer(source_transaction, user_id, goal)
+                await self._follow_transfer(source_transaction, user_id, goal, sets_aside=sets_aside)
 
             for row in returning or []:
                 row.matures_on = None
@@ -473,8 +479,9 @@ class TransactionService:
                 }, user_id)
 
             # Single commit covers every row — atomicity guaranteed
-            await self.transaction_repo.db.commit()
-            logger.debug(f"✅ Transfer committed atomically: {len(created_items)} items")
+            if commit:
+                await self.transaction_repo.db.commit()
+            logger.debug(f"✅ Transfer written atomically: {len(created_items)} items")
 
             return {
                 "success": True,
@@ -536,27 +543,55 @@ class TransactionService:
             raise ValidationException("This deposit is not open; it may have come back already")
         return rows
 
-    async def return_deposit(self, user_id: str, group_id: str, day: date, interest: Decimal) -> Dict[str, Any]:
-        """A matured deposit back to Life, to the goal it was for, and its interest as income."""
+    async def return_deposit(
+        self, user_id: str, group_id: str, day: date, interest: Decimal, commit: bool = True,
+    ) -> Transaction:
+        """A matured deposit back to Life, to the goal it was for, and its interest as income.
+
+        Returns the row that placed it.
+        """
         await self._goals.transfer_goal(uuid.UUID(str(user_id)), None)  # goals before rows
         rows = await self._open_deposit(user_id, group_id)
         placed = rows[0]
         if day < placed.transaction_date:
             raise ValidationException("A deposit cannot come back before it was made")
         # Its own words, not the default ones: those say which way the money went.
-        named = placed.description != "Transfer to Emergency Wallet"
-        return await self.create_transfer(
+        named = placed.description != DEPOSIT_DESCRIPTION
+        await self.create_transfer(
             user_id=user_id, from_wallet=TransactionWalletType.EMERGENCY.value,
             to_wallet=TransactionWalletType.LIFE.value, amount=placed.amount, currency=placed.currency,
             transaction_date=day, notes=placed.description if named else None,
             goal_id=str(placed.goal_id) if placed.goal_id else None, returning=rows, interest=interest,
+            commit=commit,
         )
+        return placed
 
-    async def renew_deposit(self, user_id: str, group_id: str, matures_on: date) -> None:
-        """The bank kept it for another term: only the maturity day changes."""
+    async def renew_deposit(
+        self, user_id: str, group_id: str, matures_on: date, interest: Decimal = Decimal("0"),
+    ) -> None:
+        """The bank kept it for another term.
+
+        Without interest only the maturity day changes. With it the deposit grew,
+        so it comes back and goes in again larger, in one commit: the old one keeps
+        the amount it had while it ran, and the interest shows as income.
+        """
+        if interest > 0:
+            await self._goals.transfer_goal(uuid.UUID(str(user_id)), None)  # goals before rows
         rows = await self._open_deposit(user_id, group_id)
         if matures_on <= rows[0].matures_on:
             raise ValidationException("A renewed deposit matures later than before")
+        if interest > 0:
+            day = min(rows[0].matures_on, business_today())
+            placed = await self.return_deposit(user_id, group_id, day, interest, commit=False)
+            await self.create_transfer(
+                user_id=user_id, from_wallet=TransactionWalletType.LIFE.value,
+                to_wallet=TransactionWalletType.EMERGENCY.value, amount=placed.amount + interest,
+                currency=placed.currency, transaction_date=day,
+                notes=placed.description if placed.description != DEPOSIT_DESCRIPTION else None,
+                goal_id=str(placed.goal_id) if placed.goal_id else None, matures_on=matures_on.isoformat(),
+                sets_aside=interest,
+            )
+            return
         for row in rows:
             row.matures_on = matures_on
         await self.transaction_repo.db.commit()
@@ -573,7 +608,10 @@ class TransactionService:
 
         return GoalService(self.transaction_repo.db)
 
-    async def _follow_transfer(self, expense_leg, user_id: str, goal_id, was_goal_id=None, deleted: bool = False) -> None:
+    async def _follow_transfer(
+        self, expense_leg, user_id: str, goal_id, was_goal_id=None, deleted: bool = False,
+        sets_aside: Decimal = Decimal("0"),
+    ) -> None:
         """Settle the goals a transfer names or named, after its rows are written."""
         wallet = getattr(expense_leg.wallet_type, "value", expense_leg.wallet_type)
         await self._goals.follow_transfer(
@@ -582,6 +620,8 @@ class TransactionService:
                 TransactionType.EXPENSE, expense_leg.amount, expense_leg.currency)).quantize(Decimal("0.01")),
             day=expense_leg.transaction_date,
             into_emergency=not deleted and wallet == TransactionWalletType.LIFE.value,
+            sets_aside=(await self._goal_spend_twd(
+                TransactionType.EXPENSE, sets_aside, expense_leg.currency)).quantize(Decimal("0.01")),
         )
 
     async def update_transfer(

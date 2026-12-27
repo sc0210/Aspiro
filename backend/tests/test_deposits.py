@@ -140,3 +140,21 @@ def test_one_moved_back_by_hand_is_closed_without_moving_money(books):  # noqa: 
     _ok(api.post(f"{T}/deposits/{deposit}/close"))
     assert _open(api) == [] and books.wallets() == before
     assert api.post(f"{T}/deposits/{deposit}/close").status_code == 422
+
+
+def test_renewing_with_interest_makes_the_deposit_and_its_goal_grow(books):  # noqa: F811
+    api, goal = books.api, books.goal_id  # noqa: F811
+    deposit = _deposit(api, 20000, goal, matures="2026-02-05")
+    free = books.cash()[1]
+    renew = f"{T}/deposits/{deposit}/renew"
+    _ok(api.post(renew, json={"matures_on": "2027-02-05", "interest": "350"}))
+    [(second, day)] = _open(api)
+    assert second != deposit and day == "2027-02-05"
+    assert books.wallets() == (D(180000), D(0), D(20350)) and books.cash()[1] == free
+    assert _state(books) == (int(free), 10000, 20350, 30350)  # the interest is the goal's
+    placed = _ok(api.get(f"{T}/transfer/{second}"))
+    assert placed["transaction_date"] == "2026-02-05"        # the day the old one matured
+    assert api.post(renew, json={"matures_on": "2028-02-05", "interest": 1}).status_code == 422
+    # A refusal half way leaves nothing behind.
+    assert api.post(f"{T}/deposits/{second}/renew", json={"matures_on": "2026-02-05", "interest": 1}).status_code == 422
+    assert _open(api) == [(second, day)] and books.wallets() == (D(180000), D(0), D(20350))
