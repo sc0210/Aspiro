@@ -26,6 +26,12 @@ describe('readPrefill — what a link may start the add form with', () => {
     expect(p).toEqual({ type: 'income' });
   });
 
+  it('takes what the cash check suggests: a buy never paid for, or an adjustment outside own spending', () => {
+    expect(read('type=expense&category=Investment%20Purchase')).toEqual({ type: 'expense', category: 'Investment Purchase' });
+    expect(read('type=income&category=Investment%20Purchase')).toEqual({ type: 'income' });
+    expect(read('type=income&passThrough=1')).toEqual({ type: 'income', passThrough: true });
+  });
+
   it('never links a loan: paying one down stays an explicit choice', () => {
     expect(read('type=expense&category=Loan%20Payment&loanId=L1')).toEqual({ type: 'expense', category: 'Loan Payment' });
   });

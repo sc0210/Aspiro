@@ -24,7 +24,7 @@ export const RETURN_TO_PARAM = 'returnTo';
 /** Where an edit lands when it has nothing better to go on. */
 const TRANSACTIONS_LIST = '/transactions';
 /** The pages that open an entry for editing and may be returned to. */
-const RETURN_PATHS = [TRANSACTIONS_LIST, '/goals'];
+const RETURN_PATHS = [TRANSACTIONS_LIST, '/goals', '/transactions/reconcile'];
 
 /**
  * A `returnTo` is a user-supplied string that becomes a navigation, so it is checked

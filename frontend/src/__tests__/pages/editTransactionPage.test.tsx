@@ -560,9 +560,12 @@ describe('EditTransactionPage — delete and duplicate', () => {
     expect(screen.queryByRole('button', { name: /Delete transaction/ })).not.toBeInTheDocument();
   });
 
-  it('offers no delete on an investment purchase', async () => {
-    await renderAndLoad(investTx);
+  it('offers no delete on a purchase linked to a holding, but does on an older one with none (it may be a double entry)', async () => {
+    await renderAndLoad({ ...investTx, holdingId: 'holding-1' });
     expect(screen.queryByRole('button', { name: /Delete transaction/ })).not.toBeInTheDocument();
+    cleanup();
+    await renderAndLoad(investTx);
+    expect(screen.getByRole('button', { name: /Delete transaction/ })).toBeInTheDocument();
   });
 
   it('puts the delete in the unlinked-transfer notice, the way out it names', async () => {

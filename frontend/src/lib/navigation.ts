@@ -34,6 +34,7 @@ import {
   HomeModernIcon,
   ArrowTrendingUpIcon,
   CalendarDaysIcon,
+  ClipboardDocumentCheckIcon,
   ScaleIcon,
   PresentationChartLineIcon,
   TableCellsIcon,
@@ -241,6 +242,11 @@ const SUBPAGES: Array<NavItem & { parentHref: string }> = [
     nameKey: 'navigation.bills', href: '/transactions/recurring', parentHref: '/transactions',
     icon: CalendarDaysIcon, iconSolid: CalendarDaysIcon,
     keywords: ['bill', 'recurring', 'subscription', 'reminder', '帳單', '定期', '訂閱', '提醒'],
+  },
+  {
+    nameKey: 'navigation.cashCheck', href: '/transactions/reconcile', parentHref: '/transactions',
+    icon: ClipboardDocumentCheckIcon, iconSolid: ClipboardDocumentCheckIcon,
+    keywords: ['reconcile', 'balance', 'bank', 'duplicate', '對帳', '餘額', '銀行', '重複'],
   },
 ];
 

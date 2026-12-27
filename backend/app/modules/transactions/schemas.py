@@ -464,6 +464,39 @@ class LoggingStreakResponse(BaseModel):
     logged_today: bool
 
 
+class CashCheckEntry(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    day: date
+    type: str
+    amount: float
+    description: str
+
+
+class CashCheckUnpaidBuy(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    holding_id: str
+    symbol: str
+    day: date
+    cost: float
+    description: str
+
+
+class CashCheckResponse(BaseModel):
+    """Cash on the books (TWD) and what may explain a gap; see cash_check.py."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    life: float
+    emergency: float
+    held: float
+    repeated: List[tuple[CashCheckEntry, CashCheckEntry]]
+    unpaid_buys: List[CashCheckUnpaidBuy]
+    exact: List[CashCheckEntry]
+
+
 class BulkTransactionCreate(BaseModel):
     """Schema for bulk transaction creation"""
 

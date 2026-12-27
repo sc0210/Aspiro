@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { useTranslation } from 'react-i18next';
-import { CameraIcon, PlusIcon, CalendarDaysIcon, ChevronLeftIcon, ChevronRightIcon, XMarkIcon } from '@heroicons/react/24/outline';
+import { CameraIcon, PlusIcon, CalendarDaysIcon, ClipboardDocumentCheckIcon, ChevronLeftIcon, ChevronRightIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { BiggerScreenHint } from '@/components/dashboard/BiggerScreenHint';
@@ -256,6 +256,10 @@ export function MobileTransactions() {
                             <Link href="/transactions/recurring" aria-label={t('transactions:bills.link', 'Bills')}
                                 className="grid place-items-center w-11 h-11 rounded-full bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400">
                                 <CalendarDaysIcon className="w-5 h-5" />
+                            </Link>
+                            <Link href="/transactions/reconcile" aria-label={t('transactions:cashCheck.link')}
+                                className="grid place-items-center w-11 h-11 rounded-full bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400">
+                                <ClipboardDocumentCheckIcon className="w-5 h-5" />
                             </Link>
                             {/* The phone is where a receipt gets photographed; the desktop toolbar was its only link. */}
                             <Link href="/transactions/scan" aria-label={t('transactions:scan.title', 'Scan Receipt')}
