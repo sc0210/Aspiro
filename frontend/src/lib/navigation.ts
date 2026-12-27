@@ -33,6 +33,7 @@ import {
   SparklesIcon,
   HomeModernIcon,
   ArrowTrendingUpIcon,
+  CalculatorIcon,
   CalendarDaysIcon,
   ClipboardDocumentCheckIcon,
   ScaleIcon,
@@ -51,6 +52,7 @@ import {
   SparklesIcon as SparklesIconSolid,
   HomeModernIcon as HomeModernIconSolid,
   ArrowTrendingUpIcon as ArrowTrendingUpIconSolid,
+  CalculatorIcon as CalculatorIconSolid,
   CalendarDaysIcon as CalendarDaysIconSolid,
 } from '@heroicons/react/24/solid';
 
@@ -85,8 +87,8 @@ const DASHBOARD: NavItem = {
 };
 
 // The pages most readers open every week. Each is a standalone row at the top,
-// never behind a heading, so a first look shows these and little else. /review
-// is the one without a mobile tab: the bar holds four and More, and a monthly
+// never behind a heading, so a first look shows these and little else. /budget and
+// /review have no mobile tab: the bar holds four and More, and a monthly
 // page is the one that can afford the extra tap.
 const TRANSACTIONS: NavItem = {
   nameKey: 'navigation.transactions', href: '/transactions',
@@ -115,7 +117,13 @@ const REVIEW: NavItem = {
   keywords: ['month', 'recap', 'monthly', 'report', '回顧', '月報', '本月', '報表'],
 };
 
-const CORE: NavItem[] = [DASHBOARD, TRANSACTIONS, PORTFOLIO, GOALS, REVIEW];
+const BUDGET: NavItem = {
+  nameKey: 'navigation.budget', href: '/budget',
+  icon: CalculatorIcon, iconSolid: CalculatorIconSolid,
+  keywords: ['plan', 'limit', 'monthly', '預算', '規劃', '本月還能花'],
+};
+
+const CORE: NavItem[] = [DASHBOARD, TRANSACTIONS, PORTFOLIO, GOALS, BUDGET, REVIEW];
 
 // Money that involves other people or debt. Useful once you have it, noise
 // before, so it sits behind a heading that stays shut until you are inside it.

@@ -1,0 +1,169 @@
+"""The plan against the ledger.
+
+Every living cost counts once: a row goes to the first line that follows it, one-off
+plans before monthly limits, a tag before a detail, a detail before a whole category.
+So a wedding deposit does not eat the month's "Others", and Healthcare leaves alone
+what Healthcare · Fitness already took. What no line follows is ``other``.
+
+Investments are apart: buying a holding is not spending, and it is planned from
+savings rather than from the month's income.
+"""
+
+from calendar import monthrange
+from collections import defaultdict
+from datetime import date
+from decimal import Decimal
+from statistics import median
+from typing import Dict, Iterable, List, Optional
+from uuid import UUID
+
+from dateutil.relativedelta import relativedelta
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.exceptions import NotFoundException, ValidationException
+from app.modules.transactions.models import TransactionType
+from app.modules.transactions.repositories import TransactionRepository
+from app.utils.datetime_helpers import business_today
+from app.utils.fx_sql import to_twd, twd_rates_for
+
+from .models import Budget, BudgetKind
+from .repositories import BudgetRepository
+from .schemas import BudgetLine, BudgetOverview, BudgetWrite
+
+ZERO = Decimal("0")
+# Finished months a usual month is read from.
+USUAL_MONTHS = 6
+MAX_LINES = 50
+
+
+def _same(a: Optional[str], b: Optional[str]) -> bool:
+    return (a or "").strip().lower() == (b or "").strip().lower()
+
+
+def line_for(row, lines: List[Budget]) -> Optional[Budget]:
+    """The one line a living cost counts against, or None."""
+    tags = {str(tag).strip().lstrip("#").lower() for tag in (row.tags or [])}
+
+    def rank(line: Budget) -> Optional[int]:
+        if line.tag:
+            if line.tag.lower() not in tags:
+                return None
+            return 0 if line.kind == BudgetKind.TOTAL.value else 1
+        if not _same(line.category, row.category):
+            return None
+        if not line.subcategory:
+            return 3
+        return 2 if _same(line.subcategory, row.subcategory) else None
+
+    ranked = [(r, i) for i, line in enumerate(lines) if (r := rank(line)) is not None]
+    return lines[min(ranked)[1]] if ranked else None
+
+
+def usual(by_month: Dict[date, Decimal], months: List[date]) -> Decimal:
+    """The median month, a month with nothing counted as 0: a one-off bill sets no level."""
+    return Decimal(str(median([by_month.get(m, ZERO) for m in months]))) if months else ZERO
+
+
+class BudgetService:
+    def __init__(self, db: AsyncSession):
+        self.db = db
+        self.repo = BudgetRepository(db)
+
+    async def save(self, user_id: UUID, data: BudgetWrite, budget_id: Optional[UUID] = None) -> Budget:
+        lines = await self.repo.for_user(user_id)
+        budget = next((line for line in lines if line.id == budget_id), None)
+        if budget_id is not None and budget is None:
+            raise NotFoundException("Budget")
+        if budget is not None and budget.kind != data.kind:
+            raise ValidationException("A budget keeps its kind. Delete it and add a new one.")
+        if data.kind in (BudgetKind.INCOME.value, BudgetKind.INVEST.value):
+            # One each: saving it again changes it.
+            budget = budget or next((line for line in lines if line.kind == data.kind), None)
+        else:
+            for line in lines:
+                if line is budget or line.kind in (BudgetKind.INCOME.value, BudgetKind.INVEST.value):
+                    continue
+                if (_same(line.tag, data.tag) and _same(line.category, data.category)
+                        and _same(line.subcategory, data.subcategory)):
+                    raise ValidationException(f"“{line.name}” already follows the same spending.")
+        if budget is None:
+            if len(lines) >= MAX_LINES:
+                raise ValidationException(f"A plan holds up to {MAX_LINES} lines.")
+            budget = Budget(user_id=user_id)
+            self.db.add(budget)
+        for field, value in data.model_dump().items():
+            setattr(budget, field, Decimal(str(value)) if field == "amount" else value)
+        await self.db.commit()
+        await self.db.refresh(budget)
+        return budget
+
+    async def delete(self, user_id: UUID, budget_id: UUID) -> None:
+        budget = await self.repo.owned(user_id, budget_id)
+        if budget is None:
+            raise NotFoundException("Budget")
+        await self.db.delete(budget)
+        await self.db.commit()
+
+    async def overview(self, user_id: UUID, today: Optional[date] = None) -> BudgetOverview:
+        today = today or business_today()
+        this = today.replace(day=1)
+        end = today.replace(day=monthrange(today.year, today.month)[1])
+        plan = await self.repo.for_user(user_id)
+        fixed = {line.kind: line for line in plan
+                 if line.kind in (BudgetKind.INCOME.value, BudgetKind.INVEST.value)}
+        lines = [line for line in plan if line.kind not in fixed]
+
+        first = await self.repo.first_day(user_id)
+        # The month the ledger starts in is partial, so it is left out.
+        months = [m for n in range(1, USUAL_MONTHS + 1)
+                  if first and (m := this - relativedelta(months=n)) > first.replace(day=1)]
+        start = months[-1] if months else this
+        living = await self.repo.living(
+            user_id, start, end, tagged_before=any(line.kind == BudgetKind.TOTAL.value for line in lines))
+        income = await self.repo.income(user_id, start, this - relativedelta(days=1)) if months else []
+        investing = await self.repo.investing(user_id, this, end)
+        rates = await twd_rates_for(self.db, {row.currency for row in [*living, *income, *investing]})
+
+        def twd(row) -> Decimal:
+            return Decimal(str(to_twd(row.amount, row.currency, rates)))
+
+        def monthly(rows: Iterable) -> Dict[date, Decimal]:
+            sums: Dict[date, Decimal] = defaultdict(lambda: ZERO)
+            for row in rows:
+                sums[row.day.replace(day=1)] += twd(row)
+            return sums
+
+        spent: Dict[UUID, Decimal] = defaultdict(lambda: ZERO)
+        unfollowed, by_category = [], defaultdict(list)
+        for row in living:
+            line = line_for(row, lines)
+            whole = line is not None and line.kind == BudgetKind.TOTAL.value
+            if line is not None and (whole or row.day >= this):
+                spent[line.id] += twd(row)
+            if row.day < start or whole:
+                continue
+            if line is None or not (line.tag or line.subcategory):
+                # What a limit on the whole category would have to cover.
+                by_category[row.category or "Others"].append(row)
+            if line is None:
+                unfollowed.append(row)
+        other = monthly(unfollowed)
+
+        balances = await TransactionRepository(self.db).cash_balances_twd(user_id)
+        return BudgetOverview(
+            month=this.strftime("%Y-%m"),
+            cash=float(sum(balances.values(), ZERO)),
+            income=getattr(fixed.get(BudgetKind.INCOME.value), "amount", None),
+            income_id=getattr(fixed.get(BudgetKind.INCOME.value), "id", None),
+            typical_income=float(usual(monthly(income), months)),
+            invest=getattr(fixed.get(BudgetKind.INVEST.value), "amount", None),
+            invest_id=getattr(fixed.get(BudgetKind.INVEST.value), "id", None),
+            # The bridge books a buy as an expense and a sale as an income.
+            invested=float(sum((twd(r) if r.type == TransactionType.EXPENSE else -twd(r) for r in investing), ZERO)),
+            lines=[BudgetLine.model_validate(line).model_copy(update={"spent": float(spent[line.id])})
+                   for line in lines],
+            other_spent=float(other.get(this, ZERO)),
+            typical_other=float(usual(other, months)),
+            typical={name: float(level) for name, rows in by_category.items()
+                     if (level := usual(monthly(rows), months)) > 0},
+        )

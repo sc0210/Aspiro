@@ -44,7 +44,7 @@ describe('navigation structure', () => {
         // not sit among the rows a first look shows.
         const sections = getNavigationSections(as(false));
         const standalone = sections.filter((s) => !s.titleKey).flatMap((s) => s.items.map((i) => i.href));
-        expect(standalone).toEqual(['/dashboard', '/transactions', '/portfolio', '/goals', '/review']);
+        expect(standalone).toEqual(['/dashboard', '/transactions', '/portfolio', '/goals', '/budget', '/review']);
         expect(sections.findIndex((s) => s.titleKey)).toBe(standalone.length);
     });
 
@@ -89,7 +89,7 @@ describe('navigation structure', () => {
 
     it('shows a free account the everyday pages and Achievements, and no premium page', () => {
         const free = getNavigationItems(as(false, ALL_FEATURES, false)).map((i) => i.href);
-        expect(free).toEqual(['/dashboard', '/transactions', '/portfolio', '/goals', '/review', '/achievements']);
+        expect(free).toEqual(['/dashboard', '/transactions', '/portfolio', '/goals', '/budget', '/review', '/achievements']);
 
         const premium = getNavigationItems(as(false)).map((i) => i.href);
         expect(premium.filter((href) => !free.includes(href)).sort())
@@ -98,7 +98,7 @@ describe('navigation structure', () => {
 
     it('keeps premium pages out of a free account\'s More sheet', () => {
         expect(getSecondaryNavItems({ features: ALL_FEATURES, isPremium: false }).map((i) => i.href))
-            .toEqual(['/review', '/achievements']);
+            .toEqual(['/budget', '/review', '/achievements']);
     });
 
     it('keeps add-on and premium pages out of the tabs, which are not filtered', () => {

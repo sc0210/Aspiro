@@ -53,6 +53,7 @@ def import_all_models() -> None:
     if the running app sees it.)
     """
     from app.modules.admin.models import AdminUser  # noqa: F401
+    from app.modules.budgets.models import Budget  # noqa: F401
     from app.modules.goals.models import Goal  # noqa: F401
     from app.modules.line_bot.models import LineGroup  # noqa: F401
     from app.modules.loans.models import DebtAccount  # noqa: F401

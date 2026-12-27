@@ -97,6 +97,7 @@ EXPENSE_KEYWORDS: dict[str, tuple[str, ...]] = {
         "麻辣燙", "臭豆腐", "雞排", "珍奶",
         "麥當勞", "肯德基", "摩斯", "星巴克", "路易莎", "85度c", "50嵐", "清心",
         "7-11", "711", "全家", "萊爾富", "ok超商", "超商", "便利商店",
+        "健身餐",  # outranks Fitness 健身
         "foodpanda", "ubereats", "uber eats", "breakfast", "lunch", "dinner", "brunch",
         "coffee", "cafe", "cafeteria", "tea", "restaurant", "steak", "steakhouse", "snack", "meal", "lunchbox",
     ),
@@ -151,6 +152,9 @@ SUBCATEGORY_KEYWORDS: dict[str, dict[str, tuple[str, ...]]] = {
         "Activities": ("門票", "套票", "行程", "潛水"),
         "Souvenirs": ("伴手禮", "紀念品", "souvenir"),
     },
+    "Healthcare": {
+        "Fitness": ("健身", "健身房", "健身課", "教練課", "重訓", "瑜伽課", "瑜珈課", "gym", "fitness"),
+    },
 }
 
 
@@ -158,7 +162,7 @@ SUBCATEGORY_KEYWORDS: dict[str, dict[str, tuple[str, ...]]] = {
 for _category, _details in SUBCATEGORY_KEYWORDS.items():
     # Transport keeps its own longer forms (汽車保養 beats skincare 保養). A tie goes to
     # the category listed first, so 演唱會門票 stays Entertainment, not Travel.
-    if _category in ("Shopping", "Travel"):
+    if _category in ("Shopping", "Travel", "Healthcare"):
         EXPENSE_KEYWORDS[_category] += tuple(w for words in _details.values() for w in words)
 
 

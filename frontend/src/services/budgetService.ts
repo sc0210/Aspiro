@@ -1,0 +1,61 @@
+import { apiClient } from '@/lib/api-client';
+
+/**
+ * income: what a month brings in. invest: what goes into investments a month, from savings.
+ * month: a monthly limit. total: one large plan (a wedding), followed by its tag.
+ */
+export type BudgetKind = 'income' | 'invest' | 'month' | 'total';
+
+export interface BudgetLine {
+  id: string;
+  kind: 'month' | 'total';
+  name: string;
+  amount: number;
+  category: string | null;
+  subcategory: string | null;
+  tag: string | null;
+  /** Kept when money is short. */
+  is_priority: boolean;
+  /** This month's; for a total, everything so far. */
+  spent: number;
+}
+
+/** This month against the plan, in TWD (backend budgets/service.py). */
+export interface BudgetOverview {
+  month: string;
+  cash: number;
+  /** The user's own figure, or null: a usual month's stands in. */
+  income: number | null;
+  income_id: string | null;
+  typical_income: number;
+  invest: number | null;
+  invest_id: string | null;
+  /** Put into holdings this month, less what sales brought back. */
+  invested: number;
+  lines: BudgetLine[];
+  /** Living costs no line follows. */
+  other_spent: number;
+  typical_other: number;
+  /** A usual month per category. */
+  typical: Record<string, number>;
+}
+
+export interface BudgetWrite {
+  kind: BudgetKind;
+  name?: string;
+  amount: number;
+  category?: string | null;
+  subcategory?: string | null;
+  tag?: string | null;
+  is_priority?: boolean;
+}
+
+export const budgetService = {
+  async overview(): Promise<BudgetOverview> {
+    const res = await apiClient.get<BudgetOverview>('/budgets/');
+    if (!res.data) throw new Error('No budget in the response');
+    return res.data;
+  },
+  save: (body: BudgetWrite, id?: string) => (id ? apiClient.put(`/budgets/${id}`, body) : apiClient.post('/budgets/', body)),
+  remove: (id: string) => apiClient.delete(`/budgets/${id}`),
+};

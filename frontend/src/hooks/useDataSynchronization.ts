@@ -31,6 +31,8 @@ export const QUERY_KEYS = {
   LIFE_CASH: 'life-cash',
   // The books against the user's own accounts, and the entries that may be wrong.
   CASH_CHECK: 'cash-check',
+  // The spending plan: what each line has used is read off the ledger.
+  BUDGET: 'budget',
 
 
   // Derived from transactions — these read the same ledger the wallets do, so
@@ -162,6 +164,7 @@ const LEDGER_DERIVED: readonly QueryKeyValue[] = [
   QUERY_KEYS.GOALS,
   QUERY_KEYS.LIFE_CASH,
   QUERY_KEYS.CASH_CHECK,
+  QUERY_KEYS.BUDGET,
 ];
 
 /**

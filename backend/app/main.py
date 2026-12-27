@@ -35,6 +35,7 @@ from app.middleware.rate_limit import setup_rate_limiting
 from app.modules.admin.router import router as admin_router
 from app.modules.admin.init_admin import init_admin_users
 from app.modules.auth.router import router as auth_router
+from app.modules.budgets.router import router as budgets_router
 from app.modules.dashboard.router import router as dashboard_router
 from app.modules.goals.router import router as goals_router
 from app.modules.notifications.router import router as notifications_router
@@ -260,6 +261,7 @@ def create_app() -> FastAPI:
         dashboard_router, prefix=f"{api_prefix}/dashboard", tags=["Dashboard"]
     )
     app.include_router(goals_router, prefix=f"{api_prefix}/goals", tags=["Goals"])
+    app.include_router(budgets_router, prefix=f"{api_prefix}/budgets", tags=["Budgets"])
     app.include_router(
         portfolio_router, prefix=f"{api_prefix}/portfolio", tags=["Portfolio"]
     )

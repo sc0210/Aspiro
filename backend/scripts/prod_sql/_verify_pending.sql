@@ -298,3 +298,6 @@ FROM historical_prices
 WHERE (symbol IN ('BTC-USD', 'ETH-USD', 'SOL-USD', 'BNB-USD', 'XRP-USD', 'ADA-USD',
                   'DOGE-USD', 'DOT-USD', 'AVAX-USD', 'MATIC-USD', 'LTC-USD') AND market <> 'CRYPTO')
    OR (symbol = '^TWII' AND market <> 'TW-INDEX');
+-- 2026_12_27_budgets: expect 'present'.
+SELECT 'budgets table' AS what,
+       CASE WHEN to_regclass('budgets') IS NULL THEN 'missing' ELSE 'present' END AS value;
