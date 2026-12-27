@@ -457,6 +457,17 @@ class TestMonthsRemainingByTerm:
             Decimal("2760000"), Decimal("4.88"), Decimal("38000")
         ) == 87
 
+    @pytest.mark.parametrize(
+        "balance, months",
+        [("300", 1), ("1000", 1), ("1001", 2), ("1400", 2), ("1600", 2), ("3000", 3)],
+    )
+    def test_interest_free_estimate_counts_the_part_payment_that_clears_it(
+        self, balance, months
+    ):
+        # Rounding to nearest dropped a last instalment under half the payment,
+        # so a loan with 300 still owed at 1,000/mo read 0 months.
+        assert _months_remaining(Decimal(balance), Decimal("0"), Decimal("1000")) == months
+
 
 class TestUpdatePaymentOverpayment:
     """Raising a payment past what is left was clamped to 0; lowering it again then

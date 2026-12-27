@@ -10,7 +10,7 @@ Key responsibilities:
 import uuid
 import logging
 from datetime import date, datetime, timezone
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import Decimal, ROUND_CEILING, ROUND_HALF_UP
 from typing import List, Optional
 from calendar import monthrange
 
@@ -61,8 +61,9 @@ def _months_remaining(balance: Decimal, annual_pct: Decimal, monthly_payment: De
     if r == 0:
         if monthly_payment <= 0:
             return None
-        months = int((balance / monthly_payment).to_integral_value(ROUND_HALF_UP))
-        return months
+        # Up, not to nearest: the part payment that clears the loan is a month too,
+        # as it is in the loop below.
+        return int((balance / monthly_payment).to_integral_value(ROUND_CEILING))
     # Monthly interest exceeds payment → loan will never pay off
     if r * balance >= monthly_payment:
         return None
