@@ -41,6 +41,7 @@ const PEER: [key: string, sentence: RegExp, parts: string[]][] = [
   ['changeDeclined', /^(.+?) declined your change to "(.+)"\.$/, ['name', 'bill']],
   ['cancelAccepted', /^(.+?) accepted your request to cancel "(.+)"\.$/, ['name', 'bill']],
   ['cancelDeclined', /^(.+?) declined your request to cancel "(.+)"\.$/, ['name', 'bill']],
+  ['splitLeftGoal', /^"(.+)" is no longer paid from its goal/, ['bill']],
   ['repaidRecorded', /^(.+?) recorded that you paid back (.+)\.$/, ['name', 'amount']],
   ['repaidClaimed', /^(.+?) says they paid you back (.+?)\. Confirm/, ['name', 'amount']],
   ['repaidConfirmed', /^(.+?) confirmed your repayment of (.+)\.$/, ['name', 'amount']],
@@ -84,7 +85,9 @@ export function notificationText(n: Notice, t: TFunction): { title: string; mess
       });
     case 'achievement':
       if (!quoted) break;
-      return say('achievement', { name: quoted, points: text('points') });
+      return say('achievement', {
+        name: t(`goals:achievements.catalogue.${text('achievement_type').toLowerCase()}.title`, { defaultValue: quoted }), points: text('points'),
+      });
     case 'goal':
       if (!quoted || !n.title.includes('Goal reached')) break;
       return say('goal', { name: quoted });

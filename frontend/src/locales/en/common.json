@@ -984,6 +984,10 @@
       "title": "New shared savings deposit",
       "message": "{{name}} set aside {{amount}} toward “{{bill}}”."
     },
+    "splitLeftGoal": {
+      "title": "No longer paid from its goal",
+      "message": "“{{bill}}” is now paid from your everyday money: its goal holds too little for it."
+    },
     "goalTogether": {
       "title": "Shared goal reached!",
       "message": "“{{bill}}” reached its target together."

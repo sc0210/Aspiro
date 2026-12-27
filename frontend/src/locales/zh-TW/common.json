@@ -984,6 +984,10 @@
       "title": "共同目標有新進度",
       "message": "{{name}} 為「{{bill}}」存了 {{amount}}。"
     },
+    "splitLeftGoal": {
+      "title": "不再從目標支付",
+      "message": "「{{bill}}」改由生活費支付，因為目標剩下的預留不夠付這筆。"
+    },
     "goalTogether": {
       "title": "共同目標達成！",
       "message": "你們一起完成了「{{bill}}」。"

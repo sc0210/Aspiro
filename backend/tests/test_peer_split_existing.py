@@ -14,6 +14,7 @@ import pytest
 from fastapi import HTTPException
 from sqlalchemy import select
 
+from app.modules.notifications.models import Notification
 from app.modules.peers.models import PeerSplit
 from app.modules.peers.schemas import SplitAmend, SplitFromTransaction
 from app.core.exceptions import BusinessLogicException
@@ -219,6 +220,70 @@ async def test_an_open_split_row_can_leave_its_goal_but_not_move_to_one(async_se
         await txs.update_transaction(str(txn_id), str(alice), TransactionUpdate(goal_id=str(wedding)))
     assert err.value.details["fields"] == ["goal_id"]
 
+
+
+@pytest.mark.parametrize("released, by, left, spent", [
+    (0, "payer", 1000, 1000),        # the goal still holds the other half: it pays the whole bill
+    (1500, "payer", 500, 0),         # released since: the bill leaves the goal, which gets its half back
+    (1500, "partner asked", 500, 0),
+])
+async def test_cancelling_never_takes_more_than_the_goal_holds(async_session, couple, released, by, left, spent):
+    from app.modules.goals.reservations import goal_money, reserved_total
+    from app.modules.goals.schemas import GoalContributionCreate, GoalCreate
+    from app.modules.goals.service import GoalService
+
+    c = couple
+    alice, bob = c["alice"].id, c["bob"].id
+    await _expense(async_session, c, amount="20000", type=TransactionType.INCOME, category_id=c["salary"].id)
+    goals = GoalService(async_session)
+    goal = (await goals.create_goal(alice, GoalCreate(title="Wedding", category="other", target_amount=Decimal("5000")))).id
+    await goals.reserve(goal, alice, GoalContributionCreate(amount=Decimal("2000")))
+    txn_id = await _expense(async_session, c, goal_id=goal)
+    sid = uuid.UUID((await c["svc"].split_transaction(alice, _body(c, txn_id))).id)
+    await c["svc"].respond(bob, sid, "accept", None, "life")
+    if released:
+        await goals.release(goal, alice, GoalContributionCreate(amount=Decimal(released)))
+
+    if by == "payer":
+        await c["svc"].cancel(alice, sid)
+    else:
+        await c["svc"].request_cancel(bob, sid)
+        await c["svc"].respond_amendment(alice, sid, "accept")
+
+    money = (await goal_money(async_session, alice))[goal]
+    assert (money.reserved, money.spent) == (left, spent)
+    assert await reserved_total(async_session, alice) == left
+    row = await _row(async_session, txn_id)
+    assert (row.amount, row.goal_id) == (Decimal("1000"), goal if spent else None)
+    told = (await async_session.execute(select(Notification.user_id, Notification.message)
+                                        .where(Notification.title == "No longer paid from its goal"))).all()
+    assert told == ([] if spent else [(alice, '"Groceries" is no longer paid from its goal, which holds too little for it now.')])
+
+
+async def test_a_cancelled_goal_and_a_moved_rate_keep_the_bill_on_its_goal(async_session, couple, monkeypatch):
+    from app.modules.goals.models import Goal, GoalStatus
+
+    c = couple
+    svc, session = c["svc"], async_session
+    goal = Goal(id=uuid.uuid4(), user_id=c["alice"].id, title="Trip", category="other", target_amount=Decimal("5000"),
+                status=GoalStatus.CANCELLED)
+    session.add(goal)
+    await session.commit()
+    row = Transaction(user_id=c["alice"].id, goal_id=goal.id, amount=Decimal("50"), currency="USD")
+    assert await svc._goal_covers(row, Decimal("100"))
+
+    goal.status = GoalStatus.ACTIVE
+    asked = []
+
+    async def covers(db, user, goal_id, need, *, already, **_):
+        asked.append((need, already))
+
+    async def rates(*_):
+        return {"USD": Decimal("32")}
+    monkeypatch.setattr("app.modules.goals.reservations.assert_goal_can_cover", covers)
+    monkeypatch.setattr("app.utils.fx_sql.twd_rates_for", rates)
+    assert await svc._goal_covers(row, Decimal("100"))
+    assert asked == [(Decimal("3040"), Decimal("1600"))]
 
 
 async def test_a_change_to_a_zero_share_keeps_your_expense_at_zero(async_session, couple):
