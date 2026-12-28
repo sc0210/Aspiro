@@ -223,6 +223,7 @@ async def test_a_yearly_limit_counts_from_1_january_and_takes_its_cost_once(asyn
     assert (view.other_spent, view.typical_other) == (0, 0)
     # A year is what was spent, not a usual month times 12; what Healthcare takes is not the group's.
     assert view.past_year == {"Dining": 1500, "group:food": 1500, "Healthcare": 50, "Others": 1020, "group:other": 1020}
+    assert view.year_over == 0
     assert view.past_year_whole == {"group:food": 1500, "group:other": 1070}
 
     # On 1 January it starts again, while the last 12 months still say what to expect.
@@ -233,6 +234,14 @@ async def test_a_yearly_limit_counts_from_1_january_and_takes_its_cost_once(asyn
     early = await BudgetService(async_session).overview(ledger, date(2026, 12, 1))
     assert next(line.spent for line in early.lines if line.name == "Food") == 1500
     assert early.past_year["group:food"] == 1200
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("limit, over", [(1500, 0), (1400, 100), (1000, 300)])
+async def test_a_month_carries_only_its_own_part_of_a_yearly_overspend(async_session, ledger, limit, over):
+    # 300 a month from August: with 1,000 for the year, 200 of the 500 past it was November's.
+    await _add(async_session, ledger, kind="year", name="Food", amount=limit, category="group:food")
+    assert (await BudgetService(async_session).overview(ledger, TODAY)).year_over == over
 
 
 @pytest.mark.asyncio

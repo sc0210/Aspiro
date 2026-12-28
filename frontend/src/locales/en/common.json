@@ -199,6 +199,7 @@
         "year": "Replaces “{{name}}”, {{amount}} a year."
       }
     },
+    "yearOver": "Over a yearly budget this month",
     "setAside": "Set aside for yearly budgets",
     "yearly": "Yearly budgets, {{year}}",
     "yearlyHint": "For costs that do not come every month, such as travel or insurance. A twelfth is set aside each month, and it starts again on 1 January.",

@@ -35,6 +35,8 @@ export interface BudgetOverview {
   lines: BudgetLine[];
   /** Living costs no line follows. */
   other_spent: number;
+  /** This month's spending past a yearly limit. */
+  year_over: number;
   typical_other: number;
   /** A usual month per category, and per group ("group:food"). */
   typical: Record<string, number>;

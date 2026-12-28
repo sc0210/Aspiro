@@ -81,6 +81,8 @@ class BudgetOverview(BaseModel):
     # Living costs no line follows: this month's, and a usual month's.
     other_spent: float
     typical_other: float
+    # This month's spending past a yearly limit; the limit itself is set aside by twelfths.
+    year_over: float
     # A usual month per category and per group ("group:food"), to set a limit by.
     typical: dict[str, float]
     # The same per group, with what a limit on one of its categories takes.

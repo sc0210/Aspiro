@@ -142,12 +142,15 @@ class BudgetService:
 
         since = {BudgetKind.MONTH.value: this, BudgetKind.YEAR.value: this.replace(month=1)}
         spent: Dict[UUID, Decimal] = defaultdict(lambda: ZERO)
+        yearly_now: Dict[UUID, Decimal] = defaultdict(lambda: ZERO)  # what this month added to a yearly line
         unfollowed, by_category, by_group = [], defaultdict(list), defaultdict(list)
         for row in living:
             line = line_for(row, lines)
             whole = line is not None and line.kind == BudgetKind.TOTAL.value
             if line is not None and row.day >= since.get(line.kind, date.min):
                 spent[line.id] += twd(row)
+                if line.kind == BudgetKind.YEAR.value and row.day >= this:
+                    yearly_now[line.id] += twd(row)
             if row.day < year_ago or whole:
                 continue
             if line is None or not (line.tag or line.subcategory):
@@ -183,6 +186,8 @@ class BudgetService:
                    for line in lines],
             other_spent=float(other.get(this, ZERO)),
             typical_other=float(usual(other, months)),
+            year_over=float(sum((min(yearly_now[line.id], max(spent[line.id] - line.amount, ZERO))
+                                 for line in lines if line.kind == BudgetKind.YEAR.value), ZERO)),
             typical=usual_of(by_category),
             typical_whole=usual_of(by_group),
             past_year=past_year_of(by_category),

@@ -91,6 +91,7 @@ export function BudgetPage() {
             action={isDemo ? undefined : { label: t('budget.editIncome'), run: () => start('income', plan.income, o.income_id) }} />
           <Row label={t('budget.planned')} value={`−${money(plan.planned)}`} />
           {plan.setAside > 0 && <Row label={t('budget.setAside')} value={`−${money(plan.setAside)}`} />}
+          {o.year_over > 0 && <Row label={t('budget.yearOver')} value={`−${money(o.year_over)}`} />}
           <Row label={t('budget.other')} value={`−${money(o.other_spent)}`} />
         </dl>
       </Card>

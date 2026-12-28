@@ -5,7 +5,7 @@ const line = (name: string, amount: number, spent: number, extra: Partial<Budget
   ({ id: name, kind: 'month', name, amount, spent, category: 'Dining', subcategory: null, tag: null, is_priority: false, ...extra });
 const overview = (extra: Partial<BudgetOverview> = {}): BudgetOverview => ({
   month: '2026-12', cash: 1_000_000, income: 100_000, income_id: null, typical_income: 80_000, invest: null, invest_id: null, invested: 0,
-  lines: [], other_spent: 0, typical_other: 0, typical: {}, typical_whole: {}, past_year: {}, past_year_whole: {}, ...extra,
+  lines: [], other_spent: 0, year_over: 0, typical_other: 0, typical: {}, typical_whole: {}, past_year: {}, past_year_whole: {}, ...extra,
 });
 
 it('sets each limit aside in full, and more once it is overspent', () => {
@@ -33,9 +33,9 @@ it('sets a twelfth of each yearly limit aside, and counts the whole of it in a y
   const plan = readPlan(overview({ income: 50_000, lines: [line('Food', 10_000, 0), line('Travel', 60_000, 48_000, { kind: 'year' })] }));
   expect([plan.planned, plan.setAside, plan.left]).toEqual([10_000, 5_000, 35_000]);
   expect(plan.cashInAYear).toBe(1_000_000 + 12 * 40_000 - 60_000);
-  // Once overspent, the rest of it is spread too; next year's plan is the limit again.
-  const over = readPlan(overview({ lines: [line('Travel', 60_000, 72_000, { kind: 'year' })] }));
-  expect([over.setAside, over.monthly]).toEqual([6_000, 95_000]);
+  // What goes past the limit is paid this month, in full; a planned month is the limit again.
+  const over = readPlan(overview({ year_over: 12_000, lines: [line('Travel', 60_000, 72_000, { kind: 'year' })] }));
+  expect([over.setAside, over.left, over.monthly]).toEqual([5_000, 83_000, 95_000]);
 });
 
 it('an overspent one-off plan has nothing more to pay', () => {
