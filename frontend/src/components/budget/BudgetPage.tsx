@@ -43,6 +43,7 @@ export function BudgetPage() {
   const plan = readPlan(o);
   const money = (v: number) => (isValueVisible ? formatMoney(Math.round(v), 'TWD') : '••••');
   const months = o.lines.filter((l) => l.kind === 'month');
+  const years = o.lines.filter((l) => l.kind === 'year');
   const totals = o.lines.filter((l) => l.kind === 'total');
   const editLine = (l: BudgetLine) => setDraft({
     id: l.id, kind: l.kind, name: l.name, amount: String(l.amount), category: l.category ?? '', subcategory: l.subcategory ?? '',
@@ -51,14 +52,14 @@ export function BudgetPage() {
   const start = (kind: BudgetDraft['kind'], amount?: number | null, id?: string | null) => setDraft({
     id: id ?? undefined, kind, name: '', amount: amount ? String(Math.round(amount)) : '', category: '', subcategory: '', tag: '', isPriority: false,
   });
-  const limited = months.filter((l) => l.category && !l.subcategory);
+  const limited = [...months, ...years].filter((l) => l.category && !l.subcategory);
   // Each group without a limit. One limit inside it (rent, in housing) is widened to the group; "other" holds
   // unrelated things and several limits leave no telling which, so there a new line takes the rest.
   const open = isDemo ? [] : BUDGET_GROUPS.flatMap((g) => {
     const rest = openCategories(g, limited.map((l) => l.category!));
     if (rest.length === 0) return [];
     const inside = limited.filter((l) => g.categories.includes(l.category!));
-    const widen = inside.length === 1 && g.value !== OTHER_GROUP ? inside[0] : null;
+    const widen = inside.length === 1 && inside[0].kind === 'month' && g.value !== OTHER_GROUP ? inside[0] : null;
     const name = followsLabel(g.value, t);
     return [{
       ...g, name, widen, usual: (widen ? o.typical_whole : o.typical)[g.value] ?? 0,
@@ -89,6 +90,7 @@ export function BudgetPage() {
           <Row label={t(o.income === null ? 'budget.incomeUsual' : 'budget.income')} value={money(plan.income)}
             action={isDemo ? undefined : { label: t('budget.editIncome'), run: () => start('income', plan.income, o.income_id) }} />
           <Row label={t('budget.planned')} value={`−${money(plan.planned)}`} />
+          {plan.setAside > 0 && <Row label={t('budget.setAside')} value={`−${money(plan.setAside)}`} />}
           <Row label={t('budget.other')} value={`−${money(o.other_spent)}`} />
         </dl>
       </Card>
@@ -134,6 +136,15 @@ export function BudgetPage() {
       </Card>
 
       <Card className="space-y-3">
+        <Head title={t('budget.yearly', { year: o.month.slice(0, 4) || new Date().getFullYear() })} hint={t('budget.yearlyHint')} add={isDemo ? undefined : () => start('year')} addLabel={t('budget.addYearly')} />
+        {years.length > 0 && (
+          <ul className="divide-y divide-gray-100 dark:divide-gray-700">
+            {years.map((l) => <Line key={l.id} line={l} money={money} onEdit={edit} />)}
+          </ul>
+        )}
+      </Card>
+
+      <Card className="space-y-3">
         <Head title={t('budget.fromSavings')} hint={t('budget.fromSavingsHint')} add={isDemo ? undefined : () => start('total')} addLabel={t('budget.addTotal')} />
         <dl className="text-sm text-gray-700 dark:text-gray-300">
           <Row label={t('budget.invest')}
@@ -159,7 +170,7 @@ export function BudgetPage() {
         <p className={MUTED}>{t('budget.yearHint')}</p>
       </Card>
 
-      {draft && <BudgetForm key={draft.id ?? draft.kind} initial={draft} typical={o.typical} typicalWhole={o.typical_whole} typicalIncome={o.typical_income} onClose={() => setDraft(null)} />}
+      {draft && <BudgetForm key={draft.id ?? draft.kind} initial={draft} overview={o} onClose={() => setDraft(null)} />}
     </>
   );
 }

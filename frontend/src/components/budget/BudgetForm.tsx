@@ -9,10 +9,10 @@ import { Modal } from '@/components/ui/Modal';
 import { CATEGORIES, SUBCATEGORIES } from '@/components/transactions/TransactionFormFields';
 import { usePrivacy } from '@/contexts/PrivacyContext';
 import { useBudgetActions } from '@/hooks/useBudget';
-import { BUDGET_GROUPS, budgetGroupOf, followsLabel } from '@/lib/budget/groups';
+import { BUDGET_GROUPS, budgetGroupOf, followsLabel, sameSpending } from '@/lib/budget/groups';
 import { serverMessage } from '@/lib/serverMessage';
 import { categoryLabel, subcategoryLabel } from '@/lib/transactions/categoryLabel';
-import type { BudgetKind } from '@/services/budgetService';
+import type { BudgetKind, BudgetOverview } from '@/services/budgetService';
 import { cn } from '@/utils/cn';
 import { formatMoney } from '@/utils/formatters';
 
@@ -36,16 +36,10 @@ const HINT = 'mt-1 text-xs text-gray-500 dark:text-gray-400';
 const WHOLE_GROUP = new Set(BUDGET_GROUPS.filter((g) => g.categories.length === 1).map((g) => g.categories[0]));
 /** The select's value for "a tag instead of a category". */
 const BY_TAG = '#';
+/** The same limit for the other period. */
+const convert = (amount: string, to: BudgetKind) => String(Math.round(to === 'year' ? Number(amount) * 12 : Number(amount) / 12) || '');
 
-export function BudgetForm({ initial, typical, typicalWhole, typicalIncome, onClose }: {
-  initial: BudgetDraft;
-  /** A usual month per category, to set a limit by. */
-  typical: Record<string, number>;
-  /** Per group, with what a limit on one of its categories takes. */
-  typicalWhole: Record<string, number>;
-  typicalIncome: number;
-  onClose: () => void;
-}) {
+export function BudgetForm({ initial, overview: o, onClose }: { initial: BudgetDraft; overview: BudgetOverview; onClose: () => void }) {
   const { t } = useTranslation(['common', 'transactions']);
   const { isValueVisible } = usePrivacy();
   const { save, remove } = useBudgetActions();
@@ -59,13 +53,19 @@ export function BudgetForm({ initial, typical, typicalWhole, typicalIncome, onCl
   const amount = Number(draft.amount);
   const valid = amount >= 1 && (single || (draft.name.trim() !== '' && (byTag ? draft.tag.trim() !== '' : follows !== '')));
   // What this amount could be compared with; a detail has no figure of its own.
-  const usualOf = (category: string, subcategory: string) => {
+  const usualOf = (category: string, subcategory: string, kind = draft.kind) => {
+    const [each, whole] = kind === 'year' ? [o.past_year, o.past_year_whole] : [o.typical, o.typical_whole];
     if (!category || subcategory) return undefined;
     // Widening this line from a category to its group: the group then covers what the line takes now too.
     const widened = initial.was && category !== initial.was && budgetGroupOf(initial.was) === category;
-    return (widened ? typicalWhole : typical)[category] || undefined;
+    return (widened ? whole : each)[category] || undefined;
   };
-  const usual = draft.kind === 'income' ? typicalIncome : draft.kind === 'month' && !byTag ? usualOf(draft.category, draft.subcategory) : undefined;
+  const periodic = draft.kind === 'month' || draft.kind === 'year';
+  // Spending has one limit: a new line on what another follows takes that one's place.
+  const taken = periodic && !draft.id && (byTag ? draft.tag.trim() : follows)
+    ? o.lines.find((l) => l.kind !== 'total' && sameSpending(l, { category: draft.category, subcategory: draft.subcategory || null, tag: byTag ? draft.tag : null }))
+    : undefined;
+  const usual = draft.kind === 'income' ? o.typical_income : periodic && !byTag ? usualOf(draft.category, draft.subcategory) : undefined;
 
   const pick = (value: string) => {
     setFollows(value);
@@ -87,14 +87,23 @@ export function BudgetForm({ initial, typical, typicalWhole, typicalIncome, onCl
     });
   };
 
+  const setPeriod = (kind: 'month' | 'year') => {
+    if (kind === draft.kind) return;
+    const suggested = !draft.id && !!usual && draft.amount === String(Math.round(usual));
+    const next = suggested ? usualOf(draft.category, draft.subcategory, kind) : undefined;
+    // Back to the saved period without an edit: the saved amount, not a rounded one.
+    const untouched = kind === initial.kind && draft.amount === convert(initial.amount, draft.kind);
+    set({ kind, amount: next ? String(Math.round(next)) : untouched ? initial.amount : convert(draft.amount, kind) });
+  };
+
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!valid) return;
     try {
       await save.mutateAsync({
-        id: draft.id,
+        id: draft.id ?? taken?.id,
         body: {
-          kind: draft.kind, amount, name: draft.name.trim(), is_priority: draft.isPriority,
+          kind: draft.kind, amount, name: draft.name.trim(), is_priority: draft.isPriority || !!taken?.is_priority,
           category: byTag ? null : draft.category || null, subcategory: byTag ? null : draft.subcategory || null,
           tag: byTag ? draft.tag.trim() : null,
         },
@@ -130,7 +139,21 @@ export function BudgetForm({ initial, typical, typicalWhole, typicalIncome, onCl
         </div>
       }>
       <form id="budget-form" onSubmit={submit} className="space-y-4">
-        {draft.kind === 'month' && (
+        {periodic && (
+          <fieldset>
+            <legend className={LABEL}>{t('budget.form.period')}</legend>
+            <div className="flex rounded-xl bg-gray-100 p-1 dark:bg-gray-900">
+              {(['month', 'year'] as const).map((k) => (
+                <label key={k} className={cn('flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-lg text-sm font-medium has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary-500',
+                  draft.kind === k ? 'bg-white text-gray-900 shadow-sm dark:bg-gray-700 dark:text-white' : 'text-gray-600 dark:text-gray-400')}>
+                  <input type="radio" name="budget-period" className="sr-only" checked={draft.kind === k} onChange={() => setPeriod(k)} />
+                  {t(`budget.form.per.${k}`)}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        )}
+        {periodic && (
           <div>
             <label htmlFor="budget-follows" className={LABEL}>{t('budget.form.follows')}</label>
             <select id="budget-follows" data-autofocus className={FIELD} value={follows} onChange={(e) => pick(e.target.value)}>
@@ -170,11 +193,16 @@ export function BudgetForm({ initial, typical, typicalWhole, typicalIncome, onCl
           </div>
         )}
         <div>
-          <label htmlFor="budget-amount" className={LABEL}>{t(draft.kind === 'total' ? 'budget.form.amountTotal' : 'budget.form.amount')}</label>
+          <label htmlFor="budget-amount" className={LABEL}>{t(draft.kind === 'total' ? 'budget.form.amountTotal' : draft.kind === 'year' ? 'budget.form.amountYear' : 'budget.form.amount')}</label>
           <AmountInput id="budget-amount" className={cn(FIELD, 'tabular-nums')} value={draft.amount} decimals={0} onValueChange={(v) => set({ amount: v })} />
-          {!!usual && <p className={HINT}>{t('budget.form.usual', { amount: isValueVisible ? formatMoney(Math.round(usual), 'TWD') : '••••' })}</p>}
+          {!!usual && <p className={HINT}>{t(draft.kind === 'year' ? 'budget.form.pastYear' : 'budget.form.usual', { amount: isValueVisible ? formatMoney(Math.round(usual), 'TWD') : '••••' })}</p>}
         </div>
-        {draft.kind === 'month' && (
+        {taken && (
+          <p role="status" className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:bg-amber-900/20 dark:text-amber-300">
+            {t(`budget.form.replaces.${taken.kind}`, { name: taken.name, amount: isValueVisible ? formatMoney(taken.amount, 'TWD') : '••••' })}
+          </p>
+        )}
+        {periodic && (
           <label className="flex min-h-11 items-start gap-3 text-sm text-gray-900 dark:text-white">
             <input type="checkbox" checked={draft.isPriority} onChange={(e) => set({ isPriority: e.target.checked })}
               className="mt-0.5 h-5 w-5 shrink-0 rounded border-gray-300 text-primary-600 focus-visible:ring-2 focus-visible:ring-primary-500" />

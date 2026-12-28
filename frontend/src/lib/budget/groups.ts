@@ -27,6 +27,18 @@ export function openCategories(group: BudgetGroup, limits: string[]): string[] {
   return limits.includes(group.value) ? [] : group.categories.filter((c) => !limits.includes(c));
 }
 
+/** Whether two limits would follow the same spending, which only one can. */
+export function sameSpending(a: Followed, b: Followed): boolean {
+  const key = ({ category, subcategory, tag }: Followed) => {
+    if (tag) return `#${tag.trim().replace(/^#+/, '').trim().toLowerCase()}`;
+    // A group's only category is the group itself.
+    const group = category && BUDGET_GROUPS.find((g) => g.categories.length === 1 && g.categories[0] === category);
+    return `${group && !subcategory ? group.value : category ?? ''}|${subcategory ?? ''}`;
+  };
+  return key(a) === key(b);
+}
+interface Followed { category: string | null; subcategory: string | null; tag: string | null }
+
 /** The display name for what a budget follows: a group or a category. */
 export function followsLabel(category: string | null, t: TFunction): string {
   return category?.startsWith(GROUP) ? t(`transactions:form.groups.${category.slice(GROUP.length)}`) : categoryLabel(category, t);

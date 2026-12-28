@@ -1,6 +1,6 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import { BUDGET_GROUPS, budgetGroupOf } from '@/lib/budget/groups';
+import { BUDGET_GROUPS, budgetGroupOf, sameSpending } from '@/lib/budget/groups';
 
 it('puts every category in the group the backend counts it in', () => {
   const source = readFileSync(join(__dirname, '../../../../../backend/app/modules/budgets/models.py'), 'utf8');
@@ -13,4 +13,12 @@ it('puts every category in the group the backend counts it in', () => {
 
 it('counts loans apart, and anything unknown as other', () => {
   expect(['Loan Payment', 'Insurance', 'Personal Care', 'group:food'].map(budgetGroupOf)).toEqual(['group:loan', 'group:other', 'group:other', 'group:food']);
+});
+
+it('knows when two limits follow the same spending, as the backend does', () => {
+  const on = (category: string | null, subcategory: string | null = null, tag: string | null = null) => ({ category, subcategory, tag });
+  expect(sameSpending(on('Shopping'), on('group:shopping'))).toBe(true);
+  expect(sameSpending(on(null, null, 'Japan'), on('', null, ' #japan '))).toBe(true);
+  expect(sameSpending(on('Dining'), on('group:food'))).toBe(false);
+  expect(sameSpending(on('Healthcare'), on('Healthcare', 'Fitness'))).toBe(false);
 });

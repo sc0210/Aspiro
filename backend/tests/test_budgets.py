@@ -213,6 +213,39 @@ async def test_a_plan_is_its_owners(async_session, ledger):
     assert (await async_session.execute(select(Budget))).scalars().all() == []
 
 
+@pytest.mark.asyncio
+async def test_a_yearly_limit_counts_from_1_january_and_takes_its_cost_once(async_session, ledger):
+    await _add(async_session, ledger, kind="month", name="Rest", amount=90, category="group:other")
+    await _add(async_session, ledger, kind="year", name="Health", amount=600, category="Healthcare")
+    await _add(async_session, ledger, kind="year", name="Food", amount=3600, category="group:food")
+    view = await BudgetService(async_session).overview(ledger, TODAY)
+    assert {line.name: line.spent for line in view.lines} == {"Rest": 20 + 600, "Health": 50, "Food": 5 * 300}
+    assert (view.other_spent, view.typical_other) == (0, 0)
+    # A year is what was spent, not a usual month times 12; what Healthcare takes is not the group's.
+    assert view.past_year == {"Dining": 1500, "group:food": 1500, "Healthcare": 50, "Others": 1020, "group:other": 1020}
+    assert view.past_year_whole == {"group:food": 1500, "group:other": 1070}
+
+    # On 1 January it starts again, while the last 12 months still say what to expect.
+    fresh = await BudgetService(async_session).overview(ledger, date(2027, 1, 1))
+    assert {line.name: line.spent for line in fresh.lines} == {"Rest": 0, "Health": 0, "Food": 0}
+    assert fresh.past_year["group:food"] == 1500
+    # Dated later this month: in the year's limit, not yet in the last 12 months.
+    early = await BudgetService(async_session).overview(ledger, date(2026, 12, 1))
+    assert next(line.spent for line in early.lines if line.name == "Food") == 1500
+    assert early.past_year["group:food"] == 1200
+
+
+@pytest.mark.asyncio
+async def test_a_limit_moves_between_a_month_and_a_year_but_is_never_both(async_session, ledger):
+    food = await _add(async_session, ledger, kind="month", name="Food", amount=250, category="Dining")
+    with pytest.raises(ValidationException):
+        await _add(async_session, ledger, kind="year", name="Food", amount=3000, category="Dining")
+    service, yearly = BudgetService(async_session), dict(name="Food", amount=3000, category="Dining", tag="food")
+    assert (await service.save(ledger, BudgetWrite(kind="year", **yearly), food.id)).kind == "year"
+    with pytest.raises(ValidationException):
+        await service.save(ledger, BudgetWrite(kind="total", **yearly), food.id)
+
+
 def test_the_endpoints_need_a_signed_in_user(client):
     assert client.get("/api/v1/budgets/").status_code == 401
     assert client.post("/api/v1/budgets/", json={"kind": "income", "amount": 1}).status_code == 401

@@ -10,7 +10,7 @@ from .models import CATEGORY_GROUPS, GROUP, OTHER_GROUP
 
 
 class BudgetWrite(BaseModel):
-    kind: Literal["income", "invest", "month", "total"]
+    kind: Literal["income", "invest", "month", "year", "total"]
     name: str = Field("", max_length=60)
     amount: float = Field(..., ge=1, le=1_000_000_000, allow_inf_nan=False)
     category: Optional[str] = Field(None, max_length=100)
@@ -60,7 +60,7 @@ class BudgetLine(BaseModel):
     subcategory: Optional[str]
     tag: Optional[str]
     is_priority: bool
-    # This month's; for a one-off plan, everything so far.
+    # This month's, or this year's; for a one-off plan, everything so far.
     spent: float = 0
 
 
@@ -85,3 +85,6 @@ class BudgetOverview(BaseModel):
     typical: dict[str, float]
     # The same per group, with what a limit on one of its categories takes.
     typical_whole: dict[str, float]
+    # The same two over the last 12 months, summed: to set a yearly limit by.
+    past_year: dict[str, float]
+    past_year_whole: dict[str, float]
