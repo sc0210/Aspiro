@@ -164,7 +164,7 @@ in the `docker` group. The pre-update dump is not a backup schedule: keep runnin
 `docker-compose.preview.yml` runs a second copy of the app beside production, from a
 **separate clone** (never the production checkout, which must stay on the branch it
 deploys). It has its own containers, network and Postgres, listens only on
-`127.0.0.1:8090`, and has the scheduler, LINE, email and Google sign-in switched off, so
+`127.0.0.1:8097`, and has the scheduler, LINE, email and Google sign-in switched off, so
 nothing it does reaches production or a real person.
 
 ```bash
@@ -176,8 +176,8 @@ scripts/preview status        # which commit is running
 scripts/preview down          # stop; the copied data is kept for next time
 ```
 
-Open `http://localhost:8090` on the host, or from a laptop through
-`ssh -L 8090:localhost:8090 <host>`. Sign in with email and password: the copy has your
+Open `http://localhost:8097` on the host, or from a laptop through
+`ssh -L 8097:localhost:8097 <host>`. Sign in with email and password: the copy has your
 accounts, but its sessions are signed with preview-only secrets. After switching branches,
 `scripts/preview up` again; if the previous branch added a migration the new one lacks,
 `up` stops and asks for `db-refresh`. It does not restart after a reboot.

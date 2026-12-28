@@ -8,8 +8,8 @@
 # checkout: the auto-deploy only runs while that one sits on main. Drive it with
 # scripts/preview (up / db-refresh / migrate / down / status); it serves
 #
-#   http://localhost:8090       on the host itself
-#   ssh -L 8090:localhost:8090 <host>   then http://localhost:8090 from a laptop
+#   http://localhost:8097       on the host itself
+#   ssh -L 8097:localhost:8097 <host>   then http://localhost:8097 from a laptop
 #
 # Isolated from production by construction:
 #   - Its own project, container, image, network and volume names (aspiro-preview-*).
@@ -54,9 +54,9 @@ x-backend-environment: &backend-environment
   - ALGORITHM=HS256
   - ACCESS_TOKEN_EXPIRE_MINUTES=30
   - REFRESH_TOKEN_EXPIRE_DAYS=7
-  - CORS_ORIGINS=["http://localhost:8090"]
+  - CORS_ORIGINS=["http://localhost:8097"]
   - TRUSTED_PROXY_COUNT=1   # caddy only
-  - FRONTEND_URL=http://localhost:8090
+  - FRONTEND_URL=http://localhost:8097
   - DEMO_ACCOUNT_ENABLED=false
   - QUICKCHART_URL=https://quickchart.io/chart
   - UPLOAD_PATH=/app/uploads/transactions
@@ -145,7 +145,7 @@ services:
     image: caddy:2-alpine
     container_name: aspiro-preview-caddy
     ports:
-      - "127.0.0.1:8090:80"
+      - "127.0.0.1:8097:80"
     volumes:
       - ./caddy/Caddyfile.http:/etc/caddy/Caddyfile:ro
     depends_on:
