@@ -135,6 +135,8 @@ Net Worth = Total Asset − Total Debt
 
 **Where you see it:** Dashboard net-worth card and trend chart, API responses
 
+The trend rebuilds each loan's past balance from what was owed when it was added (`current_balance` plus every payment's principal), not from `principal_amount`: a loan can be added part repaid.
+
 > ⚠️ **This changed.** Net Worth used to be a legacy alias for Total Asset. It is now a distinct figure that subtracts liabilities (`dashboard/services.py`). If you find code or docs treating the two as interchangeable, that code is stale.
 
 ---
