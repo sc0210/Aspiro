@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # preview — run this checkout as a preview beside production (docker-compose.preview.yml).
 #
-#   scripts/preview up           build this checkout and start it at http://localhost:8090
+#   scripts/preview up           build this checkout and start it at http://localhost:8097
 #   scripts/preview db-refresh   replace the preview database with a copy of production
 #   scripts/preview migrate      bring the preview database to this checkout's schema head
 #   scripts/preview status       what is running, and which commit
@@ -25,7 +25,7 @@ PROD_DB=${ASPIRO_PROD_DB_CONTAINER:-aspiro-postgres}
 PROD_DIR=${ASPIRO_PROD_DIR:-$(docker inspect "$PROD_DB" \
   -f '{{index .Config.Labels "com.docker.compose.project.working_dir"}}' 2>/dev/null || true)}
 PREVIEW_DB=aspiro-preview-postgres
-URL=http://localhost:8090
+URL=http://localhost:8097
 
 die() { echo "preview: $*" >&2; exit 1; }
 say() { echo "==> $*"; }
