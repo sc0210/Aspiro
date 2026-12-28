@@ -32,6 +32,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
 from app.core.database import async_session
+from app.core.exceptions import BusinessLogicException
 from app.modules.line_bot.models import (
     LineGroup,
     LineGroupMember,
@@ -73,8 +74,11 @@ from app.modules.transactions.models import (
     PaymentMethod,
 )
 from app.modules.transactions.repositories import (
+    RecurringTransactionRepository,
+    TransactionCategoryRepository,
     TransactionRepository,
 )
+from app.modules.transactions.services import TransactionService
 from app.modules.users.models import User, UserStatus
 from app.modules.users.security import jwt_manager
 from app.utils.exchange_rate_service import ExchangeRateService
@@ -2706,6 +2710,7 @@ async def _category_from_history(
         .where(
             Transaction.user_id == user_id,
             Transaction.type == txn_type,
+            Transaction.is_deleted == False,  # noqa: E712
             sqlfunc.lower(Transaction.description) == description.lower(),
             TransactionCategory.is_active.is_(True),
         )
@@ -2739,6 +2744,7 @@ async def _quick_favorites(db: AsyncSession, user_id: UUID) -> list[tuple[str, D
         .where(
             Transaction.user_id == user_id,
             Transaction.type == TransactionType.EXPENSE,
+            Transaction.is_deleted == False,  # noqa: E712
             Transaction.transaction_date >= since,
         )
         .group_by(Transaction.description, Transaction.amount)
@@ -2823,6 +2829,7 @@ async def _get_quick_txn(db: AsyncSession, user_id: UUID, txn_id: str) -> Option
         select(Transaction).where(
             Transaction.id == tid,
             Transaction.user_id == user_id,
+            Transaction.is_deleted == False,  # noqa: E712
             Transaction.notes == LINE_TXN_NOTE,
             Transaction.created_at >= datetime.now(timezone.utc) - QUICK_EDIT_WINDOW,
         )
@@ -2840,8 +2847,16 @@ async def handle_quick_undo(db: AsyncSession, line_user_id: str, reply_token: st
         await _reply(reply_token, "Nothing to undo — only entries made here in the last 24 hours can be undone.", DM_QR)
         return
     desc, amount, currency = txn.description, txn.amount, txn.currency
-    await db.delete(txn)
-    await db.flush()
+    # Deleted as the app deletes it: since it was logged, the row may have been
+    # linked to a loan (whose balance has to come back) or split with a partner.
+    transactions = TransactionService(
+        TransactionRepository(db), TransactionCategoryRepository(db), RecurringTransactionRepository(db)
+    )
+    try:
+        await transactions.delete_transaction(str(txn.id), str(link.user_id), commit=False)
+    except BusinessLogicException as exc:
+        await _reply(reply_token, exc.message, DM_QR)
+        return
     await _reply_flex(reply_token, f"Removed: {desc} {currency} {_money_text(amount)}", _flex_undo_confirm(desc, currency, amount), DM_QR)
 
 

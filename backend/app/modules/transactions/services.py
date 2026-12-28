@@ -1156,8 +1156,12 @@ class TransactionService:
             raise BusinessLogicException(
                 "This deposit was renewed with its interest. Delete the renewed deposit instead; that undoes both.")
 
-    async def delete_transaction(self, transaction_id: str, user_id: str) -> bool:
-        """Soft delete a transaction"""
+    async def delete_transaction(self, transaction_id: str, user_id: str, commit: bool = True) -> bool:
+        """Soft delete a transaction.
+
+        commit=False only flushes: the caller owns the transaction, and rolls it
+        back if this raises (the LINE webhook runs each event in a savepoint).
+        """
         # A transfer for a goal settles it, and goals are locked before rows (transfer_goal).
         first = await self.transaction_repo.get_by_id(transaction_id, user_id)
         if first is not None and first.transfer_group_id and first.goal_id:
@@ -1225,9 +1229,11 @@ class TransactionService:
                             await self._follow_transfer(back[0], user_id, None, back[0].goal_id, deleted=True)
                     if reference.startswith(DEPOSIT_REFERENCE):
                         await self.transaction_repo.undo_deposit_return(reference, user_id)
-            await db.commit()
+            if commit:
+                await db.commit()
         except Exception:
-            await db.rollback()
+            if commit:
+                await db.rollback()
             raise
 
         if success:

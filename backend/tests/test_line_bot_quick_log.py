@@ -18,6 +18,7 @@ from app.modules.line_bot import service as svc
 from app.modules.line_bot.models import LineUserLink
 from app.modules.line_bot.quick_log import guess_category_name, guess_subcategory, parse_quick_entry
 from app.modules.line_bot.schemas import LineEvent
+from app.modules.loans.models import DebtAccount, LoanAccountType
 from app.modules.transactions.models import (
     CategoryType,
     PaymentMethod,
@@ -309,6 +310,21 @@ class TestHandleQuickLog:
         texts = [q["action"].get("text") for q in reply.call_args[0][3]]
         assert "早餐 65" in texts
 
+    @pytest.mark.asyncio
+    async def test_deleted_rows_are_neither_offered_nor_learned_from(self, async_session, user, link, categories):
+        for _ in range(3):
+            async_session.add(Transaction(
+                user_id=user.id, type=TransactionType.EXPENSE, wallet_type=TransactionWalletType.LIFE,
+                amount=Decimal("65"), currency="TWD", description="全聯", category_id=categories["Dining"].id,
+                payment_method=PaymentMethod.OTHER, transaction_date=business_today(), is_deleted=True,
+            ))
+        await async_session.flush()
+        with patch.object(svc, "_reply_flex", new_callable=AsyncMock) as reply:
+            await svc.handle_quick_log(async_session, "全聯 450", LINE_USER, REPLY_TOKEN)
+        assert "全聯 65" not in [q["action"].get("text") for q in reply.call_args[0][3]]
+        row = (await async_session.execute(select(Transaction).where(Transaction.amount == Decimal("450")))).scalar_one()
+        assert row.category_id == categories["Groceries"].id  # the keyword's, not the deleted rows'
+
 
 async def _log(session: AsyncSession, text: str = "午餐 120") -> Transaction:
     with patch.object(svc, "_reply_flex", new_callable=AsyncMock):
@@ -322,7 +338,51 @@ class TestQuickUndo:
         txn = await _log(async_session)
         with patch.object(svc, "_reply_flex", new_callable=AsyncMock):
             await svc.handle_quick_undo(async_session, LINE_USER, REPLY_TOKEN, str(txn.id))
-        assert (await async_session.execute(select(Transaction))).first() is None
+        await async_session.refresh(txn)
+        assert txn.is_deleted is True
+
+    @pytest.mark.asyncio
+    async def test_gives_the_loan_its_balance_back(self, async_session, user, link, categories):
+        # Logged in LINE, then linked to a loan in the app: the payment took 120 off it.
+        loan = DebtAccount(
+            id=uuid.uuid4(), user_id=user.id, name="Loan", account_type=LoanAccountType.PERSONAL_LOAN,
+            principal_amount=Decimal("1000"), current_balance=Decimal("880"), interest_rate=Decimal("3"),
+            minimum_payment=Decimal("100"), payment_due_day=5, start_date=business_today(), is_deleted=False,
+        )
+        async_session.add(loan)
+        txn = await _log(async_session)
+        txn.loan_id = loan.id
+        await async_session.flush()
+        # In a savepoint, as the webhook runs it: a commit inside would close it.
+        with patch.object(svc, "_reply_flex", new_callable=AsyncMock):
+            async with async_session.begin_nested() as savepoint:
+                await svc.handle_quick_undo(async_session, LINE_USER, REPLY_TOKEN, str(txn.id))
+                assert savepoint.is_active
+        await async_session.refresh(loan)
+        assert loan.current_balance == Decimal("1000")
+
+    @pytest.mark.asyncio
+    async def test_keeps_a_row_that_belongs_to_an_open_split(self, async_session, link, categories):
+        txn = await _log(async_session)
+        with patch.object(svc.TransactionService, "_split_is_open", AsyncMock(return_value=True)), \
+             patch.object(svc, "_reply", new_callable=AsyncMock) as reply:
+            await svc.handle_quick_undo(async_session, LINE_USER, REPLY_TOKEN, str(txn.id))
+        assert "split with your partner" in reply.call_args[0][1]
+        await async_session.refresh(txn)
+        assert txn.is_deleted is False
+
+    @pytest.mark.asyncio
+    async def test_a_row_deleted_in_the_app_is_gone_here_too(self, async_session, link, categories):
+        txn = await _log(async_session)
+        txn.is_deleted = True
+        await async_session.flush()
+        with patch.object(svc, "_reply", new_callable=AsyncMock) as reply:
+            await svc.handle_quick_undo(async_session, LINE_USER, REPLY_TOKEN, str(txn.id))
+            await svc.handle_quick_set_category(
+                async_session, LINE_USER, REPLY_TOKEN, str(txn.id), str(categories["Groceries"].id))
+        assert "Nothing to undo" in reply.await_args_list[0][0][1]
+        assert "can no longer be changed" in reply.await_args_list[1][0][1]
+        assert txn.category_id == categories["Dining"].id
 
     @pytest.mark.asyncio
     async def test_never_touches_a_row_not_made_in_line(self, async_session, user, link, categories):
