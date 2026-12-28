@@ -92,9 +92,33 @@ describe('calcAffordability', () => {
             financialAssets: 5000 * WAN, // plenty of cash
             liquidFunds: 5000 * WAN,
             monthlyIncome: 6 * WAN, // but little left each month
-            monthlyExpenses: 2 * WAN,
+            monthlyExpenses: 3.5 * WAN,
         });
         expect(r.binding).toBe('cashFlow');
+    });
+
+    it('keeps the mortgage payment within a third of income, however little is spent', () => {
+        const r = calcAffordability({
+            ...BASE,
+            financialAssets: 5000 * WAN,
+            liquidFunds: 5000 * WAN,
+            monthlyIncome: 6 * WAN,
+            monthlyExpenses: 1 * WAN, // plenty left each month
+        });
+        expect(r.binding).toBe('payment');
+        const { monthlyPayment } = calcMortgage({
+            principal: r.maxPrice * (1 - BASE.downPaymentPct / 100),
+            annualRatePct: BASE.mortgageRatePct,
+            termYears: BASE.mortgageTermYears,
+        });
+        expect(monthlyPayment).toBeCloseTo(2 * WAN, 0);
+        expect(r.maxPrice).toBeLessThan(r.cashFlowCeiling);
+    });
+
+    it('a 100% down payment leaves no mortgage to cap', () => {
+        const r = calcAffordability({ ...BASE, downPaymentPct: 100 });
+        expect(r.paymentCeiling).toBe(Infinity);
+        expect(r.maxPrice).toBeGreaterThan(0);
     });
 
     it('reports cash as binding when the buffer requirement is the limit', () => {

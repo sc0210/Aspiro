@@ -61,6 +61,14 @@ function useBindingCopy(binding: BindingConstraint) {
                     'Saving more will not raise this number — the mortgage has to fit your monthly income. A raise, or lower fixed spending, is what moves it.',
                 ),
             };
+        case 'payment':
+            return {
+                label: t('housing.afford.bindingPayment', 'A third of your income is the limit'),
+                hint: t(
+                    'housing.afford.bindingPaymentHint',
+                    'The mortgage payment is kept within a third of your income; a raise or a bigger down payment moves it.',
+                ),
+            };
         case 'liquid':
             return {
                 label: t('housing.afford.bindingLiquid', 'Cash on hand is the limit'),
@@ -142,7 +150,7 @@ function Fold({
     );
 }
 
-/** One row of the "three ceilings, take the lowest" breakdown. */
+/** One row of the "four ceilings, take the lowest" breakdown. */
 function LimitRow({
     label, value, binds, hide, bindsLabel,
 }: { label: string; value: number; binds: boolean; hide: boolean; bindsLabel: string }) {
@@ -471,10 +479,10 @@ export function AffordabilityPanel({ inputs, cashFlowBasisMonths, termsOwnedBySi
                     )}
                     </Fold>
 
-                    {/* The working — three ceilings, lowest wins. */}
+                    {/* The working — four ceilings, lowest wins. */}
                     <div className="pt-2 border-t border-gray-200 dark:border-gray-600">
                         <Fold
-                            title={t('housing.afford.breakdownTitle', 'Three limits — the lowest wins')}
+                            title={t('housing.afford.breakdownTitle', 'Four limits — the lowest wins')}
                             icon={<BanknotesIcon className="w-3.5 h-3.5 text-gray-500 dark:text-gray-400" />}
                         >
                         <div className="space-y-0.5">
@@ -502,6 +510,16 @@ export function AffordabilityPanel({ inputs, cashFlowBasisMonths, termsOwnedBySi
                                 })}
                                 value={today.cashFlowCeiling}
                                 binds={today.binding === 'cashFlow'}
+                                hide={hide}
+                                bindsLabel={bindsLabel}
+                            />
+                            <LimitRow
+                                label={t('housing.afford.limitPayment', {
+                                    defaultValue: 'Mortgage within a third of income ({{payment}}/mo)',
+                                    payment: money(today.maxPayment),
+                                })}
+                                value={today.paymentCeiling}
+                                binds={today.binding === 'payment'}
                                 hide={hide}
                                 bindsLabel={bindsLabel}
                             />
