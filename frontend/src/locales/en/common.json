@@ -1127,6 +1127,8 @@
       "settled": "All square",
       "owesYou": "{{name}} owes you {{amount}}",
       "youOwe": "You owe {{name}} {{amount}}",
+      "settings": "Bill settings",
+      "details": "Details: {{name}}",
       "policyLabel": "Bills from {{name}}",
       "inbox": "Waiting for you",
       "yourShare": "Your share: {{amount}}",

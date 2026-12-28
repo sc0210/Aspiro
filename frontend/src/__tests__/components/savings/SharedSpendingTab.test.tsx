@@ -98,7 +98,7 @@ describe('SharedSpendingTab', () => {
     ] });
     renderTab();
 
-    const row = async (name: string) => (await screen.findByText(name)).closest('p') as HTMLElement;
+    const row = async (name: string) => (await screen.findByText(name)).closest('li') as HTMLElement;
     expect(within(await row('Bill 12')).getByText(/Owes you .*500/)).toBeInTheDocument();
     expect(within(await row('Bill 11')).getByText(/Part paid · .*300 left/)).toBeInTheDocument();
     expect(within(await row('Bill 10')).getByText('Paid back')).toBeInTheDocument();
@@ -107,6 +107,32 @@ describe('SharedSpendingTab', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Show 2 more (2 left)' }));
     expect(within(await row('Bill 1')).getByText('Paid back')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Show \d+ more/ })).not.toBeInTheDocument();
+  });
+
+  it('names the partner on bills I paid only when there is more than one', async () => {
+    api.listSplits.mockResolvedValue({ data: [split({})] });
+    const one = renderTab();
+    expect((await screen.findByText('Dinner')).closest('li')).not.toHaveTextContent('you paid · Bob');
+    one.unmount();
+    api.listSplits.mockResolvedValue({ data: [
+      split({}), split({ id: 's2', connection_id: 'conn-2', partner_name: 'Amy', description: 'Taxi' }),
+    ] });
+    renderTab();
+    expect((await screen.findByText('Dinner')).closest('li')).toHaveTextContent('you paid · Bob');
+    expect(screen.getByText('Taxi').closest('li')).toHaveTextContent('you paid · Amy');
+  });
+
+  it('opens a bill’s shares and actions on a tap', async () => {
+    api.listSplits.mockResolvedValue({ data: [split({})] });
+    renderTab();
+    const row = await screen.findByRole('button', { name: 'Details: Dinner' });
+    expect(row).toHaveAttribute('aria-expanded', 'false');
+    const detail = document.getElementById(row.getAttribute('aria-controls')!)!;
+    expect(detail).toHaveClass('hidden');
+    fireEvent.click(row);
+    expect(row).toHaveAttribute('aria-expanded', 'true');
+    expect(detail).not.toHaveClass('hidden');
+    expect(within(detail).getByRole('button', { name: 'Cancel split' })).toBeInTheDocument();
   });
 
   it('shows what the partner owes', async () => {

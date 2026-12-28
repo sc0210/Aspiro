@@ -48,7 +48,7 @@ export default function SharedBillsFilter({ splits, shown, filter, onChange, par
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">
-        <label className="relative flex-1 basis-full sm:basis-auto min-w-[10rem]">
+        <label className="relative flex-1 min-w-[10rem]">
           <span className="sr-only">{t('savings.splits.filter.search', 'Search shared bills')}</span>
           <MagnifyingGlassIcon className="w-4 h-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-500" aria-hidden="true" />
           <input type="search" value={filter.query} onChange={(e) => set({ query: e.target.value })}
@@ -100,12 +100,12 @@ export default function SharedBillsFilter({ splits, shown, filter, onChange, par
             ))}
           </select>
         )}
-        </div>
         <button type="button" onClick={exportCsv} disabled={shown.length === 0}
           className="min-h-[44px] inline-flex items-center gap-1.5 px-3 rounded-lg border border-gray-300 dark:border-gray-600 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500">
           <ArrowDownTrayIcon className="w-4 h-4" aria-hidden="true" />
           {t('savings.splits.export.button', 'Export CSV')}
         </button>
+        </div>
       </div>
       {isFiltered(filter) && (
         <p className="text-xs text-gray-600 dark:text-gray-400" aria-live="polite">
