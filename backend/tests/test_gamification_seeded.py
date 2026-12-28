@@ -21,6 +21,7 @@ from app.modules.portfolio.models import HoldingWalletType, Portfolio, Portfolio
 from app.modules.transactions.models import (
     PaymentMethod,
     Transaction,
+    TransactionStatus,
     TransactionType,
     TransactionWalletType,
 )
@@ -133,6 +134,43 @@ class TestCounters:
         assert current[A.EXPENSE_TRACKER.value] == 1
         assert current[A.REFERRAL_CHAMPION.value] == 0
         assert current[A.EARLY_ADOPTER.value] == 1  # user.level
+
+    async def test_deleted_and_unsettled_transactions_do_not_count(self, async_session, world):
+        await async_session.execute(
+            update(Transaction)
+            .where(Transaction.user_id == world.id, Transaction.payment_method == PaymentMethod.LINE_PAY)
+            .values(is_deleted=True)
+        )
+        await async_session.execute(
+            update(Transaction)
+            .where(Transaction.user_id == world.id, Transaction.currency == "USD")
+            .values(status=TransactionStatus.CANCELLED)
+        )
+        await async_session.commit()
+
+        progress = await GamificationRepository(async_session).get_achievement_progress(world.id)
+        current = {k: v["current_progress"] for k, v in progress.items()}
+        assert current[A.HUNDRED_TRANSACTIONS.value] == 1  # the Emergency income
+        assert current[A.QR_PAYMENT_MASTER.value] == 0
+        assert current[A.DIGITAL_WALLET_USER.value] == 0
+        assert current[A.MULTI_CURRENCY_TRACKER.value] == 1
+        assert current[A.EXPENSE_TRACKER.value] == 0
+
+    @pytest.mark.parametrize("quantity, counts", [("0", 1), ("1", 0)], ids=["sold", "deleted"])
+    async def test_a_sold_holding_counts_and_a_deleted_one_does_not(
+        self, async_session, world, quantity, counts
+    ):
+        # A sale closes the lot at 0; deleting one only marks it inactive.
+        await async_session.execute(
+            update(PortfolioHolding)
+            .where(PortfolioHolding.user_id == world.id)
+            .values(type="gold_savings", is_active=False, quantity=Decimal(quantity))
+        )
+        await async_session.commit()
+
+        progress = await GamificationRepository(async_session).get_achievement_progress(world.id)
+        for badge in (A.INVESTMENT_STARTER, A.DIVERSIFIED_PORTFOLIO, A.LOCAL_INVESTMENT_EXPLORER):
+            assert progress[badge.value]["current_progress"] == counts, badge
 
     async def test_untracked_types_are_hidden_until_unlocked(self, async_session, world):
         progress = await GamificationRepository(async_session).get_achievement_progress(world.id)
