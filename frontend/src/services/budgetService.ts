@@ -2,13 +2,13 @@ import { apiClient } from '@/lib/api-client';
 
 /**
  * income: what a month brings in. invest: what goes into investments a month, from savings.
- * month: a monthly limit. total: one large plan (a wedding), followed by its tag.
+ * month, year: a limit per month or per calendar year. total: one large plan (a wedding), followed by its tag.
  */
-export type BudgetKind = 'income' | 'invest' | 'month' | 'total';
+export type BudgetKind = 'income' | 'invest' | 'month' | 'year' | 'total';
 
 export interface BudgetLine {
   id: string;
-  kind: 'month' | 'total';
+  kind: 'month' | 'year' | 'total';
   name: string;
   amount: number;
   category: string | null;
@@ -16,7 +16,7 @@ export interface BudgetLine {
   tag: string | null;
   /** Kept when money is short. */
   is_priority: boolean;
-  /** This month's; for a total, everything so far. */
+  /** This month's or this year's; for a total, everything so far. */
   spent: number;
 }
 
@@ -35,11 +35,16 @@ export interface BudgetOverview {
   lines: BudgetLine[];
   /** Living costs no line follows. */
   other_spent: number;
+  /** This month's spending past a yearly limit. */
+  year_over: number;
   typical_other: number;
   /** A usual month per category, and per group ("group:food"). */
   typical: Record<string, number>;
   /** The same per group, with what a limit on one of its categories takes. */
   typical_whole: Record<string, number>;
+  /** The same two over the last 12 months, summed. */
+  past_year: Record<string, number>;
+  past_year_whole: Record<string, number>;
 }
 
 export interface BudgetWrite {

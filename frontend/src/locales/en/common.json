@@ -185,8 +185,25 @@
       "priorityHint": "Listed first, and never suggested for trimming.",
       "save": "Save",
       "remove": "Delete",
-      "confirmRemove": "Really delete?"
-    }
+      "confirmRemove": "Really delete?",
+      "year": "Yearly budget",
+      "period": "Limit per",
+      "per": {
+        "month": "Month",
+        "year": "Year"
+      },
+      "amountYear": "Amount per year",
+      "pastYear": "Last 12 months: {{amount}}",
+      "replaces": {
+        "month": "Replaces “{{name}}”, {{amount}} a month.",
+        "year": "Replaces “{{name}}”, {{amount}} a year."
+      }
+    },
+    "yearOver": "Over a yearly budget this month",
+    "setAside": "Set aside for yearly budgets",
+    "yearly": "Yearly budgets, {{year}}",
+    "yearlyHint": "For costs that do not come every month, such as travel or insurance. A twelfth is set aside each month, and it starts again on 1 January.",
+    "addYearly": "Add"
   },
   "housing": {
     "scenarios": {

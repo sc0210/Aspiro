@@ -11,7 +11,8 @@ export const demoBudget: BudgetOverview = {
     line('demo-rent', '房租', 25000, 25000, { category: 'Housing' }),
     line('demo-food', '飲食', 9000, 7800, { category: 'group:food' }),
     line('demo-shopping', '購物', 6000, 7200, { category: 'Shopping' }),
+    line('demo-insurance', '保險', 24000, 18000, { kind: 'year', category: 'Insurance' }),
     line('demo-trip', '日本旅行', 60000, 22000, { kind: 'total', tag: '日本' }),
   ],
-  other_spent: 8400, typical_other: 9000, typical: { Dining: 9200, Shopping: 6800, Housing: 25000 }, typical_whole: {},
+  other_spent: 8400, year_over: 0, typical_other: 9000, typical: { Dining: 9200, Shopping: 6800, Housing: 25000 }, typical_whole: {}, past_year: {}, past_year_whole: {},
 };

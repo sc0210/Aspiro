@@ -15,6 +15,8 @@ export interface BudgetPlan {
   income: number;
   /** Set aside for the monthly lines: each one's limit, or what it used when that is more. */
   planned: number;
+  /** A twelfth of the yearly limits, set aside each month so a yearly bill is no surprise. What goes past one counts in its month (year_over). */
+  setAside: number;
   /** What is left of this month's income. Below 0, the month draws on savings. */
   left: number;
   /** With nothing left: lines with room to spend less, the largest first. Never a priority one. */
@@ -31,12 +33,14 @@ export function readPlan(o: BudgetOverview): BudgetPlan {
   const income = o.income ?? o.typical_income;
   const months = o.lines.filter((l) => l.kind === 'month');
   const planned = months.reduce((sum, l) => sum + Math.max(l.amount, l.spent), 0);
-  const left = income - planned - o.other_spent;
+  const years = o.lines.filter((l) => l.kind === 'year');
+  const setAside = years.reduce((sum, l) => sum + l.amount, 0) / 12;
+  const left = income - planned - setAside - o.year_over - o.other_spent;
   const room = (l: BudgetLine) => l.amount - l.spent;
-  const monthly = income - months.reduce((sum, l) => sum + l.amount, 0) - o.typical_other - (o.invest ?? 0);
+  const monthly = income - months.reduce((sum, l) => sum + l.amount, 0) - setAside - o.typical_other - (o.invest ?? 0);
   const plansLeft = o.lines.filter((l) => l.kind === 'total').reduce((sum, l) => sum + Math.max(l.amount - l.spent, 0), 0);
   return {
-    income, planned, left, monthly, plansLeft,
+    income, planned, setAside, left, monthly, plansLeft,
     trim: left < 0
       ? months.filter((l) => !l.is_priority && room(l) > 0 && !FIXED.has(l.category ?? '')).sort((a, b) => room(b) - room(a)).slice(0, 2)
       : [],

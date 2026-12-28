@@ -37,7 +37,8 @@ beforeEach(() => {
       { id: 'gym', kind: 'month', name: 'Coach', amount: 6000, spent: 1500, category: 'Healthcare', subcategory: 'Fitness', tag: null, is_priority: true },
       { id: 'wed', kind: 'total', name: 'Wedding', amount: 400_000, spent: 35_000, category: null, subcategory: null, tag: 'wedding', is_priority: false },
     ],
-    other_spent: 4000, typical_other: 5000, typical: { Dining: 9_400, 'group:food': 12_600 }, typical_whole: {},
+    other_spent: 4000, year_over: 0, typical_other: 5000, typical: { Dining: 9_400, 'group:food': 12_600 }, typical_whole: {},
+    past_year: { 'group:food': 140_000, 'group:travel': 30_000 }, past_year_whole: {},
   };
 });
 
@@ -108,6 +109,85 @@ it('counts what a line already takes when it is widened to its group', () => {
   expect(screen.getByLabelText('budget.form.amount')).toHaveValue('9,000');
 });
 
+const travel = { id: 'travel', kind: 'month' as const, name: 'Trips', amount: 4_000, spent: 0, category: 'group:travel', subcategory: null, tag: null, is_priority: true };
+
+it('turns a monthly limit into a yearly one, and back without rounding it', async () => {
+  data.lines = [{ ...travel, amount: 4_001 }];
+  render(<BudgetPage />);
+  fireEvent.click(screen.getByRole('button', { name: /Trips/ }));
+  fireEvent.click(screen.getByRole('radio', { name: 'budget.form.per.year' }));
+  expect(screen.getByLabelText('budget.form.amountYear')).toHaveValue('48,012');
+  expect(screen.getByText(/budget\.form\.pastYear/)).toHaveTextContent('30,000');
+  fireEvent.click(screen.getByRole('radio', { name: 'budget.form.per.month' }));
+  expect(screen.getByLabelText('budget.form.amount')).toHaveValue('4,001');
+  fireEvent.click(screen.getByRole('radio', { name: 'budget.form.per.year' }));
+  await submit();
+  expect(save).toHaveBeenCalledWith({ id: 'travel', body: expect.objectContaining({ kind: 'year', amount: 48_012, category: 'group:travel' }) });
+});
+
+it('a new yearly limit takes the place of the monthly one on the same spending', async () => {
+  data.lines = [travel];
+  render(<BudgetPage />);
+  fireEvent.click(screen.getByRole('button', { name: 'budget.addYearly' }));
+  const follows = screen.getByLabelText('budget.form.follows');
+  fireEvent.change(follows, { target: { value: 'group:food|' } });
+  expect(screen.getByLabelText('budget.form.amountYear')).toHaveValue('140,000');
+  expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  // A suggestion follows the period too.
+  fireEvent.click(screen.getByRole('radio', { name: 'budget.form.per.month' }));
+  expect(screen.getByLabelText('budget.form.amount')).toHaveValue('12,600');
+  fireEvent.click(screen.getByRole('radio', { name: 'budget.form.per.year' }));
+  fireEvent.change(follows, { target: { value: 'group:travel|' } });
+  expect(screen.getByRole('status')).toHaveTextContent(/replaces\.month.*Trips.*4,000/);
+  expect(screen.getByRole('checkbox')).toBeChecked();  // it stays a priority unless cleared
+  await submit();
+  expect(save).toHaveBeenCalledWith({ id: 'travel', body: expect.objectContaining({ kind: 'year', amount: 30_000, is_priority: true }) });
+});
+
+it('never carries an amount to another period or category as it is', () => {
+  data.lines = [{ ...travel, id: 'eat', name: 'Dining', category: 'Dining', amount: 9_000 }];
+  render(<BudgetPage />);
+  const follow = (value: string) => fireEvent.change(screen.getByLabelText('budget.form.follows'), { target: { value } });
+  const per = (k: string) => fireEvent.click(screen.getByRole('radio', { name: `budget.form.per.${k}` }));
+  const amount = () => screen.getByLabelText(/^budget\.form\.amount/);
+  // Widened, switched to a year, away and back: still the saved limit, for a year.
+  fireEvent.click(screen.getByRole('button', { name: /^transactions:form\.groups\.food/ }));
+  per('year'); follow('group:travel|'); follow('group:food|');
+  expect(amount()).toHaveValue('108,000');
+  fireEvent.click(screen.getByRole('button', { name: 'common.cancel' }));
+  // No usual month for travel: its yearly figure over 12, but food's own once that is chosen.
+  data.lines = [];
+  fireEvent.click(screen.getByRole('button', { name: 'budget.addYearly' }));
+  follow('group:travel|'); per('month');
+  expect(amount()).toHaveValue('2,500');
+  follow('group:food|');
+  expect(amount()).toHaveValue('12,600');
+  // A typed amount comes back as it was typed.
+  per('year');
+  fireEvent.change(amount(), { target: { value: '100000' } });
+  per('month'); per('year');
+  expect(amount()).toHaveValue('100,000');
+});
+
+it('knows the whole of a group whose only category had the limit', () => {
+  data.lines = [{ ...travel, name: 'Shop', category: 'Shopping' }];
+  data.past_year_whole = { 'group:shopping': 80_000 };
+  render(<BudgetPage />);
+  fireEvent.click(screen.getByRole('button', { name: 'budget.addYearly' }));
+  fireEvent.change(screen.getByLabelText('budget.form.follows'), { target: { value: 'group:shopping|' } });
+  expect(screen.getByLabelText('budget.form.amountYear')).toHaveValue('80,000');
+});
+
+it('lists yearly limits apart, sets a twelfth aside, and does not offer their group again', () => {
+  data.lines = [{ ...travel, kind: 'year', amount: 60_000, spent: 61_000 }];
+  data.year_over = 1_000;
+  render(<BudgetPage />);
+  expect(screen.getByText('budget.setAside').closest('div')).toHaveTextContent('5,000');
+  expect(screen.getByText(/budget\.yearly .*2026/)).toBeInTheDocument();
+  expect(screen.getByText('budget.left').nextSibling).toHaveTextContent('40,000');
+  expect(screen.queryByRole('button', { name: /^transactions:form\.groups\.travel/ })).not.toBeInTheDocument();
+});
+
 it('keeps a limit on a category that is now offered as its group', () => {
   data.lines = [{ id: 'shop', kind: 'month', name: 'Shop', amount: 5_000, spent: 0, category: 'Shopping', subcategory: null, tag: null, is_priority: false }];
   render(<BudgetPage />);
@@ -130,6 +210,7 @@ it('says a month over income draws on savings', () => {
 });
 
 it('adds a limit on a detail, named after it, as a priority', async () => {
+  data.lines = [];
   render(<BudgetPage />);
   fireEvent.click(screen.getByRole('button', { name: 'budget.add' }));
   expect(screen.getByRole('button', { name: 'budget.form.save' })).toBeDisabled();

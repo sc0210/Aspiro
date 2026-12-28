@@ -9,10 +9,10 @@ import { Modal } from '@/components/ui/Modal';
 import { CATEGORIES, SUBCATEGORIES } from '@/components/transactions/TransactionFormFields';
 import { usePrivacy } from '@/contexts/PrivacyContext';
 import { useBudgetActions } from '@/hooks/useBudget';
-import { BUDGET_GROUPS, budgetGroupOf, followsLabel } from '@/lib/budget/groups';
+import { BUDGET_GROUPS, budgetGroupOf, followsLabel, sameSpending } from '@/lib/budget/groups';
 import { serverMessage } from '@/lib/serverMessage';
 import { categoryLabel, subcategoryLabel } from '@/lib/transactions/categoryLabel';
-import type { BudgetKind } from '@/services/budgetService';
+import type { BudgetKind, BudgetOverview } from '@/services/budgetService';
 import { cn } from '@/utils/cn';
 import { formatMoney } from '@/utils/formatters';
 
@@ -36,21 +36,20 @@ const HINT = 'mt-1 text-xs text-gray-500 dark:text-gray-400';
 const WHOLE_GROUP = new Set(BUDGET_GROUPS.filter((g) => g.categories.length === 1).map((g) => g.categories[0]));
 /** The select's value for "a tag instead of a category". */
 const BY_TAG = '#';
+/** The same limit for the other period. */
+const convert = (amount: string, from: BudgetKind, to: BudgetKind) =>
+  (from === to ? amount : String(Math.round(to === 'year' ? Number(amount) * 12 : Number(amount) / 12) || ''));
 
-export function BudgetForm({ initial, typical, typicalWhole, typicalIncome, onClose }: {
-  initial: BudgetDraft;
-  /** A usual month per category, to set a limit by. */
-  typical: Record<string, number>;
-  /** Per group, with what a limit on one of its categories takes. */
-  typicalWhole: Record<string, number>;
-  typicalIncome: number;
-  onClose: () => void;
-}) {
+export function BudgetForm({ initial, overview: o, onClose }: { initial: BudgetDraft; overview: BudgetOverview; onClose: () => void }) {
   const { t } = useTranslation(['common', 'transactions']);
   const { isValueVisible } = usePrivacy();
   const { save, remove } = useBudgetActions();
   const [draft, setDraft] = useState(initial);
   const [follows, setFollows] = useState(initial.tag ? BY_TAG : initial.category ? `${initial.category}|${initial.subcategory}` : '');
+  // The amount as it was typed, saved or suggested, and for which period: every other figure is worked out from it.
+  const [entered, setEntered] = useState({ amount: initial.amount, kind: initial.kind, suggested: !initial.id });
+  // Unset on a new line until it is ticked or cleared: one it replaces may be a priority.
+  const [priority, setPriority] = useState(initial.id ? initial.isPriority : undefined);
   const [removing, setRemoving] = useState(false);
   const set = (patch: Partial<BudgetDraft>) => setDraft((d) => ({ ...d, ...patch }));
 
@@ -58,14 +57,21 @@ export function BudgetForm({ initial, typical, typicalWhole, typicalIncome, onCl
   const byTag = draft.kind === 'total' || follows === BY_TAG;
   const amount = Number(draft.amount);
   const valid = amount >= 1 && (single || (draft.name.trim() !== '' && (byTag ? draft.tag.trim() !== '' : follows !== '')));
+  const periodic = draft.kind === 'month' || draft.kind === 'year';
+  // Spending has one limit: a new line on what another follows takes that one's place.
+  const lineOn = (category: string, subcategory: string, tag: string) => (periodic && !draft.id && (category || tag)
+    ? o.lines.find((l) => l.kind !== 'total' && sameSpending(l, { category, subcategory: subcategory || null, tag })) : undefined);
+  const taken = lineOn(draft.category, draft.subcategory, byTag ? draft.tag.trim() : '');
+  const isPriority = priority ?? taken?.is_priority ?? false;
   // What this amount could be compared with; a detail has no figure of its own.
-  const usualOf = (category: string, subcategory: string) => {
+  const usualOf = (category: string, subcategory: string, kind = draft.kind) => {
     if (!category || subcategory) return undefined;
-    // Widening this line from a category to its group: the group then covers what the line takes now too.
-    const widened = initial.was && category !== initial.was && budgetGroupOf(initial.was) === category;
-    return (widened ? typicalWhole : typical)[category] || undefined;
+    const [each, whole] = kind === 'year' ? [o.past_year, o.past_year_whole] : [o.typical, o.typical_whole];
+    // Widened from a category to its group: the group then covers what that category's line takes now too.
+    const widened = [initial.was, lineOn(category, '', '')?.category].some((was) => was && was !== category && budgetGroupOf(was) === category);
+    return (widened ? whole : each)[category] || undefined;
   };
-  const usual = draft.kind === 'income' ? typicalIncome : draft.kind === 'month' && !byTag ? usualOf(draft.category, draft.subcategory) : undefined;
+  const usual = draft.kind === 'income' ? o.typical_income : periodic && !byTag ? usualOf(draft.category, draft.subcategory) : undefined;
 
   const pick = (value: string) => {
     setFollows(value);
@@ -73,18 +79,26 @@ export function BudgetForm({ initial, typical, typicalWhole, typicalIncome, onCl
     const label = (c: string, s: string) => (s ? subcategoryLabel(s, t) : followsLabel(c, t));
     // A name nobody typed follows the choice.
     const auto = draft.name === '' || draft.name === label(draft.category, draft.subcategory);
-    const next = usualOf(category, subcategory);
-    const suggestion = next ? String(Math.round(next)) : '';
     // Opened to widen a limit: any other choice is a new line, and that limit stays as it is.
-    const widening = initial.id && initial.was && initial.was !== initial.category;
+    const widening = !!initial.id && !!initial.was && initial.was !== initial.category;
     const back = widening && category === initial.category;
-    // An amount that was only suggested, or that is the other limit's, follows the choice too.
-    const suggested = draft.id ? !!widening && !back : !!usual && draft.amount === String(Math.round(usual));
+    const next = back ? { amount: initial.amount, kind: initial.kind, suggested: false }
+      // An amount that was only suggested, or that is the other limit's, follows the choice too.
+      : (draft.id ? widening : entered.suggested) ? { amount: String(Math.round(usualOf(category, subcategory) ?? 0) || ''), kind: draft.kind, suggested: true }
+        : entered;
+    setEntered(next);
     set({
       category, subcategory, tag: '', ...(auto ? { name: label(category, subcategory) } : {}),
       ...(widening ? { id: back ? initial.id : undefined } : {}),
-      ...(back ? { amount: initial.amount } : suggested ? { amount: suggestion } : {}),
+      amount: convert(next.amount, next.kind, draft.kind),
     });
+  };
+
+  const setPeriod = (kind: 'month' | 'year') => {
+    const suggestion = entered.suggested && usualOf(draft.category, draft.subcategory, kind);
+    const next = suggestion ? { amount: String(Math.round(suggestion)), kind, suggested: true } : entered;
+    setEntered(next);
+    set({ kind, amount: convert(next.amount, next.kind, kind) });
   };
 
   const submit = async (e: React.FormEvent) => {
@@ -92,9 +106,9 @@ export function BudgetForm({ initial, typical, typicalWhole, typicalIncome, onCl
     if (!valid) return;
     try {
       await save.mutateAsync({
-        id: draft.id,
+        id: draft.id ?? taken?.id,
         body: {
-          kind: draft.kind, amount, name: draft.name.trim(), is_priority: draft.isPriority,
+          kind: draft.kind, amount, name: draft.name.trim(), is_priority: isPriority,
           category: byTag ? null : draft.category || null, subcategory: byTag ? null : draft.subcategory || null,
           tag: byTag ? draft.tag.trim() : null,
         },
@@ -130,7 +144,21 @@ export function BudgetForm({ initial, typical, typicalWhole, typicalIncome, onCl
         </div>
       }>
       <form id="budget-form" onSubmit={submit} className="space-y-4">
-        {draft.kind === 'month' && (
+        {periodic && (
+          <fieldset>
+            <legend className={LABEL}>{t('budget.form.period')}</legend>
+            <div className="flex rounded-xl bg-gray-100 p-1 dark:bg-gray-900">
+              {(['month', 'year'] as const).map((k) => (
+                <label key={k} className={cn('flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-lg text-sm font-medium has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary-500',
+                  draft.kind === k ? 'bg-white text-gray-900 shadow-sm dark:bg-gray-700 dark:text-white' : 'text-gray-600 dark:text-gray-400')}>
+                  <input type="radio" name="budget-period" className="sr-only" checked={draft.kind === k} onChange={() => setPeriod(k)} />
+                  {t(`budget.form.per.${k}`)}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        )}
+        {periodic && (
           <div>
             <label htmlFor="budget-follows" className={LABEL}>{t('budget.form.follows')}</label>
             <select id="budget-follows" data-autofocus className={FIELD} value={follows} onChange={(e) => pick(e.target.value)}>
@@ -170,13 +198,18 @@ export function BudgetForm({ initial, typical, typicalWhole, typicalIncome, onCl
           </div>
         )}
         <div>
-          <label htmlFor="budget-amount" className={LABEL}>{t(draft.kind === 'total' ? 'budget.form.amountTotal' : 'budget.form.amount')}</label>
-          <AmountInput id="budget-amount" className={cn(FIELD, 'tabular-nums')} value={draft.amount} decimals={0} onValueChange={(v) => set({ amount: v })} />
-          {!!usual && <p className={HINT}>{t('budget.form.usual', { amount: isValueVisible ? formatMoney(Math.round(usual), 'TWD') : '••••' })}</p>}
+          <label htmlFor="budget-amount" className={LABEL}>{t(draft.kind === 'total' ? 'budget.form.amountTotal' : draft.kind === 'year' ? 'budget.form.amountYear' : 'budget.form.amount')}</label>
+          <AmountInput id="budget-amount" className={cn(FIELD, 'tabular-nums')} value={draft.amount} decimals={0} onValueChange={(v) => { set({ amount: v }); setEntered({ amount: v, kind: draft.kind, suggested: false }); }} />
+          {!!usual && <p className={HINT}>{t(draft.kind === 'year' ? 'budget.form.pastYear' : 'budget.form.usual', { amount: isValueVisible ? formatMoney(Math.round(usual), 'TWD') : '••••' })}</p>}
         </div>
-        {draft.kind === 'month' && (
+        {taken && (
+          <p role="status" className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:bg-amber-900/20 dark:text-amber-300">
+            {t(`budget.form.replaces.${taken.kind}`, { name: taken.name, amount: isValueVisible ? formatMoney(taken.amount, 'TWD') : '••••' })}
+          </p>
+        )}
+        {periodic && (
           <label className="flex min-h-11 items-start gap-3 text-sm text-gray-900 dark:text-white">
-            <input type="checkbox" checked={draft.isPriority} onChange={(e) => set({ isPriority: e.target.checked })}
+            <input type="checkbox" checked={isPriority} onChange={(e) => setPriority(e.target.checked)}
               className="mt-0.5 h-5 w-5 shrink-0 rounded border-gray-300 text-primary-600 focus-visible:ring-2 focus-visible:ring-primary-500" />
             <span>{t('budget.priority')}<span className="block text-xs text-gray-500 dark:text-gray-400">{t('budget.form.priorityHint')}</span></span>
           </label>

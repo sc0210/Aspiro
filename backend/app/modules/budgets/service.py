@@ -1,10 +1,11 @@
 """The plan against the ledger.
 
 Every living cost counts once: a row goes to the first line that follows it, one-off
-plans before monthly limits, a tag before a detail, a detail before a whole category,
+plans before monthly and yearly limits, a tag before a detail, a detail before a whole category,
 a category before its group.
 So a wedding deposit does not eat the month's "Others", and Healthcare leaves alone
 what Healthcare · Fitness already took. What no line follows is ``other``.
+The same spending has a monthly or a yearly limit, never both.
 
 Investments are apart: buying a holding is not spending, and it is planned from
 savings rather than from the month's income.
@@ -35,6 +36,8 @@ ZERO = Decimal("0")
 # Finished months a usual month is read from.
 USUAL_MONTHS = 6
 MAX_LINES = 50
+# A limit may change between these; every other kind is kept.
+PERIODS = {BudgetKind.MONTH.value, BudgetKind.YEAR.value}
 
 
 def _same(a: Optional[str], b: Optional[str]) -> bool:
@@ -77,7 +80,7 @@ class BudgetService:
         budget = next((line for line in lines if line.id == budget_id), None)
         if budget_id is not None and budget is None:
             raise NotFoundException("Budget")
-        if budget is not None and budget.kind != data.kind:
+        if budget is not None and budget.kind != data.kind and not {budget.kind, data.kind} <= PERIODS:
             raise ValidationException("A budget keeps its kind. Delete it and add a new one.")
         if data.kind in (BudgetKind.INCOME.value, BudgetKind.INVEST.value):
             # One each: saving it again changes it.
@@ -120,10 +123,11 @@ class BudgetService:
         # The month the ledger starts in is partial, so it is left out.
         months = [m for n in range(1, USUAL_MONTHS + 1)
                   if first and (m := this - relativedelta(months=n)) > first.replace(day=1)]
-        start = months[-1] if months else this
+        # A year back always reaches 1 January, and every usual month.
+        year_ago = today - relativedelta(years=1) + relativedelta(days=1)
         living = await self.repo.living(
-            user_id, start, end, tagged_before=any(line.kind == BudgetKind.TOTAL.value for line in lines))
-        income = await self.repo.income(user_id, start, this - relativedelta(days=1)) if months else []
+            user_id, year_ago, end, tagged_before=any(line.kind == BudgetKind.TOTAL.value for line in lines))
+        income = await self.repo.income(user_id, months[-1], this - relativedelta(days=1)) if months else []
         investing = await self.repo.investing(user_id, this, end)
         rates = await twd_rates_for(self.db, {row.currency for row in [*living, *income, *investing]})
 
@@ -136,14 +140,18 @@ class BudgetService:
                 sums[row.day.replace(day=1)] += twd(row)
             return sums
 
+        since = {BudgetKind.MONTH.value: this, BudgetKind.YEAR.value: this.replace(month=1)}
         spent: Dict[UUID, Decimal] = defaultdict(lambda: ZERO)
+        yearly_now: Dict[UUID, Decimal] = defaultdict(lambda: ZERO)  # what this month added to a yearly line
         unfollowed, by_category, by_group = [], defaultdict(list), defaultdict(list)
         for row in living:
             line = line_for(row, lines)
             whole = line is not None and line.kind == BudgetKind.TOTAL.value
-            if line is not None and (whole or row.day >= this):
+            if line is not None and row.day >= since.get(line.kind, date.min):
                 spent[line.id] += twd(row)
-            if row.day < start or whole:
+                if line.kind == BudgetKind.YEAR.value and row.day >= this:
+                    yearly_now[line.id] += twd(row)
+            if row.day < year_ago or whole:
                 continue
             if line is None or not (line.tag or line.subcategory):
                 # What a limit on the whole category would have to cover.
@@ -158,6 +166,10 @@ class BudgetService:
 
         def usual_of(rows_by: Dict[str, list]) -> Dict[str, float]:
             return {name: float(level) for name, rows in rows_by.items() if (level := usual(monthly(rows), months)) > 0}
+
+        def past_year_of(rows_by: Dict[str, list]) -> Dict[str, float]:
+            # Not what is dated later this month: a monthly bill would count 13 times.
+            return {name: float(sum((twd(row) for row in rows if row.day <= today), ZERO)) for name, rows in rows_by.items()}
 
         balances = await TransactionRepository(self.db).cash_balances_twd(user_id)
         return BudgetOverview(
@@ -174,6 +186,10 @@ class BudgetService:
                    for line in lines],
             other_spent=float(other.get(this, ZERO)),
             typical_other=float(usual(other, months)),
+            year_over=float(sum((min(yearly_now[line.id], max(spent[line.id] - line.amount, ZERO))
+                                 for line in lines if line.kind == BudgetKind.YEAR.value), ZERO)),
             typical=usual_of(by_category),
             typical_whole=usual_of(by_group),
+            past_year=past_year_of(by_category),
+            past_year_whole=past_year_of(by_group),
         )

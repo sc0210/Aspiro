@@ -16,6 +16,7 @@ class BudgetKind(str, enum.Enum):
     INCOME = "income"  # what a month brings in (one per user)
     INVEST = "invest"  # what goes into investments each month, from savings (one per user)
     MONTH = "month"    # a monthly limit on a group, a category, a detail of one, or a tag
+    YEAR = "year"      # the same, for a calendar year: costs that do not come every month
     TOTAL = "total"    # one large plan (a wedding, a trip), followed by its tag
 
 
@@ -71,7 +72,7 @@ class Budget(BaseModel):
     is_priority: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
 
     __table_args__ = (
-        CheckConstraint("kind IN ('income', 'invest', 'month', 'total')", name="budget_kind"),
+        CheckConstraint("kind IN ('income', 'invest', 'month', 'year', 'total')", name="budget_kind"),
         CheckConstraint("amount > 0", name="budget_positive_amount"),
         Index("idx_budgets_user", "user_id"),
         Index("uq_budgets_one_per_user", "user_id", "kind", unique=True,

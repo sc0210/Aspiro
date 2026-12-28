@@ -301,3 +301,7 @@ WHERE (symbol IN ('BTC-USD', 'ETH-USD', 'SOL-USD', 'BNB-USD', 'XRP-USD', 'ADA-US
 -- 2026_12_27_budgets: expect 'present'.
 SELECT 'budgets table' AS what,
        CASE WHEN to_regclass('budgets') IS NULL THEN 'missing' ELSE 'present' END AS value;
+-- 2026_12_29_yearly_budgets: expect 'allowed'.
+SELECT 'yearly budgets' AS what,
+       CASE WHEN EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'budget_kind'
+                         AND pg_get_constraintdef(oid) LIKE '%year%') THEN 'allowed' ELSE 'missing' END AS value;
