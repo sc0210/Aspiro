@@ -1,42 +1,26 @@
 'use client';
 
 import { RelatedMoneyLinks } from '@/components/layout/RelatedMoneyLinks';
-import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
-import { PlusIcon } from '@heroicons/react/24/outline';
+import { ChevronDownIcon, PlusIcon } from '@heroicons/react/24/outline';
 import { apiClient, ApiError } from '@/lib/api-client';
 import { invalidateAllFinancialData, QUERY_KEYS } from '@/hooks/useDataSynchronization';
-import { formatCurrency } from '@/utils/formatters';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import NewSplitModal from './NewSplitModal';
 import SettleUpModal, { type SettleTarget } from './SettleUpModal';
 import AmendSplitModal from './AmendSplitModal';
 import SplitInsights from './SplitInsights';
 import SharedBillsFilter from './SharedBillsFilter';
+import SharedBillRow from './SharedBillRow';
+import { money, shortDate, STATUS_STYLE } from './sharedBillFormat';
 import { EMPTY_FILTER, filterSplits, monthLabel, monthOf, owedByBill, type SplitFilter, partnerLabels } from './sharedSpendingStats';
 import type { PeerBalanceOut, PeerConnectionOut, RecurringSplitOut, SettlementOut, SplitOut, SplitPolicy } from '@/shared/types';
 import { EVERY, perMonth, type RepeatFrequency } from '@/lib/savings/nextMonth';
 
 import { Card } from '@/components/ui/Card';
 import { DemoNotice } from '@/components/ui/DemoNotice';
-/** "Dec 1", or "Dec 1, 2027" when it isn't this year. */
-const shortDate = (isoDay: string, locale: string) => {
-  const d = new Date(`${isoDay}T00:00:00`);
-  const thisYear = d.getFullYear() === new Date().getFullYear();
-  return d.toLocaleDateString(locale, thisYear ? { month: 'short', day: 'numeric' } : { year: 'numeric', month: 'short', day: 'numeric' });
-};
-
-const money = (value: number, currency: string) =>
-  formatCurrency(Math.abs(value), currency, currency === 'TWD' ? { precision: 0 } : {});
-
-const STATUS_STYLE: Record<SplitOut['status'], string> = {
-  proposed: 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-200',
-  active: 'bg-prosperity-100 text-prosperity-800 dark:bg-prosperity-900/30 dark:text-prosperity-200',
-  declined: 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-300',
-  voided: 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-300',
-};
-
 /** Rows each history list shows before "Show more". */
 const PAGE = 10;
 
@@ -84,6 +68,7 @@ export default function SharedSpendingTab({ connections, demo }: { connections: 
   const [repaymentLimit, setRepaymentLimit] = useState(PAGE);
   const [settlements, setSettlements] = useState<SettlementOut[]>([]);
   const [settleTarget, setSettleTarget] = useState<SettleTarget | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState<string | null>(null);
   const [amendTarget, setAmendTarget] = useState<SplitOut | null>(null);
   const [recurring, setRecurring] = useState<RecurringSplitOut[]>([]);
   const [confirmStop, setConfirmStop] = useState<RecurringSplitOut | null>(null);
@@ -216,7 +201,14 @@ export default function SharedSpendingTab({ connections, demo }: { connections: 
   const toConfirm = settlements.filter((p) => p.status === 'proposed' && !p.created_by_me);
   const repayments = settlements.filter((p) => !(p.status === 'proposed' && !p.created_by_me));
   const shownBills = useMemo(() => filterSplits(others, billFilter), [others, billFilter]);
-  const visibleBills = shownBills.slice(0, billLimit);
+  const billMonths = useMemo(() => {
+    const months = new Map<string, SplitOut[]>();
+    for (const s of shownBills.slice(0, billLimit)) {
+      const m = monthOf(s.split_date);
+      months.set(m, [...(months.get(m) ?? []), s]);
+    }
+    return [...months];
+  }, [shownBills, billLimit]);
   // What each accepted bill still has owing once repayments count (oldest paid first).
   const owed = useMemo(() => owedByBill(splits, balances), [splits, balances]);
   // One naming for partners everywhere on the tab, from every bill (see partnerLabels).
@@ -228,16 +220,20 @@ export default function SharedSpendingTab({ connections, demo }: { connections: 
   );
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between gap-3">
+    <div className="space-y-4 sm:space-y-6">
+      {/* Said until there is a bill to show it. */}
+      {!loading && splits.length === 0 && (
         <p className="text-sm text-gray-600 dark:text-gray-400">
           {t('savings.splits.intro', 'Split a bill and each of you records only your own share.')}
         </p>
+      )}
+      <div className="flex items-center justify-between gap-3">
+        <RelatedMoneyLinks current="splits" />
         {!readOnly && (
         <button
           type="button"
           onClick={() => setIsNewOpen(true)}
-          className="shrink-0 inline-flex items-center gap-1.5 min-h-[44px] px-4 rounded-lg bg-primary-700 hover:bg-primary-800 text-white text-sm font-semibold"
+          className="ml-auto shrink-0 inline-flex items-center gap-1.5 min-h-[44px] px-4 rounded-lg bg-primary-700 hover:bg-primary-800 text-white text-sm font-semibold"
         >
           <PlusIcon className="w-4 h-4" aria-hidden="true" />
           {t('savings.splits.new', 'Split a bill')}
@@ -248,8 +244,6 @@ export default function SharedSpendingTab({ connections, demo }: { connections: 
       {readOnly && (
         <DemoNotice>{t('savings.splits.demoSample', 'Sample shared bills. Sign in to split real bills with a partner and settle up.')}</DemoNotice>
       )}
-
-      <RelatedMoneyLinks current="splits" />
 
       {error && <p role="alert" className="text-sm text-error-700 dark:text-error-400">{error}</p>}
       {notice && <p role="status" className="text-sm text-prosperity-700 dark:text-prosperity-400">{notice}</p>}
@@ -265,7 +259,7 @@ export default function SharedSpendingTab({ connections, demo }: { connections: 
               </p>
             ) : b.balances.filter((x) => x.net !== 0).map((x) => (
               <div key={x.currency} className="flex items-center justify-between gap-2">
-                <p className={`text-sm font-semibold ${x.net > 0
+                <p className={`text-base font-semibold ${x.net > 0
                   ? 'text-prosperity-700 dark:text-prosperity-400' : 'text-error-700 dark:text-error-400'}`}>
                   {x.net > 0
                     ? t('savings.splits.owesYou', '{{name}} owes you {{amount}}', { name: b.partner_name, amount: money(x.net, x.currency) })
@@ -294,6 +288,15 @@ export default function SharedSpendingTab({ connections, demo }: { connections: 
             ))}
             {/* A former partner keeps their balance card, but has no setting left. */}
             {!readOnly && connections.some((c) => c.id === b.connection_id) && (
+            <>
+            {/* Set once and rarely again: folded on a phone. */}
+            <button type="button" aria-expanded={settingsOpen === b.connection_id} aria-controls={`split-settings-${b.connection_id}`}
+              onClick={() => setSettingsOpen((id) => (id === b.connection_id ? null : b.connection_id))}
+              className="sm:hidden -mb-2 min-h-[44px] inline-flex items-center gap-1 text-xs font-medium text-gray-600 dark:text-gray-400 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500">
+              {t('savings.splits.settings', 'Bill settings')}
+              <ChevronDownIcon className={`w-4 h-4 transition-transform ${settingsOpen === b.connection_id ? 'rotate-180' : ''}`} aria-hidden="true" />
+            </button>
+            <div id={`split-settings-${b.connection_id}`} className={`${settingsOpen === b.connection_id ? 'block' : 'hidden'} sm:block`}>
             <label className="mt-3 block text-xs text-gray-600 dark:text-gray-400">
               {t('savings.splits.policyLabel', 'Bills from {{name}}', { name: b.partner_name })}
               <select
@@ -308,8 +311,6 @@ export default function SharedSpendingTab({ connections, demo }: { connections: 
                 <option value="off">{t('savings.splits.policy.off', 'Don’t allow')}</option>
               </select>
             </label>
-            )}
-            {!readOnly && connections.some((c) => c.id === b.connection_id) && (
             <label className="mt-2 flex items-center gap-2 min-h-[44px] text-xs text-gray-600 dark:text-gray-400 cursor-pointer">
               <input
                 type="checkbox"
@@ -320,6 +321,8 @@ export default function SharedSpendingTab({ connections, demo }: { connections: 
               />
               {t('savings.splits.notifyLabel', 'Notify me about {{name}}’s bills and repayments', { name: b.partner_name })}
             </label>
+            </div>
+            </>
             )}
           </Card>
         ))}
@@ -401,7 +404,7 @@ export default function SharedSpendingTab({ connections, demo }: { connections: 
                 <p className="font-semibold">
                   {t('savings.splits.settle.confirmPrompt', '{{name}} says they paid you back {{amount}}', { name: p.partner_name, amount: money(p.amount, p.currency) })}
                 </p>
-                <p>{p.settled_on}{p.note ? ` · ${p.note}` : ''}</p>
+                <p>{shortDate(p.settled_on, i18n?.language || 'en')}{p.note ? ` · ${p.note}` : ''}</p>
               </div>
               {!readOnly && <div className="flex gap-2">
                 <button type="button" disabled={busyId === p.id}
@@ -420,40 +423,46 @@ export default function SharedSpendingTab({ connections, demo }: { connections: 
         </section>
       )}
 
-      {/* Repayments */}
-      {repayments.length > 0 && (
-        <section aria-label={t('savings.splits.settle.history', 'Repayments')} className="space-y-2">
-          <h3 className="text-sm font-semibold text-gray-900 dark:text-white">{t('savings.splits.settle.history', 'Repayments')}</h3>
-          {repayments.slice(0, repaymentLimit).map((p) => (
-            <Card key={p.id} padding="sm" className="flex flex-col sm:flex-row sm:items-center gap-2">
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-semibold text-gray-900 dark:text-white truncate">
-                  {p.i_paid
-                    ? t('savings.splits.settle.youPaid', 'You paid {{name}} {{amount}}', { name: p.partner_name, amount: money(p.amount, p.currency) })
-                    : t('savings.splits.settle.theyPaid', '{{name}} paid you {{amount}}', { name: p.partner_name, amount: money(p.amount, p.currency) })}
-                  <span className={`ml-2 text-xs font-medium px-1.5 py-0.5 rounded-full ${SETTLEMENT_STYLE[p.status]}`}>
-                    {t(`savings.splits.settle.status.${p.status}`, p.status)}
-                  </span>
-                </p>
-                <p className="text-xs text-gray-600 dark:text-gray-400">{p.settled_on}{p.note ? ` · ${p.note}` : ''}</p>
-              </div>
-              {!readOnly && p.status === 'proposed' && p.created_by_me && (
-                <button type="button" disabled={busyId === p.id} onClick={() => act(p, () => apiClient.voidSettlement(p.id), false)}
-                  className="min-h-[44px] px-3 rounded-lg text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 disabled:opacity-50">
-                  {t('savings.splits.withdraw', 'Withdraw')}
-                </button>
-              )}
-              {!readOnly && p.status === 'confirmed' && !p.i_paid && (
-                <button type="button" disabled={busyId === p.id} onClick={() => act(p, () => apiClient.voidSettlement(p.id), false)}
-                  className="min-h-[44px] px-3 rounded-lg text-sm font-medium text-error-700 dark:text-error-400 hover:bg-error-50 dark:hover:bg-error-900/20 disabled:opacity-50">
-                  {t('savings.splits.settle.undo', 'Undo')}
-                </button>
-              )}
+      {/* History */}
+      <section aria-label={t('savings.splits.history', 'Shared bills')} className="space-y-2">
+        <h3 className="text-sm font-semibold text-gray-900 dark:text-white">{t('savings.splits.history', 'Shared bills')}</h3>
+        {!loading && others.length === 0 && (
+          <p className="text-sm text-gray-600 dark:text-gray-400">{t('savings.splits.empty', 'No shared bills yet.')}</p>
+        )}
+        {others.length > 0 && (
+          <SharedBillsFilter splits={others} shown={shownBills} filter={billFilter}
+            onChange={(f) => { setBillFilter(f); setBillLimit(PAGE); }} partnerLabels={labels} />
+        )}
+        {others.length > 0 && shownBills.length === 0 && (
+          <p className="text-sm text-gray-600 dark:text-gray-400">{t('savings.splits.filter.noMatch', 'No bills match these filters.')}</p>
+        )}
+        {/* A card a month: the list runs back a year or more. */}
+        {billMonths.map(([month, bills]) => (
+          <div key={month}>
+            <h4 className="pt-1 pb-2 text-xs font-semibold uppercase tracking-wide text-gray-600 dark:text-gray-400">
+              {monthLabel(month, i18n?.language || 'en')}
+            </h4>
+            <Card padding="none" clip>
+              <ul className="divide-y divide-gray-100 dark:divide-gray-700">
+                {bills.map((s) => (
+                  <SharedBillRow key={s.id} split={s} left={owed.get(s.id)}
+                    partnerLabel={labels.size > 1 ? labels.get(s.connection_id) : undefined} readOnly={readOnly} busy={busyId === s.id}
+                    onChange={() => setAmendTarget(s)}
+                    onWithdrawChange={() => void act(s, () => apiClient.withdrawAmendment(s.id), false)}
+                    onWithdraw={() => void act(s, () => apiClient.voidSplit(s.id))}
+                    onAskCancel={() => void act(s, () => apiClient.requestCancelSplit(s.id), false)}
+                    onCancel={() => setConfirmCancel({ split: s, viaRequest: false })} />
+                ))}
+              </ul>
             </Card>
-          ))}
-          <ShowMore total={repayments.length} limit={repaymentLimit} onMore={() => setRepaymentLimit((n) => n + PAGE)} />
-        </section>
-      )}
+          </div>
+        ))}
+        <ShowMore total={shownBills.length} limit={billLimit} onMore={() => setBillLimit((n) => n + PAGE)} />
+      </section>
+
+      {/* What the accepted bills add up to */}
+      <SplitInsights splits={insightSplits}
+        partnerName={billFilter.partner ? labels.get(billFilter.partner) : undefined} partnerLabels={labels} />
 
       {/* Repeating bills: the ones I pay, and the ones a partner pays and splits with me */}
       {recurring.length > 0 && (
@@ -507,113 +516,47 @@ export default function SharedSpendingTab({ connections, demo }: { connections: 
         </section>
       )}
 
-      {/* What the accepted bills add up to */}
-      <SplitInsights splits={insightSplits}
-        partnerName={billFilter.partner ? labels.get(billFilter.partner) : undefined} partnerLabels={labels} />
-
-      {/* History */}
-      <section aria-label={t('savings.splits.history', 'Shared bills')} className="space-y-2">
-        <h3 className="text-sm font-semibold text-gray-900 dark:text-white">{t('savings.splits.history', 'Shared bills')}</h3>
-        {!loading && others.length === 0 && (
-          <p className="text-sm text-gray-600 dark:text-gray-400">{t('savings.splits.empty', 'No shared bills yet.')}</p>
-        )}
-        {others.length > 0 && (
-          <SharedBillsFilter splits={others} shown={shownBills} filter={billFilter}
-            onChange={(f) => { setBillFilter(f); setBillLimit(PAGE); }} partnerLabels={labels} />
-        )}
-        {others.length > 0 && shownBills.length === 0 && (
-          <p className="text-sm text-gray-600 dark:text-gray-400">{t('savings.splits.filter.noMatch', 'No bills match these filters.')}</p>
-        )}
-        {visibleBills.map((s, i) => {
-          const left = owed.get(s.id);
-          const share = s.payer_is_me ? s.partner_share : s.my_share;
-          return (
-          <Fragment key={s.id}>
-          {/* A month heading wherever the month changes: the list runs back a year or more. */}
-          {(i === 0 || monthOf(visibleBills[i - 1].split_date) !== monthOf(s.split_date)) && (
-            <h4 className="pt-2 text-xs font-semibold uppercase tracking-wide text-gray-600 dark:text-gray-400">
-              {monthLabel(monthOf(s.split_date), i18n?.language || 'en')}
-            </h4>
-          )}
-          <Card padding="sm" className={`flex flex-col sm:flex-row sm:items-center gap-2 ${left === 0 ? 'bg-gray-50 dark:bg-gray-800/60' : ''}`}>
-            <div className="flex-1 min-w-0">
-              {/* Wraps rather than truncates: the chip carries an amount on a phone too. */}
-              <p className="text-sm font-semibold text-gray-900 dark:text-white flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                <span className="truncate min-w-0">{s.description}</span>
-                {left === undefined ? (
-                  <span className={`text-xs font-medium px-1.5 py-0.5 rounded-full ${STATUS_STYLE[s.status]}`}>
-                    {t(`savings.splits.status.${s.status}`, s.status)}
-                  </span>
-                ) : (
-                  <span className={`text-xs font-medium px-1.5 py-0.5 rounded-full ${left === 0 ? STATUS_STYLE.voided : STATUS_STYLE.proposed}`}>
-                    {left === 0
-                      ? t('savings.splits.paidBack.done', 'Paid back')
-                      : left < share
-                        ? t('savings.splits.paidBack.part', 'Part paid · {{amount}} left', { amount: money(left, s.currency) })
-                        : s.payer_is_me
-                          ? t('savings.splits.paidBack.owesYou', 'Owes you {{amount}}', { amount: money(left, s.currency) })
-                          : t('savings.splits.paidBack.youOwe', 'You owe {{amount}}', { amount: money(left, s.currency) })}
-                  </span>
-                )}
-              </p>
-              <p className="text-xs text-gray-600 dark:text-gray-400">
-                {s.split_date}{s.category_name ? ` · ${t(`transactions:form.categories.${s.category_name}`, s.category_name)}` : ''} · {money(s.total_amount, s.currency)} · {t('savings.splits.shares', 'you {{mine}} / {{name}} {{theirs}}', {
-                  mine: money(s.my_share, s.currency), theirs: money(s.partner_share, s.currency), name: s.partner_name,
-                })}
-              </p>
-              {s.pending_amendment?.proposed_by_me && s.pending_amendment.kind === 'cancel' && (
-                <p className="text-xs text-amber-800 dark:text-amber-200">
-                  {t('savings.splits.cancelRequest.sent', 'You asked {{name}} to cancel this split', { name: s.partner_name })}
+      {/* Repayments */}
+      {repayments.length > 0 && (
+        <section aria-label={t('savings.splits.settle.history', 'Repayments')} className="space-y-2">
+          <h3 className="text-sm font-semibold text-gray-900 dark:text-white">{t('savings.splits.settle.history', 'Repayments')}</h3>
+          <Card padding="none" clip>
+          <ul className="divide-y divide-gray-100 dark:divide-gray-700">
+          {repayments.slice(0, repaymentLimit).map((p) => (
+            <li key={p.id} className="flex items-center gap-2 px-4 py-2">
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-semibold text-gray-900 dark:text-white">
+                  {p.i_paid
+                    ? t('savings.splits.settle.youPaid', 'You paid {{name}} {{amount}}', { name: p.partner_name, amount: money(p.amount, p.currency) })
+                    : t('savings.splits.settle.theyPaid', '{{name}} paid you {{amount}}', { name: p.partner_name, amount: money(p.amount, p.currency) })}
+                  {/* Confirmed is the normal case: only the others are named. */}
+                  {p.status !== 'confirmed' && (
+                    <span className={`ml-2 text-xs font-medium px-1.5 py-0.5 rounded-full ${SETTLEMENT_STYLE[p.status]}`}>
+                      {t(`savings.splits.settle.status.${p.status}`, p.status)}
+                    </span>
+                  )}
                 </p>
+                <p className="text-xs text-gray-600 dark:text-gray-400">{shortDate(p.settled_on, i18n?.language || 'en')}{p.note ? ` · ${p.note}` : ''}</p>
+              </div>
+              {!readOnly && p.status === 'proposed' && p.created_by_me && (
+                <button type="button" disabled={busyId === p.id} onClick={() => act(p, () => apiClient.voidSettlement(p.id), false)}
+                  className="shrink-0 min-h-[44px] px-3 rounded-lg text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 disabled:opacity-50">
+                  {t('savings.splits.withdraw', 'Withdraw')}
+                </button>
               )}
-              {s.pending_amendment?.proposed_by_me && s.pending_amendment.kind !== 'cancel' && (
-                <p className="text-xs text-amber-800 dark:text-amber-200">
-                  {t('savings.splits.amend.sent', 'Change sent: {{total}} · you {{mine}} / {{name}} {{theirs}}', {
-                    total: money(s.pending_amendment.total_amount, s.currency),
-                    mine: money(s.pending_amendment.my_share, s.currency),
-                    theirs: money(s.pending_amendment.partner_share, s.currency), name: s.partner_name,
-                  })}
-                </p>
+              {!readOnly && p.status === 'confirmed' && !p.i_paid && (
+                <button type="button" disabled={busyId === p.id} onClick={() => act(p, () => apiClient.voidSettlement(p.id), false)}
+                  className="shrink-0 min-h-[44px] px-3 rounded-lg text-sm font-medium text-error-700 dark:text-error-400 hover:bg-error-50 dark:hover:bg-error-900/20 disabled:opacity-50">
+                  {t('savings.splits.settle.undo', 'Undo')}
+                </button>
               )}
-            </div>
-            {!readOnly && s.pending_amendment?.proposed_by_me && (
-              <button type="button" disabled={busyId === s.id} onClick={() => act(s, () => apiClient.withdrawAmendment(s.id), false)}
-                className="min-h-[44px] px-3 rounded-lg text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 disabled:opacity-50">
-                {s.pending_amendment.kind === 'cancel'
-                  ? t('savings.splits.cancelRequest.withdraw', 'Withdraw request')
-                  : t('savings.splits.amend.withdraw', 'Withdraw change')}
-              </button>
-            )}
-            {!readOnly && ((s.status === 'active' && !s.pending_amendment) || (s.status === 'proposed' && s.created_by_me)) && (
-              <button type="button" disabled={busyId === s.id} onClick={() => setAmendTarget(s)}
-                className="min-h-[44px] px-3 rounded-lg text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 disabled:opacity-50">
-                {t('savings.splits.amend.button', 'Change')}
-              </button>
-            )}
-            {!readOnly && s.status === 'proposed' && s.created_by_me && (
-              <button type="button" disabled={busyId === s.id} onClick={() => act(s, () => apiClient.voidSplit(s.id))}
-                className="min-h-[44px] px-3 rounded-lg text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 disabled:opacity-50">
-                {t('savings.splits.withdraw', 'Withdraw')}
-              </button>
-            )}
-            {!readOnly && s.status === 'active' && !s.payer_is_me && !s.pending_amendment && (
-              <button type="button" disabled={busyId === s.id} onClick={() => act(s, () => apiClient.requestCancelSplit(s.id), false)}
-                className="min-h-[44px] px-3 rounded-lg text-sm font-medium text-error-700 dark:text-error-400 hover:bg-error-50 dark:hover:bg-error-900/20 disabled:opacity-50">
-                {t('savings.splits.cancelRequest.button', 'Ask to cancel')}
-              </button>
-            )}
-            {!readOnly && s.status === 'active' && s.payer_is_me && (
-              <button type="button" disabled={busyId === s.id} onClick={() => setConfirmCancel({ split: s, viaRequest: false })}
-                className="min-h-[44px] px-3 rounded-lg text-sm font-medium text-error-700 dark:text-error-400 hover:bg-error-50 dark:hover:bg-error-900/20 disabled:opacity-50">
-                {t('savings.splits.cancel', 'Cancel split')}
-              </button>
-            )}
+            </li>
+          ))}
+          </ul>
           </Card>
-          </Fragment>
-          );
-        })}
-        <ShowMore total={shownBills.length} limit={billLimit} onMore={() => setBillLimit((n) => n + PAGE)} />
-      </section>
+          <ShowMore total={repayments.length} limit={repaymentLimit} onMore={() => setRepaymentLimit((n) => n + PAGE)} />
+        </section>
+      )}
 
       <NewSplitModal isOpen={isNewOpen} onClose={() => setIsNewOpen(false)} onSuccess={() => void changed()} connections={connections} />
       <AmendSplitModal split={amendTarget} onClose={() => setAmendTarget(null)} onSuccess={() => void changed()} />

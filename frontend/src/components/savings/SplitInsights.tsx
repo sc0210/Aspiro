@@ -115,7 +115,7 @@ export default function SplitInsights({ splits, partnerName, partnerLabels }: Sp
             aria-label={t('savings.splits.insights.prevMonth', 'Previous month')}>
             <ChevronLeftIcon className="w-4 h-4" />
           </button>
-          <span className="min-w-[7.5rem] text-center text-sm font-medium text-gray-900 dark:text-white" aria-live="polite">
+          <span className="min-w-[6.5rem] sm:min-w-[7.5rem] text-center text-sm font-medium text-gray-900 dark:text-white" aria-live="polite">
             {allTime ? t('savings.splits.insights.allTime', 'All time') : monthLabel(month)}
           </span>
           <button type="button" className={stepBtn} disabled={allTime || month >= thisMonth}
@@ -149,8 +149,14 @@ export default function SplitInsights({ splits, partnerName, partnerLabels }: Sp
         ))}
       </dl>
 
+      {/* One legend for both charts. */}
+      <ul className="flex gap-4 text-xs text-gray-700 dark:text-gray-300" aria-label={t('savings.splits.insights.legend', 'Legend')}>
+        <li className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm" style={{ backgroundColor: colors.mine }} aria-hidden="true" />{t('savings.splits.insights.you', 'You')}</li>
+        <li className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm" style={{ backgroundColor: colors.partner }} aria-hidden="true" />{partnerLabel}</li>
+      </ul>
+
       <div className="grid gap-4 lg:grid-cols-2">
-        {/* Where it went: one series, so bars in one hue and no legend. */}
+        {/* Where it went, each bar cut into the two shares. */}
         <div>
           <h4 className="text-xs font-semibold text-gray-700 dark:text-gray-300 mb-2">
             {t('savings.splits.insights.byCategory', 'By category')}
@@ -171,7 +177,10 @@ export default function SplitInsights({ splits, partnerName, partnerLabels }: Sp
                     </span>
                   </div>
                   <div className="mt-1 h-2 rounded-full bg-gray-100 dark:bg-gray-700" aria-hidden="true">
-                    <div className="h-2 rounded-full" style={{ width: `${largest > 0 ? Math.max(2, (c.total / largest) * 100) : 0}%`, backgroundColor: colors.mine }} />
+                    <div className="h-2 rounded-full overflow-hidden flex gap-0.5" style={{ width: `${largest > 0 ? Math.max(2, (c.total / largest) * 100) : 0}%` }}>
+                      {c.mine > 0 && <div style={{ flexGrow: c.mine, backgroundColor: colors.mine }} />}
+                      {c.total > c.mine && <div style={{ flexGrow: c.total - c.mine, backgroundColor: colors.partner }} />}
+                    </div>
                   </div>
                 </li>
               ))}
@@ -179,15 +188,11 @@ export default function SplitInsights({ splits, partnerName, partnerLabels }: Sp
           )}
         </div>
 
-        {/* How it moved: two series stacked, so a legend and a hover tooltip. */}
+        {/* How it moved: the same two shares, stacked, with a hover tooltip. */}
         <div>
           <h4 className="text-xs font-semibold text-gray-700 dark:text-gray-300 mb-2">
             {t('savings.splits.insights.trend', 'Last {{count}} months', { count: TREND_MONTHS })}
           </h4>
-          <ul className="flex gap-4 text-xs text-gray-700 dark:text-gray-300 mb-2" aria-label={t('savings.splits.insights.legend', 'Legend')}>
-            <li className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm" style={{ backgroundColor: colors.mine }} aria-hidden="true" />{t('savings.splits.insights.you', 'You')}</li>
-            <li className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm" style={{ backgroundColor: colors.partner }} aria-hidden="true" />{partnerLabel}</li>
-          </ul>
           {hasTrend ? (
             <div className="h-48" role="img" aria-label={t('savings.splits.insights.trendAlt', 'Shared spending per month, your part and {{name}}’s', { name: partnerLabel })}>
               <ResponsiveContainer width="100%" height="100%">

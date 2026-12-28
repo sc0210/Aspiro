@@ -123,7 +123,9 @@ test('split a bill, accept it, pay it back, confirm, and end square', async ({ b
   await see(a, 'All square');
   await see(b, 'All square');
   await see(b, `You paid ${alice.name} NT$500`);
-  await expect(b.getByText('Confirmed', { exact: true })).toBeVisible();
+  // A confirmed repayment carries no chip: the row stays and "Waiting" goes.
+  await expect(b.locator('section[aria-label="Repayments"]').getByText(/You paid/)).toBeVisible();
+  await expect(b.getByText('Waiting', { exact: true })).toHaveCount(0);
 
   // Each ledger holds only its owner's half; paying back added no row to either.
   expect(json<{ alice: number[]; bob: number[] }>('ledger')).toEqual({ alice: [500], bob: [500] });
