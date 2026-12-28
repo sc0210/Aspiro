@@ -3057,6 +3057,10 @@ async def handle_dm_balance_command(
     await _reply_flex(reply_token, f"{month_name} Summary", flex, DM_QR)
 
 
+# Categories the DM /summary card names before folding the rest into one row.
+SUMMARY_TOP_CATEGORIES = 6
+
+
 async def handle_dm_summary_command(
     db: AsyncSession,
     line_user_id: str,
@@ -3098,7 +3102,6 @@ async def handle_dm_summary_command(
         .where(and_(*conditions))
         .group_by(TransactionCategory.name)
         .order_by(sqlfunc.sum(amount_twd).desc())
-        .limit(6)
     )
     result = await db.execute(stmt)
     rows = result.all()
@@ -3112,14 +3115,23 @@ async def handle_dm_summary_command(
         )
         return
 
-    total = sum(float(r.total_amount) for r in rows)
+    # The card has room for a few rows, but its total and shares are the whole
+    # month's: the smallest categories fold into one row, never out of the sum.
+    amounts = [(r.category_name, float(r.total_amount)) for r in rows]
+    if len(amounts) > SUMMARY_TOP_CATEGORIES + 1:
+        rest = amounts[SUMMARY_TOP_CATEGORIES:]
+        amounts = [
+            *amounts[:SUMMARY_TOP_CATEGORIES],
+            (f"+{len(rest)} more", sum(amount for _, amount in rest)),
+        ]
+    total = sum(amount for _, amount in amounts)
     breakdown = [
         {
-            "category_name": r.category_name,
-            "total_amount": float(r.total_amount),
-            "pct": (float(r.total_amount) / total * 100) if total > 0 else 0,
+            "category_name": name,
+            "total_amount": amount,
+            "pct": (amount / total * 100) if total > 0 else 0,
         }
-        for r in rows
+        for name, amount in amounts
     ]
 
     chart_url = _category_pie_url(breakdown)
