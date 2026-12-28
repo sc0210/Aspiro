@@ -13,8 +13,10 @@
  *   ③ post-purchase buffer  → cash ceiling
  *   ④ monthly surplus       → cash-flow ceiling
  *
- * plus the obvious physical limit that you cannot pay more cash at closing than
- * you actually hold. The affordable price is the *lowest* of the three, and we
+ * plus two limits the scorecard does not grade: you cannot pay more cash at
+ * closing than you actually hold, and the mortgage payment stays within a third
+ * of income however little you spend. The affordable price is the *lowest* of
+ * the four, and we
  * report which one binds, because that is the thing worth working on.
  *
  * Honesty over comfort: when the monthly surplus is zero or negative the ceiling
@@ -28,7 +30,10 @@
 import { DEFAULT_TARGETS, type ReadinessTargets } from './readiness';
 
 /** Which limit is holding the affordable price down. */
-export type BindingConstraint = 'cash' | 'liquid' | 'cashFlow' | 'none';
+export type BindingConstraint = 'cash' | 'liquid' | 'cashFlow' | 'payment' | 'none';
+
+/** Most of a month's income the mortgage payment may take. */
+const MAX_PAYMENT_SHARE = 1 / 3;
 
 export interface AffordabilityInputs {
     /** Financial assets today (cash + investments), excluding any property. */
@@ -106,6 +111,10 @@ interface AffordabilityCeiling {
     liquidCeiling: number;
     /** Ceiling implied by keeping a healthy monthly surplus (condition ④). */
     cashFlowCeiling: number;
+    /** Ceiling implied by keeping the mortgage payment within a third of income. */
+    paymentCeiling: number;
+    /** The payment that ceiling allows, per month. */
+    maxPayment: number;
     /** Which constraint produced maxPrice — the lever worth pulling. */
     binding: BindingConstraint;
     /** Cash required at closing for maxPrice (down payment + buying costs). */
@@ -145,22 +154,6 @@ interface AffordabilityProjection {
      * projection that would be a lie.
      */
     canGrow: boolean;
-    /**
-     * True when the cash-flow limit is what pins the ceiling today.
-     *
-     * This matters more than it looks: the cash-flow ceiling is a function of
-     * income and spending ONLY — saving harder does not move it at all. A junior
-     * earner whose surplus sits below the required monthly buffer has a ceiling of
-     * zero that stays zero for any amount of saving. When this is true the UI must
-     * say so and point at income/spending, because a savings-only projection would
-     * quietly show a flat line and read as hopeless.
-     */
-    cappedByCashFlow: boolean;
-    /**
-     * The hard ceiling that saving alone can never exceed, given today's income
-     * and spending. Useful as an explicit "this is the wall" figure.
-     */
-    cashFlowCeiling: number;
 }
 
 /** Level-payment factor: monthly payment per 1 unit of principal. */
@@ -175,7 +168,7 @@ function paymentFactor(annualRatePct: number, termYears: number): number {
 const nonNeg = (n: number) => (Number.isFinite(n) && n > 0 ? n : 0);
 
 /**
- * Highest price satisfying all three constraints.
+ * Highest price satisfying all four constraints.
  *
  * Cash side — upfront is a fixed fraction of price, so both cash limits invert
  * directly:
@@ -186,6 +179,7 @@ const nonNeg = (n: number) => (Number.isFinite(n) && n > 0 ? n : 0);
  * Cash-flow side — monthly housing cost is also linear in price:
  *   housing(price) = price · (1 − down%/100) · k + price · ownership%/100/12
  *   ④ income − expenses − housing ≥ min ⇒ price ≤ budget / housingRate
+ *      loan(price) · k ≤ income / 3      ⇒ price ≤ (income / 3) / loanRate
  */
 export function calcAffordability(inputs: AffordabilityInputs): AffordabilityCeiling {
     const t: ReadinessTargets = {
@@ -195,8 +189,8 @@ export function calcAffordability(inputs: AffordabilityInputs): AffordabilityCei
 
     const upfrontRate = (inputs.downPaymentPct + inputs.buyingCostPct) / 100;
     const k = paymentFactor(inputs.mortgageRatePct, inputs.mortgageTermYears);
-    const housingRate =
-        (1 - inputs.downPaymentPct / 100) * k + inputs.ownershipCostPctPerYear / 100 / 12;
+    const loanRate = (1 - inputs.downPaymentPct / 100) * k;
+    const housingRate = loanRate + inputs.ownershipCostPctPerYear / 100 / 12;
 
     // ③ keep a buffer after buying
     const cashCeiling =
@@ -209,13 +203,17 @@ export function calcAffordability(inputs: AffordabilityInputs): AffordabilityCei
     const monthlyBudget = inputs.monthlyIncome - inputs.monthlyExpenses - t.monthlyCashFlowMin;
     const cashFlowCeiling = housingRate > 0 ? nonNeg(monthlyBudget / housingRate) : Infinity;
 
-    const raw = Math.min(cashCeiling, liquidCeiling, cashFlowCeiling);
+    const maxPayment = nonNeg(inputs.monthlyIncome * MAX_PAYMENT_SHARE);
+    const paymentCeiling = loanRate > 0 ? maxPayment / loanRate : Infinity;
+
+    const raw = Math.min(cashCeiling, liquidCeiling, cashFlowCeiling, paymentCeiling);
     const maxPrice = Number.isFinite(raw) ? Math.max(0, raw) : 0;
 
     // Report the tightest limit — that is the one worth working on. Ties resolve
     // to the earlier entry, ordering them by how directly the user can act.
     const candidates: Array<[BindingConstraint, number]> = [
         ['cashFlow', cashFlowCeiling],
+        ['payment', paymentCeiling],
         ['liquid', liquidCeiling],
         ['cash', cashCeiling],
     ];
@@ -230,6 +228,8 @@ export function calcAffordability(inputs: AffordabilityInputs): AffordabilityCei
         cashCeiling,
         liquidCeiling,
         cashFlowCeiling,
+        paymentCeiling,
+        maxPayment,
         binding,
         upfrontCash,
         monthlyHousingCost,
@@ -300,7 +300,5 @@ export function projectAffordability(
         monthlySavings,
         priceUnlockedPerSaved,
         canGrow,
-        cappedByCashFlow: today.binding === 'cashFlow',
-        cashFlowCeiling: today.cashFlowCeiling,
     };
 }
