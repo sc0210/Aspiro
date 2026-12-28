@@ -2030,30 +2030,43 @@ async def _settle_debt(
     """Core ledger write for settling a debt — shared by the chat /settle command
     and the web POST endpoint so both have identical side effects.
 
-    Marks unsettled splits where *owed_by* owes *owed_to* (i.e. *owed_to* paid)
-    as settled. When *amount* is None (chat /settle default), every outstanding
-    split is settled. When *amount* is given, splits are settled oldest-first
-    until the requested amount is reached; a split is only marked settled if it
-    fits entirely within the remaining budget (splits are atomic — no partial
-    split rows). Returns the total settled, or None if nothing was outstanding.
+    The debt is what ``compute_balances`` shows: everything *owed_by* owes
+    *owed_to*, less what *owed_to* owes back. When *amount* is None (chat
+    /settle default) or covers that net debt, the unsettled splits in both
+    directions are settled; clearing one side only left the other standing, so
+    paying the balance shown turned it into a debt the other way.
+
+    A smaller *amount* settles *owed_by*'s splits oldest-first; a split is only
+    marked settled if it fits entirely within the remaining budget (splits are
+    atomic — no partial split rows). Returns the total settled, or None if
+    *owed_by* owes nothing on balance.
     """
-    splits = await SharedExpenseRepository(db).get_unsettled_splits_owed_to(
+    expense_repo = SharedExpenseRepository(db)
+    splits = await expense_repo.get_unsettled_splits_owed_to(
         group_id=group.id,
         payer_id=owed_to,
         debtor_id=owed_by,
     )
     if not splits:
         return None
+    owed_back = await expense_repo.get_unsettled_splits_owed_to(
+        group_id=group.id,
+        payer_id=owed_by,
+        debtor_id=owed_to,
+    )
+    net = sum((s.amount for s in splits), Decimal("0")) - sum(
+        (s.amount for s in owed_back), Decimal("0")
+    )
+    if net <= 0:
+        return None
 
     now = datetime.now(timezone.utc)
 
-    if amount is None:
-        # Settle everything outstanding.
-        total = Decimal("0")
-        for split in splits:
+    if amount is None or amount >= net:
+        for split in (*splits, *owed_back):
             split.settled = True
             split.settled_at = now
-            total += split.amount
+        total = net
     else:
         # Settle oldest splits first, never exceeding the requested amount.
         splits.sort(key=lambda s: s.expense.created_at)
@@ -2081,7 +2094,7 @@ async def handle_settle_command(
     line_group_id: str,
     reply_token: str,
 ) -> None:
-    """Mark all unsettled splits the current user owes to another as settled."""
+    """Settle the current user's whole balance with another member."""
     link = await _get_link(db, line_user_id)
     if link is None:
         await _reply_flex(reply_token, "Link your Aspiro account", _flex_not_linked())
@@ -2119,7 +2132,7 @@ async def handle_settle_command(
         await _reply(reply_token, "You can't settle a debt with yourself.")
         return
 
-    # Settle everything the current user owes the target (target paid, current owes)
+    # Settle what the current user owes the target, net of what the target owes back
     total = await _settle_debt(
         db,
         group=group,
@@ -2128,7 +2141,7 @@ async def handle_settle_command(
     )
 
     if total is None:
-        await _reply(reply_token, f"No outstanding balance with @{target_display}.")
+        await _reply(reply_token, f"You don't owe @{target_display} anything in this group.")
         return
 
     currency = group.currency
