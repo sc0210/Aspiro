@@ -2,8 +2,8 @@
 
 The app has no per-category budget config, so this uses a config-free heuristic:
 alert a user once per month when their month-to-date expenses exceed their recent
-monthly average (trailing 3 completed months). It answers "am I spending more
-than usual this month?" without any setup.
+monthly average (trailing 3 completed months, or as many as they have recorded in
+full). It answers "am I spending more than usual this month?" without any setup.
 
 Runs as a daily batch job (not on the transaction-create hot path) so it never
 slows writes, and de-dupes to at most one alert per user per month.
@@ -80,11 +80,22 @@ async def generate_spending_alerts(
         if any((n.data or {}).get("month") == month_key for n in existing):
             continue
 
+        # Average only the months the user was recording. The one their spending
+        # starts in is partial, so it is left out, as on /budget. Dividing a newer
+        # ledger by three set the average too low and alerted on an ordinary month.
+        first = await repo.first_living_expense_day(uid)
+        if first is None:
+            continue
+        window_start = max(prev3_start, first.replace(day=1) + relativedelta(months=1))
+        months = (month_start.year - window_start.year) * 12 + month_start.month - window_start.month
+        if months < 1:
+            continue
+
         # Spending, not every outflow: a stock purchase, a move to Emergency or
         # a deposit (pass-through) is not "spending above your usual".
         mtd = (await repo.get_summary(str(uid), month_start, today))["living_expenses"]
-        prev = (await repo.get_summary(str(uid), prev3_start, prev3_end))["living_expenses"]
-        avg = (prev / 3) if prev else Decimal("0")
+        prev = (await repo.get_summary(str(uid), window_start, prev3_end))["living_expenses"]
+        avg = prev / months
         if avg <= 0:
             continue
 

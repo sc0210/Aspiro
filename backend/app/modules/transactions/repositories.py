@@ -983,6 +983,12 @@ class TransactionRepository:
             user_id = uuid_module.UUID(user_id)
         return [Transaction.user_id == user_id, *TransactionRepository.countable_conditions()]
 
+    async def first_living_expense_day(self, user_id) -> Optional[date]:
+        """The day the user's recorded living costs start, or None without any."""
+        return await self.db.scalar(
+            select(func.min(Transaction.transaction_date))
+            .where(*self.counted_conditions(user_id), self.living_expense()))
+
     async def signed_amount_twd(self, conditions, rates: Optional[Dict[str, Decimal]] = None):
         """Each row's cash effect in TWD: income adds, every other type subtracts.
 

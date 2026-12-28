@@ -170,6 +170,36 @@ class TestSpendingAlerts:
         await async_session.commit()
         assert await generate_spending_alerts(async_session, reference_date=TODAY) == 0
 
+    async def test_a_newer_ledger_is_averaged_over_its_own_months(self, async_session, test_user, test_category):
+        # Started in August: September is the only full month, so usual is 3000, not a third of it.
+        await self._spend(async_session, test_user, test_category, date(2026, 8, 28), "300")
+        await self._spend(async_session, test_user, test_category, date(2026, 9, 10), "3000")
+        await self._spend(async_session, test_user, test_category, date(2026, 10, 5), "2500")
+        await async_session.commit()
+        assert await generate_spending_alerts(async_session, reference_date=TODAY) == 0
+
+        await self._spend(async_session, test_user, test_category, date(2026, 10, 6), "2000")
+        await async_session.commit()
+        assert await generate_spending_alerts(async_session, reference_date=TODAY) == 1
+        (n,) = await notes(async_session)
+        assert n.data["avg"] == "3000" and n.data["pct_over"] == 50
+
+    async def test_the_month_spending_starts_in_is_no_baseline(self, async_session, test_user, test_category):
+        await self._spend(async_session, test_user, test_category, date(2026, 9, 28), "300")
+        await self._spend(async_session, test_user, test_category, date(2026, 10, 5), "3000")
+        await async_session.commit()
+        assert await generate_spending_alerts(async_session, reference_date=TODAY) == 0
+
+    async def test_a_month_without_spending_still_counts(self, async_session, test_user, test_category):
+        # Recording since spring, nothing in August: the average stays over three months.
+        for when, amount in ((date(2026, 4, 3), "3000"), (date(2026, 7, 10), "3000"), (date(2026, 9, 10), "3000")):
+            await self._spend(async_session, test_user, test_category, when, amount)
+        await self._spend(async_session, test_user, test_category, date(2026, 10, 5), "2500")
+        await async_session.commit()
+        assert await generate_spending_alerts(async_session, reference_date=TODAY) == 1
+        (n,) = await notes(async_session)
+        assert n.data["avg"] == "2000"
+
     async def test_once_per_month(self, async_session, test_user, test_category):
         await self._history(async_session, test_user, test_category)
         await self._spend(async_session, test_user, test_category, date(2026, 10, 5), "4500")
