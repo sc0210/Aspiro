@@ -22,15 +22,13 @@ import { getExpenseGroupKey, isWalletTransfer } from '@/utils/expenseGroups';
 import { useAddHref, useEditHref } from '@/lib/transactions/returnTo';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { DueBillsBanner } from '@/components/transactions/DueBillsBanner';
-import { groupOf, PICKER_GROUPS } from '@/components/transactions/TransactionFormFields';
+import { BUDGET_GROUPS, budgetGroupOf, followsLabel, type BudgetGroup } from '@/lib/budget/groups';
 import { monthKeyOf, monthLabel, monthRange, shiftMonth } from '@/lib/review/monthRange';
 
 
 const PAGE = 40;
 /** The backend's page cap (le=200); past it the list loads page by page. */
 const BACKEND_MAX_LIMIT = 200;
-/** Lines the "where it went" card lists; the rest are a tail. */
-const TOP_LINES = 5;
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 type TypeFilter = '' | 'expense' | 'income' | 'transfer';
@@ -57,15 +55,18 @@ function viewFromParams(params: URLSearchParams, today: Date) {
     };
 }
 
+const INVESTMENT: BudgetGroup = { value: 'investment', icon: '📈', categories: [] };
+
 /**
- * The expense picker's group a category counts in, so rent and utilities are one
- * Housing line as on the desktop pie and in the budget. "Other" is no group here:
- * insurance, loans and investments each keep their own line. Older and imported
- * names ("Food & Dining", 房租) go by the pie's lists.
+ * The large group a category counts in: the budget's groups, so both screens add up
+ * the same way. Older and imported names ("Food & Dining", 房租) go by the desktop
+ * pie's lists. Investment purchases are no spending group and get their own line.
  */
-const spendingGroup = (category: string) => {
-    const group = groupOf(category) ?? PICKER_GROUPS.find((g) => g.key === getExpenseGroupKey(category));
-    return group && group.key !== 'other' ? group : undefined;
+const spendingGroup = (category: string): BudgetGroup => {
+    const key = getExpenseGroupKey(category);
+    if (key === null) return INVESTMENT;
+    const value = key === 'other' ? budgetGroupOf(category) : `group:${key}`;
+    return BUDGET_GROUPS.find((g) => g.value === value)!;
 };
 
 const toDate = (day: string) => {
@@ -204,22 +205,20 @@ export function MobileTransactions() {
         const net = income - expense;
         const total = income + expense;
         const expenseShare = total > 0 ? (expense / total) * 100 : 0;
-        const lines = new Map<string, { key: string; group: ReturnType<typeof spendingGroup>; amount: number; parts: [string, number][] }>();
+        const lines = new Map<BudgetGroup, { group: BudgetGroup; amount: number; parts: [string, number][] }>();
         for (const part of [...spent.entries()].sort((a, b) => b[1] - a[1])) {
             const group = spendingGroup(part[0]);
-            const key = group ? `group:${group.key}` : part[0];
-            const line = lines.get(key) ?? { key, group, amount: 0, parts: [] };
+            const line = lines.get(group) ?? { group, amount: 0, parts: [] };
             line.amount += part[1];
             line.parts.push(part);
-            lines.set(key, line);
+            lines.set(group, line);
         }
         const whereItWent = [...lines.values()]
             .sort((a, b) => b.amount - a.amount)
-            .slice(0, TOP_LINES)
             .map((line) => ({
                 ...line,
                 // All of the group's categories, so the filter still fits another month.
-                filter: [...new Set([...(line.group ? [line.group.category, ...line.group.options.map((o) => o.category)] : []), ...line.parts.map(([name]) => name)])],
+                filter: [...new Set([...line.group.categories, ...line.parts.map(([name]) => name)])],
                 share: expense > 0 ? (line.amount / expense) * 100 : 0,
             }));
 
@@ -379,15 +378,15 @@ export function MobileTransactions() {
                             {model.whereItWent.map((c) => {
                                 const active = isPicked(c.filter);
                                 return (
-                                    <li key={c.key}>
+                                    <li key={c.group.value}>
                                         <button type="button" aria-pressed={active} onClick={() => pickCategories(c.filter)}
                                             className={cn('w-full min-h-[44px] px-2 py-2 rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400',
                                                 active ? 'bg-primary-50 dark:bg-primary-900/30' : 'active:bg-gray-50 dark:active:bg-gray-700/40')}>
                                             <span className="flex items-center justify-between gap-2">
                                                 <span className="flex items-center gap-2 min-w-0">
-                                                    <span aria-hidden="true">{c.group?.icon ?? getCategoryIcon(c.key)}</span>
+                                                    <span aria-hidden="true">{c.group.icon}</span>
                                                     <span className="text-sm font-semibold text-gray-800 dark:text-gray-100 truncate">
-                                                        {c.group ? t(`transactions:form.groups.${c.group.key}`, c.group.label) : categoryLabel(c.key, t)}
+                                                        {c.group === INVESTMENT ? t('transactions:filters.group.investment', 'Investment') : followsLabel(c.group.value, t)}
                                                     </span>
                                                 </span>
                                                 <span className="text-sm font-bold tabular-nums text-gray-900 dark:text-white whitespace-nowrap">
@@ -395,7 +394,7 @@ export function MobileTransactions() {
                                                     <span className="ml-1.5 text-xs font-medium text-gray-500 dark:text-gray-400">{c.share.toFixed(0)}%</span>
                                                 </span>
                                             </span>
-                                            {c.group && (c.parts.length > 1 || c.parts[0][0] !== c.group.category) && (
+                                            {(c.parts.length > 1 || c.parts[0][0] !== c.group.categories[0]) && (
                                                 <span className="mt-0.5 block text-xs text-gray-600 dark:text-gray-400 tabular-nums">
                                                     {c.parts.map(([name, amount]) =>
                                                         `${categoryLabel(name, t)} ${isValueVisible ? formatTWD(amount) : '•••'}`,

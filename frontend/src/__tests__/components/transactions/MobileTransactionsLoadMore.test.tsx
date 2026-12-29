@@ -9,7 +9,7 @@
  */
 
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MobileTransactions } from '@/components/transactions/MobileTransactions';
 
@@ -55,7 +55,10 @@ jest.mock('@/components/transactions/DueBillsBanner', () => ({ DueBillsBanner: (
 jest.mock('react-i18next', () => ({
   initReactI18next: { type: '3rdParty', init: () => {} },
   useTranslation: () => ({
-    t: (k: string, d?: unknown) => (typeof d === 'string' ? d : (d as { defaultValue?: string })?.defaultValue ?? k),
+    // A key without a fallback reads the real file, as the group names do.
+    t: (k: string, d?: unknown) => (typeof d === 'string' ? d : (d as { defaultValue?: string })?.defaultValue
+      ?? k.replace('transactions:', '').split('.').reduce<unknown>((o, part) => (o as Record<string, unknown>)?.[part],
+        jest.requireActual('@/locales/en/transactions.json')) ?? k),
     i18n: { language: 'en' },
   }),
 }));
@@ -145,27 +148,34 @@ describe('MobileTransactions month list', () => {
     expect(rowsShown.every((i) => i % 2 === 1 && i % 3 !== 0)).toBe(true);
   });
 
-  it('adds utilities to housing, says what is in it, and filters to both', () => {
+  it('lists every large group, says what is in it, and filters to all of it', () => {
     const row = (id: string, category: string, amount: number) => ({ ...rows[1], id, description: `${category} bill`, category, amount });
     mockMonthRows = [
       row('a', 'Housing', 1000), row('b', 'Utilities', 200), row('c', 'Dining', 900), row('d', 'Insurance', 800),
-      row('e', 'Investment Purchase', 700), row('f', 'Shopping', 600), row('g', 'Travel', 100),
+      row('e', 'Investment Purchase', 700), row('f', 'Shopping', 600), row('g', 'Travel', 100), row('h', 'Healthcare', 50),
+      row('i', 'Loan Payment', 400), row('j', 'Transportation', 30), row('k', 'Entertainment', 20),
     ];
     renderList();
 
-    const housing = screen.getByRole('button', { name: /Housing/, pressed: false });
-    expect(housing).toHaveTextContent('1,200');
-    expect(housing).toHaveTextContent(/Housing NT\$1,000 · Utilities NT\$200/);
-    // What the picker keeps under "Others" is not lumped together.
-    expect(screen.getByRole('button', { name: /Insurance.*800/ })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Investment Purchase.*700/ })).toBeInTheDocument();
+    const card = document.querySelector<HTMLElement>('[data-tour="tx-m-categories"]')!;
+    expect(within(card).getAllByRole('button').map((b) => b.textContent)).toEqual([
+      expect.stringMatching(/Housing.*1,200.*Housing NT\$1,000 · Utilities NT\$200/),
+      expect.stringMatching(/Food.*900/),
+      expect.stringMatching(/Others.*850.*Insurance NT\$800 · Healthcare NT\$50/),
+      expect.stringMatching(/Investment.*700/),
+      expect.stringMatching(/Shopping.*600/),
+      expect.stringMatching(/Loan.*400/),
+      expect.stringMatching(/Travel.*100/),
+      expect.stringMatching(/Transport.*30/),
+      expect.stringMatching(/Fun.*20/),
+    ]);
 
-    fireEvent.click(housing);
+    fireEvent.click(within(card).getByRole('button', { name: /Housing/, pressed: false }));
     expect(screen.getByText('Housing bill')).toBeInTheDocument();
     expect(screen.getByText('Utilities bill')).toBeInTheDocument();
     expect(screen.queryByText('Dining bill')).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: /Housing/, pressed: true }));
+    fireEvent.click(within(card).getByRole('button', { name: /Housing/, pressed: true }));
     expect(screen.getByText('Dining bill')).toBeInTheDocument();
   });
 
