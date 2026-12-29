@@ -22,7 +22,7 @@ import { isWalletTransfer } from '@/utils/expenseGroups';
 import { useAddHref, useEditHref } from '@/lib/transactions/returnTo';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { DueBillsBanner } from '@/components/transactions/DueBillsBanner';
-import { MonthMoneyCard, sourceLabel, spendingGroup } from '@/components/transactions/MonthMoneyCard';
+import { MonthMoneyCard, sourceLabel, sourceOfRow, spendingGroup } from '@/components/transactions/MonthMoneyCard';
 import { incomeSourceOf } from '@/lib/review/incomeSources';
 import { monthKeyOf, monthLabel, monthRange, shiftMonth } from '@/lib/review/monthRange';
 
@@ -146,12 +146,15 @@ export function MobileTransactions() {
 
     const selectedCategories = useMemo(() => category.split(',').filter(Boolean), [category]);
     const monthMatches = useMemo(() => {
-        // With a whole group picked, its older and custom names match too, as its line
-        // counts them. shortcut: a search asks the server for the usual names only.
-        const picked = (tx: Transaction) => selectedCategories.length === 0 || selectedCategories.includes(tx.category)
-            || (tx.type === 'expense' && spendingGroup(tx.category).categories.every((n) => selectedCategories.includes(n)))
+        const picked = (tx: Transaction) => {
+            if (selectedCategories.length === 0) return true;
             // Income is picked by its source, so another month's bonus joins the salary.
-            || (type === 'income' && selectedCategories.some((n) => incomeSourceOf(n) === incomeSourceOf(tx.category)));
+            if (type === 'income') return selectedCategories.some((n) => incomeSourceOf(n) === sourceOfRow(tx));
+            // With a whole group picked, its older and custom names match too, as its line
+            // counts them. shortcut: a search asks the server for the usual names only.
+            return selectedCategories.includes(tx.category)
+                || (tx.type === 'expense' && spendingGroup(tx.category).categories.every((n) => selectedCategories.includes(n)));
+        };
         return rows.filter((tx) => (type === '' || (type === 'transfer' ? isWalletTransfer(tx) : tx.type === type)) && picked(tx));
     }, [rows, type, selectedCategories]);
 
@@ -364,7 +367,12 @@ export function MobileTransactions() {
                         <div role="group" aria-label={t('transactions:mobile.typeFilter', 'Type')} className="flex gap-2 overflow-x-auto -mx-1 px-1">
                             {TYPES.map((v) => (
                                 <button key={v || 'all'} type="button" aria-pressed={type === v}
-                                    onClick={() => { setType(v); setLimit(PAGE); }}
+                                    onClick={() => {
+                                        // Income and spending share few categories, and mean others by them.
+                                        if ((v === 'income') !== (type === 'income')) setCategory('');
+                                        setType(v);
+                                        setLimit(PAGE);
+                                    }}
                                     className={cn('min-h-[44px] px-4 shrink-0 rounded-full text-xs font-semibold border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400',
                                         type === v ? 'bg-primary-700 border-primary-700 text-white' : 'bg-white dark:bg-gray-800 border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200')}>
                                     {v === '' ? t('common:common.all', 'All') : v === 'expense' ? t('transactions:types.expense', 'Expense') : v === 'income' ? t('transactions:types.income', 'Income') : t('transactions:types.transfer', 'Transfer')}

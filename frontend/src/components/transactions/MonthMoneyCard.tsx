@@ -5,11 +5,12 @@ import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { usePrivacy } from '@/contexts/PrivacyContext';
 import { BUDGET_GROUPS, budgetGroupOf, followsLabel, type BudgetGroup } from '@/lib/budget/groups';
-import { incomeSourceOf, type IncomeSource } from '@/lib/review/incomeSources';
+import { CATEGORIES } from '@/components/transactions/TransactionFormFields';
+import { incomeSourceOf, PASS_THROUGH_SLICE, type IncomeSource } from '@/lib/review/incomeSources';
 import { categoryLabel } from '@/lib/transactions/categoryLabel';
 import type { Transaction } from '@/shared/types';
 import { cn } from '@/utils/cn';
-import { getExpenseGroupKey, isWalletTransfer } from '@/utils/expenseGroups';
+import { getExpenseGroupKey, isPassThrough, isWalletTransfer } from '@/utils/expenseGroups';
 import { formatTWD, toTWD } from '@/utils/formatters';
 
 type Side = 'expense' | 'income';
@@ -38,6 +39,8 @@ const SOURCE: Record<IncomeSource, { icon: string; label: string }> = {
     transfer: { icon: '🔁', label: 'Moved in from your wallets' },
     passThrough: { icon: '↩️', label: 'Paid back to you' },
 };
+/** An income row's source; money paid back is no income of the user's, whatever its category. */
+export const sourceOfRow = (tx: Transaction): IncomeSource => incomeSourceOf(isPassThrough(tx) ? PASS_THROUGH_SLICE : tx.category);
 export const sourceLabel = (source: IncomeSource, t: TFunction): string => t(`common:review.source.${source}`, SOURCE[source].label);
 
 interface Line {
@@ -48,7 +51,7 @@ interface Line {
     share: number;
     /** The categories behind the line, largest first. */
     parts: [string, number][];
-    /** What a tap filters the list to. */
+    /** What a tap filters the list to; none for money paid back, which no category names. */
     filter: string[];
 }
 
@@ -77,7 +80,8 @@ export function MonthMoneyCard({ rows, type, selected, onPick }: MonthMoneyCardP
             const byCategory = new Map<string, number>();
             for (const tx of rows) {
                 if (tx.type !== of || isWalletTransfer(tx)) continue;
-                byCategory.set(tx.category, (byCategory.get(tx.category) ?? 0) + toTWD(tx.amount || 0, tx.currency || 'TWD'));
+                const name = of === 'income' && isPassThrough(tx) ? PASS_THROUGH_SLICE : tx.category;
+                byCategory.set(name, (byCategory.get(name) ?? 0) + toTWD(tx.amount || 0, tx.currency || 'TWD'));
             }
             const total = [...byCategory.values()].reduce((sum, amount) => sum + amount, 0);
             const found = new Map<string, Line>();
@@ -93,7 +97,9 @@ export function MonthMoneyCard({ rows, type, selected, onPick }: MonthMoneyCardP
                 .map((line) => ({
                     ...line,
                     share: total > 0 ? (line.amount / total) * 100 : 0,
-                    filter: line.filter.length > 0 ? line.filter : line.parts.map(([name]) => name),
+                    // The income categories found join the form's own; a group's stand alone.
+                    filter: of === 'expense' ? line.filter
+                        : [...new Set([...line.filter, ...line.parts.map(([name]) => name)])].filter((name) => name !== PASS_THROUGH_SLICE),
                 }));
         };
         return { expense: read('expense'), income: read('income') };
@@ -110,7 +116,11 @@ export function MonthMoneyCard({ rows, type, selected, onPick }: MonthMoneyCardP
         if (!empty && (type === 'income' || type === 'expense')) show(type);
     }, [type, empty]);
 
-    if (empty) return null;
+    if (empty) {
+        // The next month with money mounts a fresh scroller, which starts on spending.
+        if (side !== 'expense') setSide('expense');
+        return null;
+    }
 
     // Part of a line counts: /review links to one category, and a chip can drop one.
     // Only on the line's own side: Gift and Others name both.
@@ -150,7 +160,7 @@ export function MonthMoneyCard({ rows, type, selected, onPick }: MonthMoneyCardP
                                 const active = isPicked(of, line);
                                 return (
                                     <li key={line.key}>
-                                        <button type="button" aria-pressed={active} onClick={() => onPick(of, active ? [] : line.filter)}
+                                        <button type="button" aria-pressed={active} disabled={line.filter.length === 0} onClick={() => onPick(of, active ? [] : line.filter)}
                                             className={cn('w-full min-h-[44px] px-2 py-2 rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-400',
                                                 active ? 'bg-primary-50 dark:bg-primary-900/30' : 'active:bg-gray-50 dark:active:bg-gray-700/40')}>
                                             <span className="flex items-center justify-between gap-2">
@@ -196,8 +206,12 @@ const spendingLine = (category: string, t: TFunction) => {
     };
 };
 
-// A source has no fixed set of categories: its line filters to the ones found.
 const incomeLine = (category: string, t: TFunction) => {
     const source = incomeSourceOf(category);
-    return { key: source, icon: SOURCE[source].icon, label: sourceLabel(source, t), filter: [] as string[] };
+    return {
+        key: source,
+        icon: SOURCE[source].icon,
+        label: sourceLabel(source, t),
+        filter: CATEGORIES.income.map((c) => c.value).filter((name) => incomeSourceOf(name) === source),
+    };
 };

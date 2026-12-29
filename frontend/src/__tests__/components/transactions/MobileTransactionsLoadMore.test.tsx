@@ -232,6 +232,51 @@ describe('MobileTransactions month list', () => {
     expect(sides().income.getByRole('button', { name: /Work/, pressed: true })).toBeInTheDocument();
   });
 
+  it('opens on spending again after an empty month', () => {
+    const month = [{ ...rows[1], id: 'a' }, { ...rows[1], id: 'b', type: 'income' }];
+    mockMonthRows = month;
+    renderList();
+    const { scroller } = sides();
+    Object.defineProperty(scroller, 'clientWidth', { value: 300 });
+    fireEvent.scroll(scroller, { target: { scrollLeft: 300 } });
+
+    mockMonthRows = [];
+    fireEvent.click(screen.getByRole('button', { name: 'Previous month' }));
+    mockMonthRows = month;
+    fireEvent.click(screen.getByRole('button', { name: 'Previous month' }));
+    expect(within(sides().card).getByRole('button', { name: 'Spending', pressed: true })).toBeInTheDocument();
+  });
+
+  it('drops the category when the list changes between spending and income', () => {
+    const row = (id: string, category: string, type: string) => ({ ...rows[1], id, description: `${category} row`, category, type });
+    mockMonthRows = [row('a', 'Housing', 'expense'), row('b', 'Gift', 'income'), row('c', 'Salary', 'income')];
+    renderList();
+    const types = within(screen.getByRole('group', { name: 'Type' }));
+
+    fireEvent.click(sides().spending.getByRole('button', { name: /Housing/ }));
+    fireEvent.click(types.getByRole('button', { name: 'Income' }));
+    expect(screen.queryByRole('button', { name: 'Stop filtering by {{category}}' })).not.toBeInTheDocument();
+    expect(screen.getByText('Salary row')).toBeInTheDocument();
+
+    fireEvent.click(sides().income.getByRole('button', { name: /Work/ }));
+    fireEvent.click(types.getByRole('button', { name: 'All' }));
+    expect(screen.getByText('Housing row')).toBeInTheDocument();
+    expect(sides().spending.queryByRole('button', { pressed: true })).not.toBeInTheDocument();
+  });
+
+  it('keeps money paid back on its own line, as /review does', () => {
+    const row = (id: string, amount: number, passThrough: boolean) =>
+      ({ ...rows[1], id, description: `other ${id}`, category: 'Others', amount, type: 'income', passThrough });
+    mockMonthRows = [row('a', 300, false), row('b', 900, true)];
+    renderList();
+
+    const { income } = sides();
+    expect(income.getByRole('button', { name: /Paid back to you.*900/ })).toBeDisabled();
+    fireEvent.click(income.getByRole('button', { name: /Other income.*300/ }));
+    expect(screen.getByText('other a')).toBeInTheDocument();
+    expect(screen.queryByText('other b')).not.toBeInTheDocument();
+  });
+
   it('groups older names too, and names the only category behind a group', () => {
     const row = (id: string, category: string, amount: number) => ({ ...rows[1], id, description: `${category} bill`, category, amount });
     mockMonthRows = [row('a', '房租', 1000), row('b', 'Utilities', 200), row('c', 'Gift', 500), row('d', 'Dining', 50)];
