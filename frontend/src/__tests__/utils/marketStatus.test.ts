@@ -35,6 +35,7 @@ describe('marketStatus', () => {
       h({ marketState: 'open', priceTime: '2026-05-15T03:37:00+00:00' }),
       h({ marketState: 'open', priceTime: '2026-05-15T03:22:00+00:00' }),
       h({ marketState: 'open' }),
+      h({ marketState: 'open', priceTime: '2026-03-03T06:00:00+00:00', priceStale: true }), // suspended
     ]);
     expect(tw.pricedAt).toBe('2026-05-15T03:22:00+00:00');
   });

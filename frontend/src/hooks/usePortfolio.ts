@@ -10,7 +10,8 @@ import toast from 'react-hot-toast';
 import { useDemo } from '@/contexts/DemoContext';
 import { useAuthContext } from '@/contexts/AuthContext';
 
-export function usePortfolio() {
+/** `live`: refetch while the page is open. For a page whose every figure comes from here. */
+export function usePortfolio({ live = false }: { live?: boolean } = {}) {
   const { data: session } = useSession();
   const { isDemoMode, demoPortfolio } = useDemo();
   const { isAuthenticated } = useAuthContext();
@@ -40,9 +41,8 @@ export function usePortfolio() {
     refetchOnMount: (query) =>
       query.state.isInvalidated || Date.now() - query.state.dataUpdatedAt > 30_000 ? 'always' : false,
     refetchOnWindowFocus: !isDemoMode,
-    // Prices change every 15 minutes in trading hours; a page left open follows.
-    // (Paused while the tab is hidden.)
-    refetchInterval: isDemoMode ? false : 1000 * 60 * 5,
+    // Prices change every 15 minutes in trading hours. Paused while the tab is hidden.
+    refetchInterval: live && !isDemoMode ? 1000 * 60 * 5 : false,
   });
 
   const addHoldingMutation = useMutation({

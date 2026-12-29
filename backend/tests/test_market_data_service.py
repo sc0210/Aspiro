@@ -795,3 +795,18 @@ class TestTaiwanLiveQuote:
         with patch("urllib.request.urlopen", side_effect=TimeoutError), \
                 patch.object(service, "_get_yahoo_current_price", return_value=Decimal("90.9")):
             assert await service.get_current_price("0050", "TW") == Decimal("90.9")
+
+    @pytest.mark.asyncio
+    async def test_many_codes_are_one_request_and_a_stall_is_waited_out_once(self, service):
+        with self._answers({"c": "0050", "z": "91.0", "y": "88.85"}, {"c": "2330", "z": "2140.0", "y": "2120.0"}) as urlopen:
+            await service.prefetch_twse_quotes(["0050", "2330.TW", "9999", "AAPL"])
+            assert await service._get_twse_live_price("0050") == Decimal("91.0")
+            assert await service._get_twse_live_price("2330") == Decimal("2140.0")
+            assert await service._get_twse_live_price("9999") is None
+        assert urlopen.call_count == 1
+        assert "AAPL" not in urlopen.call_args.args[0].full_url
+
+        with patch("urllib.request.urlopen", side_effect=TimeoutError) as stalled:
+            await service.prefetch_twse_quotes(["2317", "2454"])
+            assert await service._get_twse_live_price("2317") is None
+        assert stalled.call_count == 1

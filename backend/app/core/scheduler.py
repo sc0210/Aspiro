@@ -115,12 +115,13 @@ async def run_tracked_job(
     )
 
 
-async def update_all_users_prices(market: str = "ALL"):
+async def update_all_users_prices(market: str = "ALL", open_only: bool = False):
     """
     Update prices for all users' portfolios after market close
 
     Args:
         market: "TW", "US", "CRYPTO", or "ALL"
+        open_only: leave out markets that are not trading now
     """
     logger.info(f"Starting scheduled price update for market: {market}")
     market = market.upper()
@@ -133,7 +134,7 @@ async def update_all_users_prices(market: str = "ALL"):
         # pre-check here: a stored label can disagree with the resolved one.
         price_service = PriceUpdateService(session)
         total_stats = await price_service.update_all_symbols_prices(
-            force=False, market=None if market == "ALL" else market
+            force=False, market=None if market == "ALL" else market, open_only=open_only
         )
 
         logger.info(
@@ -405,15 +406,15 @@ def init_scheduler():
     logger.info("Scheduled: Crypto price update at 08:00 and 20:00 UTC")
 
     # ==========================================
-    # Intraday prices, every 15 minutes, all markets. should_update_price decides
-    # what is due, so outside trading hours a run only reads the database. Off the
-    # hour, to keep clear of the jobs above.
+    # Intraday prices, every 15 minutes, for the markets trading then. The jobs above
+    # take each close; this one runs off the hour to keep clear of them.
     # ==========================================
     add_job(
         update_all_users_prices,
         CronTrigger(minute="7,22,37,52", timezone=ZoneInfo("UTC")),
         id="intraday_price_update",
         name="Intraday Price Update",
+        kwargs={"open_only": True},
     )
     logger.info("Scheduled: Intraday price update every 15 minutes")
 

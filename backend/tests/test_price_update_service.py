@@ -293,6 +293,23 @@ class TestPerUserRefresh:
         assert [s.replace(tzinfo=None) for s in seen] == [self.OLD.replace(tzinfo=None)]
 
     @pytest.mark.asyncio
+    async def test_the_intraday_run_leaves_closed_markets_to_the_daily_jobs(self, async_session):
+        """A symbol no provider prices would otherwise be tried all night, every 15 minutes."""
+        await _seed_lots(async_session, [dict(symbol="0050", stamp=self.OLD)])
+        service = PriceUpdateService(async_session)
+
+        with patch.object(service.market_hours_manager, "is_market_open", return_value=False), \
+                patch.object(service, "_fetch_live_quote") as fetch:
+            stats = await service.update_all_symbols_prices(open_only=True)
+        fetch.assert_not_called()
+        assert stats["total_symbols"] == 0
+
+        with patch.object(service.market_hours_manager, "is_market_open", return_value=True), \
+                patch.object(service, "_fetch_live_quote", return_value=(Decimal("91.05"), Decimal("88.85"))):
+            stats = await service.update_all_symbols_prices(open_only=True)
+        assert stats["updated"] == 1
+
+    @pytest.mark.asyncio
     async def test_manually_priced_lots_are_left_alone(self, async_session):
         user_id, (cash,) = await _seed_lots(async_session, [
             dict(symbol="USDC", type="lending", price="1.02"),
@@ -903,6 +920,7 @@ class TestScheduledMarketJob:
              patch.object(MarketHoursManager, "should_update_price", return_value=True), \
              patch("app.modules.portfolio.price_update_service.get_market_data_service") as mds:
             mds.return_value.get_previous_close = AsyncMock(return_value=None)
+            mds.return_value.prefetch_twse_quotes = AsyncMock()
             stats = await scheduler.update_all_users_prices(market)
         return sorted(fetched), stats
 

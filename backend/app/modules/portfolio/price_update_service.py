@@ -111,8 +111,8 @@ class MarketHoursManager:
         # ⚡ OPTIMIZATION: Extended update intervals for free API rate limits
         # Special handling for crypto (24/7 market)
         if market.upper() == "CRYPTO":
-            # Update every 30 minutes (was 1 hour) - good balance for crypto volatility
-            return time_since_update >= timedelta(minutes=30)
+            # Every second run of the 15-minute job, with a minute's slack as below.
+            return time_since_update >= timedelta(minutes=29)
 
         # Check if market is currently open
         is_open = cls.is_market_open(market)
@@ -508,6 +508,7 @@ class PriceUpdateService:
         if owns_transaction:
             await self.session.commit()
 
+        await self.market_data_service.prefetch_twse_quotes([s for s, m in to_fetch if m == "TW"])
         sem = asyncio.Semaphore(self.SYMBOL_FETCH_CONCURRENCY)
 
         async def _one(symbol: str, market: str):
@@ -548,10 +549,11 @@ class PriceUpdateService:
         return stats
 
     async def update_all_symbols_prices(
-        self, force: bool = False, market: Optional[str] = None
+        self, force: bool = False, market: Optional[str] = None, open_only: bool = False
     ) -> Dict[str, Any]:
         """
-        Symbol-first batch price update for ALL users, optionally one market only.
+        Symbol-first batch price update for ALL users, optionally one market only
+        (or, with `open_only`, those trading now).
 
         Instead of looping per-user (O(users × holdings) DB writes),
         this fetches each unique symbol once and bulk-updates every
@@ -602,6 +604,11 @@ class PriceUpdateService:
         if market:
             symbol_market_pairs = [
                 (s, m) for s, m in symbol_market_pairs if scheduled_job_market(m) == market
+            ]
+
+        if open_only:
+            symbol_market_pairs = [
+                (s, m) for s, m in symbol_market_pairs if self.market_hours_manager.is_market_open(m)
             ]
 
         if not symbol_market_pairs:
@@ -682,6 +689,7 @@ class PriceUpdateService:
         # because on a cache miss it is a second round-trip of its own.
         quotes: Dict[str, Any] = {}
         if to_fetch:
+            await self.market_data_service.prefetch_twse_quotes([s for s, m in to_fetch if m == "TW"])
             _sem = asyncio.Semaphore(self.SYMBOL_FETCH_CONCURRENCY)
 
             async def _fetch_quote(symbol: str, market: str):

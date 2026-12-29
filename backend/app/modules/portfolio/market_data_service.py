@@ -204,9 +204,10 @@ def _parse_twse_row(row: List[str]) -> Optional[Dict[str, Any]]:
 
 
 # The exchanges' own quote page: about a minute behind, where Yahoo's Taiwan quotes
-# are twenty. It stalls for 15 s now and then, so it gets a short wait and Yahoo covers.
+# are twenty. It answers in 0.1 s but stalls for 15 s now and then: a short wait, then
+# Yahoo, inside the 10 s a price lookup has.
 TWSE_LIVE_URL = "https://mis.twse.com.tw/stock/api/getStockInfo.jsp?json=1&delay=0&ex_ch="
-TWSE_LIVE_TIMEOUT_SECONDS = 5.0
+TWSE_LIVE_TIMEOUT_SECONDS = 3.0
 
 
 # The day the stale-FinLab warning was last logged (see _get_finlab_current_price).
@@ -1280,45 +1281,49 @@ class MarketDataService:
         return None
 
     async def _get_twse_live_price(self, symbol: str) -> Optional[Decimal]:
-        """The last trade on TWSE or TPEx, or None (no trade today, or no answer).
+        """The last trade on TWSE or TPEx, or None (no trade today, or no answer)."""
+        stock_no = to_bare_tw_symbol(symbol)
+        if not is_tw_code(stock_no):
+            return None
+        if _sym_cache_get(f"twse_live:{stock_no}") is None:
+            await self.prefetch_twse_quotes([stock_no])
+        return _sym_cache_get(f"twse_live:{stock_no}") or None
 
-        Also keeps the previous close it carries, where get_previous_close looks.
+    async def prefetch_twse_quotes(self, symbols: List[str]) -> None:
+        """Quote many Taiwan codes in one exchange request, for a minute.
+
+        A code without a trade is kept as 0, and so is every code when the page does
+        not answer: the caller moves on to the next provider instead of asking again.
+        Also keeps the previous close each carries, where get_previous_close looks.
         """
         import json
         import urllib.request
 
-        stock_no = to_bare_tw_symbol(symbol)
-        if not is_tw_code(stock_no):
-            return None
-        cache_key = f"twse_live:{stock_no}"
-        cached = _sym_cache_get(cache_key)
-        if cached is not None:
-            return cached
+        codes = sorted({c for c in map(to_bare_tw_symbol, symbols) if is_tw_code(c)})
+        # shortcut: 50 codes a request, one after another; ask in parallel past a few hundred.
+        for start in range(0, len(codes), 50):
+            batch = codes[start:start + 50]
+            # Both exchanges, as nothing here says which lists a code; the other answers blank.
+            url = TWSE_LIVE_URL + "%7C".join(f"{ex}_{c}.tw" for c in batch for ex in ("tse", "otc"))
 
-        # Asked of both exchanges at once; the one that does not list it answers blank.
-        url = f"{TWSE_LIVE_URL}tse_{stock_no}.tw%7Cotc_{stock_no}.tw"
+            def _fetch(url: str = url) -> Dict[str, Dict[str, Any]]:
+                req = urllib.request.Request(url, headers={"User-Agent": TWSE_USER_AGENT})
+                with urllib.request.urlopen(req, timeout=TWSE_LIVE_TIMEOUT_SECONDS) as resp:
+                    return {q.get("c"): q for q in json.load(resp).get("msgArray") or []}
 
-        def _fetch() -> List[Dict[str, Any]]:
-            req = urllib.request.Request(url, headers={"User-Agent": TWSE_USER_AGENT})
-            with urllib.request.urlopen(req, timeout=TWSE_LIVE_TIMEOUT_SECONDS) as resp:
-                return json.load(resp).get("msgArray") or []
-
-        try:
-            quotes = await asyncio.wait_for(asyncio.to_thread(_fetch), timeout=TWSE_LIVE_TIMEOUT_SECONDS + 1)
-            quote = next((q for q in quotes if q.get("c") == stock_no), {})
-            # "z" is blank between trades; "trade" then still holds the last one.
-            price = _twse_number(quote.get("z")) or _twse_number((quote.get("trade") or {}).get("z"))
-            previous = _twse_number(quote.get("y"))
-        except Exception as e:
-            logger.info(f"No live exchange quote for {symbol}: {type(e).__name__}")
-            return None
-        if not price or price <= 0:
-            return None
-        if previous and previous > 0:
-            _sym_cache_set(f"yahoo_prev_close:{to_yahoo_tw_symbol(symbol)}", Decimal(str(previous)), 3600)
-        result = Decimal(str(price))
-        _sym_cache_set(cache_key, result, 60)
-        return result
+            try:
+                quotes = await asyncio.wait_for(asyncio.to_thread(_fetch), timeout=TWSE_LIVE_TIMEOUT_SECONDS)
+            except Exception as e:
+                logger.info(f"No live exchange quotes for {len(batch)} codes: {type(e).__name__}")
+                quotes = {}
+            for code in batch:
+                quote = quotes.get(code, {})
+                # "z" is blank between trades; "trade" then still holds the last one.
+                price = _twse_number(quote.get("z")) or _twse_number((quote.get("trade") or {}).get("z")) or 0
+                previous = _twse_number(quote.get("y"))
+                _sym_cache_set(f"twse_live:{code}", Decimal(str(price)), 60)
+                if price and previous and previous > 0:
+                    _sym_cache_set(f"yahoo_prev_close:{to_yahoo_tw_symbol(code)}", Decimal(str(previous)), 3600)
 
     async def _get_finlab_current_price(self, symbol: str) -> Optional[Decimal]:
         """
