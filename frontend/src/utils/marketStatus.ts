@@ -29,6 +29,9 @@ export interface MarketSummary {
   state: 'open' | 'closed';
   /** Latest trading day (YYYY-MM-DD) any of its prices belongs to. */
   lastSession?: string;
+  /** The oldest of its prices' fetch times (ISO), so the line never claims fresher than it is.
+   *  Prices flagged stale on their own row are left out. */
+  pricedAt?: string;
 }
 
 /** One line per market the holdings trade on: open now, or closed since when.
@@ -44,6 +47,7 @@ export function marketSummaries(holdings: PortfolioHolding[]): MarketSummary[] {
     if (h.priceSession && (!current.lastSession || h.priceSession > current.lastSession)) {
       current.lastSession = h.priceSession;
     }
+    if (h.priceTime && !h.priceStale && (!current.pricedAt || new Date(h.priceTime) < new Date(current.pricedAt))) current.pricedAt = h.priceTime;
     byMarket.set(market, current);
   }
   return [...byMarket.values()].sort((a, b) => a.market.localeCompare(b.market));

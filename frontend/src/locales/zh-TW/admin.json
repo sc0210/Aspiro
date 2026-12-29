@@ -156,6 +156,7 @@
       "tw_market_price_update": "台股價格",
       "us_market_price_update": "美股價格",
       "crypto_price_update": "加密貨幣價格",
+      "intraday_price_update": "盤中股價更新",
       "daily_historical_sync": "歷史價格同步",
       "daily_payment_due_reminders": "還款到期提醒",
       "daily_deposit_reminders": "定存到期提醒",

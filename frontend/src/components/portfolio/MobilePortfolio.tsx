@@ -61,7 +61,7 @@ function HoldingRowShell({ href, children }: { href: string | null; children: Re
 
 export function MobilePortfolio() {
     const { t, i18n } = useTranslation(['portfolio', 'dashboard', 'common', 'goals']);
-    const { portfolio, isLoading } = usePortfolio();
+    const { portfolio, isLoading } = usePortfolio({ live: true });
     const [showAll, setShowAll] = useState(false);
     const { isValueVisible } = usePrivacy();
     const { user } = useAppMode();

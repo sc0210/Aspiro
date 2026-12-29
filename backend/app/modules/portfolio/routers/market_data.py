@@ -46,7 +46,7 @@ async def refresh_portfolio_prices(
 
     This endpoint intelligently updates prices based on:
     - Market hours (TW: 9:00-13:30, US: 9:30-16:00 ET, CRYPTO: 24/7)
-    - Last update time (hourly during market hours, daily after close)
+    - Last update time (every 15 minutes during market hours, daily after close)
     - Force flag to override cache
 
     This minimizes FinLab API calls while keeping prices fresh.

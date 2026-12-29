@@ -203,6 +203,13 @@ def _parse_twse_row(row: List[str]) -> Optional[Dict[str, Any]]:
     }
 
 
+# The exchanges' own quote page: about a minute behind, where Yahoo's Taiwan quotes
+# are twenty. It answers in 0.1 s but stalls for 15 s now and then: a short wait, then
+# Yahoo, inside the 10 s a price lookup has.
+TWSE_LIVE_URL = "https://mis.twse.com.tw/stock/api/getStockInfo.jsp?json=1&delay=0&ex_ch="
+TWSE_LIVE_TIMEOUT_SECONDS = 3.0
+
+
 # The day the stale-FinLab warning was last logged (see _get_finlab_current_price).
 _finlab_stale_warned_on = None
 
@@ -1225,12 +1232,16 @@ class MarketDataService:
         for why deriving current price from history[-1] surfaces stale values).
 
         Routes to the same providers as get_historical_data:
-        - TW: FinLab real-time (with a staleness guard) → Yahoo live quote
+        - TW: the exchange's live quote → FinLab (with a staleness guard) → Yahoo
         - US: TradingView → Yahoo live quote
         - CRYPTO / other: Yahoo live quote
         """
         try:
             if market == "TW":
+                price = await self._get_twse_live_price(symbol)
+                if price is not None:
+                    return price
+
                 if self.enable_finlab:
                     try:
                         price = await self._get_finlab_current_price(symbol)
@@ -1268,6 +1279,51 @@ class MarketDataService:
             logger.debug(f"Real-time price fetch failed for {symbol}: {e}")
 
         return None
+
+    async def _get_twse_live_price(self, symbol: str) -> Optional[Decimal]:
+        """The last trade on TWSE or TPEx, or None (no trade today, or no answer)."""
+        stock_no = to_bare_tw_symbol(symbol)
+        if not is_tw_code(stock_no):
+            return None
+        if _sym_cache_get(f"twse_live:{stock_no}") is None:
+            await self.prefetch_twse_quotes([stock_no])
+        return _sym_cache_get(f"twse_live:{stock_no}") or None
+
+    async def prefetch_twse_quotes(self, symbols: List[str]) -> None:
+        """Quote many Taiwan codes in one exchange request, for a minute.
+
+        A code without a trade is kept as 0, and so is every code when the page does
+        not answer: the caller moves on to the next provider instead of asking again.
+        Also keeps the previous close each carries, where get_previous_close looks.
+        """
+        import json
+        import urllib.request
+
+        codes = sorted({c for c in map(to_bare_tw_symbol, symbols) if is_tw_code(c)})
+        # shortcut: 50 codes a request, one after another; ask in parallel past a few hundred.
+        for start in range(0, len(codes), 50):
+            batch = codes[start:start + 50]
+            # Both exchanges, as nothing here says which lists a code; the other answers blank.
+            url = TWSE_LIVE_URL + "%7C".join(f"{ex}_{c}.tw" for c in batch for ex in ("tse", "otc"))
+
+            def _fetch(url: str = url) -> Dict[str, Dict[str, Any]]:
+                req = urllib.request.Request(url, headers={"User-Agent": TWSE_USER_AGENT})
+                with urllib.request.urlopen(req, timeout=TWSE_LIVE_TIMEOUT_SECONDS) as resp:
+                    return {q.get("c"): q for q in json.load(resp).get("msgArray") or []}
+
+            try:
+                quotes = await asyncio.wait_for(asyncio.to_thread(_fetch), timeout=TWSE_LIVE_TIMEOUT_SECONDS)
+            except Exception as e:
+                logger.info(f"No live exchange quotes for {len(batch)} codes: {type(e).__name__}")
+                quotes = {}
+            for code in batch:
+                quote = quotes.get(code, {})
+                # "z" is blank between trades; "trade" then still holds the last one.
+                price = _twse_number(quote.get("z")) or _twse_number((quote.get("trade") or {}).get("z")) or 0
+                previous = _twse_number(quote.get("y"))
+                _sym_cache_set(f"twse_live:{code}", Decimal(str(price)), 60)
+                if price and previous and previous > 0:
+                    _sym_cache_set(f"yahoo_prev_close:{to_yahoo_tw_symbol(code)}", Decimal(str(previous)), 3600)
 
     async def _get_finlab_current_price(self, symbol: str) -> Optional[Decimal]:
         """

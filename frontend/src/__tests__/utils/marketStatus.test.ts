@@ -30,6 +30,16 @@ describe('marketStatus', () => {
     ]);
   });
 
+  it("dates a market's prices by the oldest of them", () => {
+    const [tw] = marketSummaries([
+      h({ marketState: 'open', priceTime: '2026-05-15T03:37:00+00:00' }),
+      h({ marketState: 'open', priceTime: '2026-05-15T03:22:00+00:00' }),
+      h({ marketState: 'open' }),
+      h({ marketState: 'open', priceTime: '2026-03-03T06:00:00+00:00', priceStale: true }), // suspended
+    ]);
+    expect(tw.pricedAt).toBe('2026-05-15T03:22:00+00:00');
+  });
+
   it('calls the move "today" while a market trades, and names the session when none does', () => {
     const saturday = new Date('2026-05-16T12:00:00');
     expect(lastSessionWeekday([h({ marketState: 'open', priceSession: '2026-05-15' })], 'en', saturday)).toBeNull();

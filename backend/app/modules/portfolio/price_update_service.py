@@ -4,7 +4,7 @@ Smart Market Price Update Service for Portfolio Holdings
 This service implements intelligent price update strategies to minimize FinLab API usage:
 1. Cache prices in database with last_price_update_at timestamp
 2. Only fetch during market hours or at market close
-3. Use hourly updates during trading hours
+3. Update every 15 minutes during trading hours
 4. Use daily close price when market is closed
 5. Respect FinLab API rate limits
 """
@@ -88,9 +88,9 @@ class MarketHoursManager:
 
         Rules:
         1. If never updated, always update
-        2. If market is open, update every hour
+        2. If market is open, update every 15 minutes
         3. If market is closed, only update once per day (after close)
-        4. For crypto, update every hour
+        4. For crypto, update every 30 minutes
         """
         if not last_update:
             return True
@@ -111,15 +111,16 @@ class MarketHoursManager:
         # ⚡ OPTIMIZATION: Extended update intervals for free API rate limits
         # Special handling for crypto (24/7 market)
         if market.upper() == "CRYPTO":
-            # Update every 30 minutes (was 1 hour) - good balance for crypto volatility
-            return time_since_update >= timedelta(minutes=30)
+            # Every second run of the 15-minute job, with a minute's slack as below.
+            return time_since_update >= timedelta(minutes=29)
 
         # Check if market is currently open
         is_open = cls.is_market_open(market)
 
         if is_open:
-            # During trading hours: update every 1 hour for better real-time tracking
-            return time_since_update >= timedelta(hours=1)
+            # Every 15 minutes, as the intraday job runs. A minute less, or a run that
+            # starts a moment early would find the last one too fresh and skip a turn.
+            return time_since_update >= timedelta(minutes=14)
         else:
             # Market closed: refresh only if the stored price predates the most
             # recent close that is final (bell + grace, weekends skipped). Before
@@ -507,6 +508,7 @@ class PriceUpdateService:
         if owns_transaction:
             await self.session.commit()
 
+        await self.market_data_service.prefetch_twse_quotes([s for s, m in to_fetch if m == "TW"])
         sem = asyncio.Semaphore(self.SYMBOL_FETCH_CONCURRENCY)
 
         async def _one(symbol: str, market: str):
@@ -547,10 +549,11 @@ class PriceUpdateService:
         return stats
 
     async def update_all_symbols_prices(
-        self, force: bool = False, market: Optional[str] = None
+        self, force: bool = False, market: Optional[str] = None, open_only: bool = False
     ) -> Dict[str, Any]:
         """
-        Symbol-first batch price update for ALL users, optionally one market only.
+        Symbol-first batch price update for ALL users, optionally one market only
+        (or, with `open_only`, those trading now).
 
         Instead of looping per-user (O(users × holdings) DB writes),
         this fetches each unique symbol once and bulk-updates every
@@ -601,6 +604,11 @@ class PriceUpdateService:
         if market:
             symbol_market_pairs = [
                 (s, m) for s, m in symbol_market_pairs if scheduled_job_market(m) == market
+            ]
+
+        if open_only:
+            symbol_market_pairs = [
+                (s, m) for s, m in symbol_market_pairs if self.market_hours_manager.is_market_open(m)
             ]
 
         if not symbol_market_pairs:
@@ -681,6 +689,7 @@ class PriceUpdateService:
         # because on a cache miss it is a second round-trip of its own.
         quotes: Dict[str, Any] = {}
         if to_fetch:
+            await self.market_data_service.prefetch_twse_quotes([s for s, m in to_fetch if m == "TW"])
             _sem = asyncio.Semaphore(self.SYMBOL_FETCH_CONCURRENCY)
 
             async def _fetch_quote(symbol: str, market: str):

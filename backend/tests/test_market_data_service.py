@@ -740,3 +740,73 @@ class TestTaiwanSymbolNormalization:
 
 # Run with: pytest tests/test_market_data_service.py -v
 # Run with coverage: pytest tests/test_market_data_service.py --cov=app.modules.portfolio.market_data_service
+
+
+class TestTaiwanLiveQuote:
+    """The exchange's own quote page, ahead of Yahoo's twenty-minute delay."""
+
+    @pytest.fixture
+    def service(self):
+        from app.modules.portfolio import market_data_service as mds
+
+        mds._symbol_cache.clear()
+        yield MarketDataService(finlab_token=None, enable_finlab=False, enable_yahoo=True)
+        mds._symbol_cache.clear()
+
+    @staticmethod
+    def _answers(*quotes):
+        import io
+        import json
+
+        class Resp(io.BytesIO):
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc):
+                return False
+
+        return patch("urllib.request.urlopen", side_effect=lambda *a, **k: Resp(json.dumps({"msgArray": list(quotes)}).encode()))
+
+    @pytest.mark.asyncio
+    async def test_the_last_trade_and_the_previous_close(self, service):
+        with self._answers({"c": "", "z": "-"}, {"c": "6488", "z": "578.0000", "y": "532.0000"}), \
+                patch.object(service, "_get_yahoo_current_price") as yahoo:
+            assert await service.get_current_price("6488", "TW") == Decimal("578.0")
+            assert await service.get_previous_close("6488", "TW") == Decimal("532.0")
+        yahoo.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_between_trades_the_last_one_still_counts(self, service):
+        with self._answers({"c": "0050", "z": "-", "y": "88.8500", "trade": {"z": "91.0500", "t": "11:24:59"}}):
+            assert await service.get_current_price("0050", "TW") == Decimal("91.05")
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("answer", [
+        {"c": "0050", "z": "-", "y": "88.8500"},  # before the first trade
+        {"c": "", "z": "-"},                      # neither exchange lists it
+    ])
+    async def test_no_trade_falls_back_to_yahoo(self, service, answer):
+        with self._answers(answer), \
+                patch.object(service, "_get_yahoo_current_price", return_value=Decimal("90.9")):
+            assert await service.get_current_price("0050", "TW") == Decimal("90.9")
+
+    @pytest.mark.asyncio
+    async def test_a_stalled_exchange_falls_back_to_yahoo(self, service):
+        with patch("urllib.request.urlopen", side_effect=TimeoutError), \
+                patch.object(service, "_get_yahoo_current_price", return_value=Decimal("90.9")):
+            assert await service.get_current_price("0050", "TW") == Decimal("90.9")
+
+    @pytest.mark.asyncio
+    async def test_many_codes_are_one_request_and_a_stall_is_waited_out_once(self, service):
+        with self._answers({"c": "0050", "z": "91.0", "y": "88.85"}, {"c": "2330", "z": "2140.0", "y": "2120.0"}) as urlopen:
+            await service.prefetch_twse_quotes(["0050", "2330.TW", "9999", "AAPL"])
+            assert await service._get_twse_live_price("0050") == Decimal("91.0")
+            assert await service._get_twse_live_price("2330") == Decimal("2140.0")
+            assert await service._get_twse_live_price("9999") is None
+        assert urlopen.call_count == 1
+        assert "AAPL" not in urlopen.call_args.args[0].full_url
+
+        with patch("urllib.request.urlopen", side_effect=TimeoutError) as stalled:
+            await service.prefetch_twse_quotes(["2317", "2454"])
+            assert await service._get_twse_live_price("2317") is None
+        assert stalled.call_count == 1

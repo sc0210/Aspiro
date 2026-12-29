@@ -696,6 +696,7 @@
   "marketStatus": {
     "label": "Markets and exchange rates",
     "open": "Open",
+    "openAsOf": "Open · prices {{time}}",
     "closed": "Closed",
     "closedSince": "Closed · last close {{day}}",
     "fxLive": "live",
