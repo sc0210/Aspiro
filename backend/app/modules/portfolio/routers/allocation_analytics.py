@@ -578,7 +578,7 @@ async def _store_benchmark_background(yahoo_symbol: str, market: str, raw_data: 
                     "close": float(close),
                     "volume": d.get("volume"),
                     "adjusted_close": d.get("adjusted_close"),
-                    "source": "yahoo",
+                    "source": d.get("source", "yahoo"),
                     "currency": "TWD" if market == "TW" else "USD",
                     "exchange": d.get("exchange"),
                 })

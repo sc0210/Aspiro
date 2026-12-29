@@ -55,7 +55,6 @@ from app.modules.portfolio.market_data_service import (  # noqa: E402
 from app.modules.portfolio.symbols import (  # noqa: E402
     canonical_symbol,
     holding_price_market,
-    to_bare_tw_symbol,
     to_yahoo_tw_symbol,
 )
 from app.modules.portfolio.models import PortfolioHolding  # noqa: E402
@@ -137,7 +136,7 @@ async def _load_symbols(session, only: list, include_closed: bool = False) -> di
 
 async def _fetch_window(service, symbol: str, market: str, days: int) -> list:
     """Whole-window bars from the source most likely to be complete."""
-    if market == "TW" and to_bare_tw_symbol(symbol).isdigit():
+    if market == "TW":
         bars = await service._get_twse_historical(symbol, days)
         if bars:
             return bars

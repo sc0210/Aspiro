@@ -194,7 +194,7 @@ class TestBulkUpsert:
         assert rows[0]["close"] == Decimal("104.5")
         assert rows[0]["open"] is None  # non-finite optional field dropped
         assert rows[0]["volume"] == 7
-        assert rows[0]["source"] == "finlab"
+        assert rows[0]["source"] == "unknown"
 
     async def test_symbol_is_canonicalised_on_write(self):
         session = _RecordingSession()

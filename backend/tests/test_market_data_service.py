@@ -400,11 +400,11 @@ class TestHistoricalDataFetching:
 
     @pytest.mark.asyncio
     async def test_get_historical_data_tw_uses_finlab(self, service):
-        """Taiwan stocks should use FinLab"""
+        """A long Taiwan window should use FinLab"""
         with patch.object(service, '_get_finlab_historical') as mock_finlab:
             mock_finlab.return_value = [{"date": "2026-03-31", "close": 125.0}]
 
-            result = await service.get_historical_data("0050", "TW", days=30)
+            result = await service.get_historical_data("0050", "TW", days=365)
 
             assert len(result) == 1
             assert mock_finlab.called == True
@@ -416,7 +416,7 @@ class TestHistoricalDataFetching:
             with patch.object(service, '_get_yahoo_historical') as mock_yahoo:
                 mock_yahoo.return_value = [{"date": "2026-03-31", "close": 125.0}]
 
-                result = await service.get_historical_data("0050", "TW", days=30)
+                result = await service.get_historical_data("0050", "TW", days=365)
 
                 assert len(result) == 1
                 assert mock_yahoo.called == True
@@ -596,14 +596,69 @@ class TestTaiwanSymbolNormalization:
             with patch.object(
                 service, "_get_twse_historical", return_value=twse_bars
             ) as mock_twse:
-                result = await service.get_historical_data("0050", "TW", days=10)
+                result = await service.get_historical_data("0050", "TW", days=90)
 
         mock_twse.assert_awaited_once()
         assert result == twse_bars
 
     @pytest.mark.asyncio
+    async def test_the_exchange_comes_first_for_a_short_window(self):
+        """The daily sync stores official closes; Yahoo and FinLab are not asked."""
+        service = MarketDataService(finlab_token="t", enable_finlab=True, enable_yahoo=True)
+        bars = [{"date": "2026-12-28", "close": 88.85, "source": "twse"}]
+
+        with patch.object(service, "_get_twse_historical", return_value=bars), \
+                patch.object(service, "_get_finlab_historical") as finlab, \
+                patch.object(service, "_get_yahoo_historical") as yahoo:
+            assert await service.get_historical_data("0050", "TW", days=7) == bars
+
+        finlab.assert_not_called()
+        yahoo.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_a_current_price_does_not_wait_for_the_exchange(self):
+        """Someone is waiting on a lookup; the exchange is paced and queued."""
+        service = MarketDataService(finlab_token=None, enable_finlab=False, enable_yahoo=True)
+        bars = [{"date": "2026-12-28", "close": 88.85, "source": "yahoo"}]
+
+        with patch.object(service, "_get_realtime_price", return_value=None), \
+                patch.object(service, "_get_yahoo_historical", return_value=bars), \
+                patch.object(service, "_get_twse_historical") as twse:
+            assert await service.get_current_price("0050", "TW") == Decimal("88.85")
+
+        twse.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_a_silent_exchange_falls_back_to_yahoo_once(self):
+        service = MarketDataService(finlab_token=None, enable_finlab=False, enable_yahoo=True)
+        bars = [{"date": "2026-12-28", "close": 88.85, "source": "yahoo"}]
+
+        with patch.object(service, "_get_twse_historical", return_value=[]) as twse, \
+                patch.object(service, "_get_yahoo_historical", return_value=bars):
+            assert await service.get_historical_data("0050", "TW", days=7) == bars
+
+        twse.assert_awaited_once()
+
+    @pytest.mark.asyncio
+    async def test_yahoo_history_is_the_price_traded_at(self):
+        """The default adjusts every close before an ex-dividend day downwards."""
+        import pandas as pd
+
+        service = MarketDataService(enable_finlab=False, enable_yahoo=True)
+        frame = pd.DataFrame(
+            {"Open": [1.0], "High": [1.0], "Low": [1.0], "Close": [1.0], "Volume": [5]},
+            index=pd.to_datetime(["2026-12-28"]),
+        )
+        with patch("yfinance.Ticker") as ticker:
+            ticker.return_value.history.return_value = frame
+            bars = await service._get_yahoo_historical("UNADJ.TW", 7)
+
+        assert ticker.return_value.history.call_args.kwargs["auto_adjust"] is False
+        assert bars[0]["source"] == "yahoo"
+
+    @pytest.mark.asyncio
     async def test_twse_not_consulted_when_yahoo_succeeds(self):
-        """The exchange is a fallback, not a default — it is slow and throttled."""
+        """A year's backfill does not walk the exchange month by month."""
         service = MarketDataService(
             finlab_token=None, enable_finlab=False, enable_yahoo=True
         )
@@ -611,7 +666,7 @@ class TestTaiwanSymbolNormalization:
 
         with patch.object(service, "_get_yahoo_historical", return_value=yahoo_bars):
             with patch.object(service, "_get_twse_historical") as mock_twse:
-                result = await service.get_historical_data("0050", "TW", days=10)
+                result = await service.get_historical_data("0050", "TW", days=90)
 
         mock_twse.assert_not_called()
         assert result == yahoo_bars

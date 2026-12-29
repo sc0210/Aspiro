@@ -406,17 +406,19 @@ def init_scheduler():
 
     # ==========================================
     # Daily Historical Data Sync
-    # Run at 22:00 UTC (after both TW and US markets close)
+    # Run at 09:00 UTC (17:00 TST) for the day's Taiwan closes, and at 22:00 UTC
+    # for the US ones. A session still open is skipped (session_closed), and each
+    # run refreshes the week, so a day one run misses the next one fills.
     # Only sync last 7 days to minimize API usage
     # ==========================================
     add_job(
         sync_historical_data_for_all_users,
-        CronTrigger(hour=22, minute=0, timezone=ZoneInfo("UTC")),
+        CronTrigger(hour="9,22", minute=0, timezone=ZoneInfo("UTC")),
         id="daily_historical_sync",
         name="Daily Historical Data Sync",
         kwargs={"days": 7},
     )
-    logger.info("Scheduled: Daily historical data sync at 22:00 UTC")
+    logger.info("Scheduled: Daily historical data sync at 09:00 and 22:00 UTC")
 
     # ==========================================
     # Daily Payment-Due Reminders

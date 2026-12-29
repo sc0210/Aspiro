@@ -11,7 +11,7 @@ Usage
     python scripts/run_historical_sync_job.py [DAYS]     # default 7
 
 Cron setup:
-    python scripts/run_historical_sync_job.py    cron  0 22 * * *    (22:00 UTC, after both markets close)
+    python scripts/run_historical_sync_job.py    cron  0 9,22 * * *    (after the Taiwan close, then the US one)
 Root directory: backend. Shares the web service's env (needs ``DATABASE_URL``).
 """
 
