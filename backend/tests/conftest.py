@@ -86,6 +86,16 @@ def _offline_exchange_rates(request, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _offline_exchanges(monkeypatch):
+    """No test reaches TWSE or TPEx: a live quote now comes before Yahoo's, so a price
+    lookup with only Yahoo stubbed would go out. Tests of the fetch patch urlopen."""
+    def _refuse(*args, **kwargs):
+        raise OSError("tests are offline")
+
+    monkeypatch.setattr("urllib.request.urlopen", _refuse)
+
+
+@pytest.fixture(autouse=True)
 def _disable_auth_rate_limit():
     """Disable the in-route auth throttle (``rate_limit_check``) for every test.
 

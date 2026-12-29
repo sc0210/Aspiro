@@ -575,11 +575,11 @@ class TestMarketHoursTTLGate:
     prevents the pre-flight refresh from hammering the price API on every chart load.
     """
 
-    def test_no_update_within_1h_during_open_market(self):
-        """Prices fetched 30 min ago during open market must not be re-fetched."""
+    def test_no_update_within_15_min_during_open_market(self):
+        """Prices fetched 5 min ago during open market must not be re-fetched."""
         from app.modules.portfolio.price_update_service import MarketHoursManager
 
-        last_update = datetime.now(ZoneInfo("UTC")) - timedelta(minutes=30)
+        last_update = datetime.now(ZoneInfo("UTC")) - timedelta(minutes=5)
         with patch.object(MarketHoursManager, "is_market_open", return_value=True):
             assert MarketHoursManager.should_update_price("TW", last_update) is False
 

@@ -96,6 +96,7 @@ export function usePortfolioData(filters: PortfolioFilters) {
     staleTime: 2 * 60 * 1000, // 2 minutes
     refetchOnWindowFocus: true,  // re-fetch prices when user returns to the tab
     refetchOnMount: true,  // refetch when navigating back so new holdings are visible
+    refetchInterval: session ? 5 * 60 * 1000 : false, // a page left open follows the intraday prices
     gcTime: 15 * 60 * 1000,
   });
 

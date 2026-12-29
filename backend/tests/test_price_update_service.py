@@ -76,18 +76,16 @@ class TestMarketHoursManager:
         assert result == True
 
     def test_should_update_price_during_market_hours_within_ttl(self):
-        """Should NOT update if last updated < 1 hour ago during market hours"""
-        # Last update: 30 minutes ago
-        last_update = datetime.now(ZoneInfo("UTC")) - timedelta(minutes=30)
+        """Should NOT update if last updated a few minutes ago during market hours"""
+        last_update = datetime.now(ZoneInfo("UTC")) - timedelta(minutes=10)
 
         with patch.object(MarketHoursManager, 'is_market_open', return_value=True):
             result = MarketHoursManager.should_update_price("TW", last_update)
             assert result == False
 
     def test_should_update_price_during_market_hours_expired_ttl(self):
-        """Should update if last updated > 1 hour ago during market hours"""
-        # Last update: 90 minutes ago
-        last_update = datetime.now(ZoneInfo("UTC")) - timedelta(minutes=90)
+        """Due on every run of the 15-minute job, even one that starts a second early"""
+        last_update = datetime.now(ZoneInfo("UTC")) - timedelta(minutes=14, seconds=59)
 
         with patch.object(MarketHoursManager, 'is_market_open', return_value=True):
             result = MarketHoursManager.should_update_price("TW", last_update)

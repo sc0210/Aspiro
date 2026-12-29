@@ -203,6 +203,12 @@ def _parse_twse_row(row: List[str]) -> Optional[Dict[str, Any]]:
     }
 
 
+# The exchanges' own quote page: about a minute behind, where Yahoo's Taiwan quotes
+# are twenty. It stalls for 15 s now and then, so it gets a short wait and Yahoo covers.
+TWSE_LIVE_URL = "https://mis.twse.com.tw/stock/api/getStockInfo.jsp?json=1&delay=0&ex_ch="
+TWSE_LIVE_TIMEOUT_SECONDS = 5.0
+
+
 # The day the stale-FinLab warning was last logged (see _get_finlab_current_price).
 _finlab_stale_warned_on = None
 
@@ -1225,12 +1231,16 @@ class MarketDataService:
         for why deriving current price from history[-1] surfaces stale values).
 
         Routes to the same providers as get_historical_data:
-        - TW: FinLab real-time (with a staleness guard) → Yahoo live quote
+        - TW: the exchange's live quote → FinLab (with a staleness guard) → Yahoo
         - US: TradingView → Yahoo live quote
         - CRYPTO / other: Yahoo live quote
         """
         try:
             if market == "TW":
+                price = await self._get_twse_live_price(symbol)
+                if price is not None:
+                    return price
+
                 if self.enable_finlab:
                     try:
                         price = await self._get_finlab_current_price(symbol)
@@ -1268,6 +1278,47 @@ class MarketDataService:
             logger.debug(f"Real-time price fetch failed for {symbol}: {e}")
 
         return None
+
+    async def _get_twse_live_price(self, symbol: str) -> Optional[Decimal]:
+        """The last trade on TWSE or TPEx, or None (no trade today, or no answer).
+
+        Also keeps the previous close it carries, where get_previous_close looks.
+        """
+        import json
+        import urllib.request
+
+        stock_no = to_bare_tw_symbol(symbol)
+        if not is_tw_code(stock_no):
+            return None
+        cache_key = f"twse_live:{stock_no}"
+        cached = _sym_cache_get(cache_key)
+        if cached is not None:
+            return cached
+
+        # Asked of both exchanges at once; the one that does not list it answers blank.
+        url = f"{TWSE_LIVE_URL}tse_{stock_no}.tw%7Cotc_{stock_no}.tw"
+
+        def _fetch() -> List[Dict[str, Any]]:
+            req = urllib.request.Request(url, headers={"User-Agent": TWSE_USER_AGENT})
+            with urllib.request.urlopen(req, timeout=TWSE_LIVE_TIMEOUT_SECONDS) as resp:
+                return json.load(resp).get("msgArray") or []
+
+        try:
+            quotes = await asyncio.wait_for(asyncio.to_thread(_fetch), timeout=TWSE_LIVE_TIMEOUT_SECONDS + 1)
+            quote = next((q for q in quotes if q.get("c") == stock_no), {})
+            # "z" is blank between trades; "trade" then still holds the last one.
+            price = _twse_number(quote.get("z")) or _twse_number((quote.get("trade") or {}).get("z"))
+            previous = _twse_number(quote.get("y"))
+        except Exception as e:
+            logger.info(f"No live exchange quote for {symbol}: {type(e).__name__}")
+            return None
+        if not price or price <= 0:
+            return None
+        if previous and previous > 0:
+            _sym_cache_set(f"yahoo_prev_close:{to_yahoo_tw_symbol(symbol)}", Decimal(str(previous)), 3600)
+        result = Decimal(str(price))
+        _sym_cache_set(cache_key, result, 60)
+        return result
 
     async def _get_finlab_current_price(self, symbol: str) -> Optional[Decimal]:
         """

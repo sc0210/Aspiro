@@ -4,7 +4,7 @@ Smart Market Price Update Service for Portfolio Holdings
 This service implements intelligent price update strategies to minimize FinLab API usage:
 1. Cache prices in database with last_price_update_at timestamp
 2. Only fetch during market hours or at market close
-3. Use hourly updates during trading hours
+3. Update every 15 minutes during trading hours
 4. Use daily close price when market is closed
 5. Respect FinLab API rate limits
 """
@@ -88,9 +88,9 @@ class MarketHoursManager:
 
         Rules:
         1. If never updated, always update
-        2. If market is open, update every hour
+        2. If market is open, update every 15 minutes
         3. If market is closed, only update once per day (after close)
-        4. For crypto, update every hour
+        4. For crypto, update every 30 minutes
         """
         if not last_update:
             return True
@@ -118,8 +118,9 @@ class MarketHoursManager:
         is_open = cls.is_market_open(market)
 
         if is_open:
-            # During trading hours: update every 1 hour for better real-time tracking
-            return time_since_update >= timedelta(hours=1)
+            # Every 15 minutes, as the intraday job runs. A minute less, or a run that
+            # starts a moment early would find the last one too fresh and skip a turn.
+            return time_since_update >= timedelta(minutes=14)
         else:
             # Market closed: refresh only if the stored price predates the most
             # recent close that is final (bell + grace, weekends skipped). Before

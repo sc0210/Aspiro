@@ -691,6 +691,7 @@
   "marketStatus": {
     "label": "市場與匯率",
     "open": "交易中",
+    "openAsOf": "交易中 · {{time}} 的價格",
     "closed": "已收盤",
     "closedSince": "已收盤 · 最近收盤 {{day}}",
     "fxLive": "即時",

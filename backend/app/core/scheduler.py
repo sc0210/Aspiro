@@ -405,6 +405,19 @@ def init_scheduler():
     logger.info("Scheduled: Crypto price update at 08:00 and 20:00 UTC")
 
     # ==========================================
+    # Intraday prices, every 15 minutes, all markets. should_update_price decides
+    # what is due, so outside trading hours a run only reads the database. Off the
+    # hour, to keep clear of the jobs above.
+    # ==========================================
+    add_job(
+        update_all_users_prices,
+        CronTrigger(minute="7,22,37,52", timezone=ZoneInfo("UTC")),
+        id="intraday_price_update",
+        name="Intraday Price Update",
+    )
+    logger.info("Scheduled: Intraday price update every 15 minutes")
+
+    # ==========================================
     # Daily Historical Data Sync
     # Run at 09:00 UTC (17:00 TST) for the day's Taiwan closes, and at 22:00 UTC
     # for the US ones. A session still open is skipped (session_closed), and each

@@ -40,6 +40,9 @@ export function usePortfolio() {
     refetchOnMount: (query) =>
       query.state.isInvalidated || Date.now() - query.state.dataUpdatedAt > 30_000 ? 'always' : false,
     refetchOnWindowFocus: !isDemoMode,
+    // Prices change every 15 minutes in trading hours; a page left open follows.
+    // (Paused while the tab is hidden.)
+    refetchInterval: isDemoMode ? false : 1000 * 60 * 5,
   });
 
   const addHoldingMutation = useMutation({

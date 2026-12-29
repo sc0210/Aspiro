@@ -24,6 +24,15 @@ export function MarketStatusStrip({ holdings, className }: { holdings: Portfolio
   const weekday = (day: string) =>
     new Date(`${day}T12:00:00`).toLocaleDateString(i18n?.language || 'en', { weekday: 'short', month: 'numeric', day: 'numeric' });
 
+  // With the day when it is not today's: before the day's first update.
+  const clock = (iso: string) => {
+    const at = new Date(iso);
+    const today = at.toDateString() === new Date().toDateString();
+    return at.toLocaleString(i18n?.language || 'en', {
+      ...(today ? {} : { month: 'numeric', day: 'numeric' }), hour: '2-digit', minute: '2-digit', hour12: false,
+    });
+  };
+
   return (
     <ul
       aria-label={t('portfolio:marketStatus.label', 'Markets and exchange rates')}
@@ -45,7 +54,9 @@ export function MarketStatusStrip({ holdings, className }: { holdings: Portfolio
           <span className="font-semibold">{m.market}</span>
           <span>
             {m.state === 'open'
-              ? t('portfolio:marketStatus.open', 'Open')
+              ? m.pricedAt
+                ? t('portfolio:marketStatus.openAsOf', { time: clock(m.pricedAt), defaultValue: 'Open · prices {{time}}' })
+                : t('portfolio:marketStatus.open', 'Open')
               : m.lastSession
                 ? t('portfolio:marketStatus.closedSince', { day: weekday(m.lastSession), defaultValue: 'Closed · last close {{day}}' })
                 : t('portfolio:marketStatus.closed', 'Closed')}
