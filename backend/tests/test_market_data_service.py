@@ -616,6 +616,19 @@ class TestTaiwanSymbolNormalization:
         yahoo.assert_not_called()
 
     @pytest.mark.asyncio
+    async def test_a_current_price_does_not_wait_for_the_exchange(self):
+        """Someone is waiting on a lookup; the exchange is paced and queued."""
+        service = MarketDataService(finlab_token=None, enable_finlab=False, enable_yahoo=True)
+        bars = [{"date": "2026-12-28", "close": 88.85, "source": "yahoo"}]
+
+        with patch.object(service, "_get_realtime_price", return_value=None), \
+                patch.object(service, "_get_yahoo_historical", return_value=bars), \
+                patch.object(service, "_get_twse_historical") as twse:
+            assert await service.get_current_price("0050", "TW") == Decimal("88.85")
+
+        twse.assert_not_called()
+
+    @pytest.mark.asyncio
     async def test_a_silent_exchange_falls_back_to_yahoo_once(self):
         service = MarketDataService(finlab_token=None, enable_finlab=False, enable_yahoo=True)
         bars = [{"date": "2026-12-28", "close": 88.85, "source": "yahoo"}]

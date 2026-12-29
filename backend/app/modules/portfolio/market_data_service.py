@@ -428,7 +428,7 @@ class MarketDataService:
         )
 
     async def get_historical_data(
-        self, symbol: str, market: str, days: int = 365
+        self, symbol: str, market: str, days: int = 365, official_first: bool = True
     ) -> List[Dict[str, Any]]:
         """
         Get historical price data for a symbol
@@ -437,6 +437,8 @@ class MarketDataService:
             symbol: Stock symbol (e.g., "0050", "AAPL", "BTC-USD")
             market: Market type ("TW", "US", "CRYPTO", etc.)
             days: Number of days of historical data
+            official_first: Ask the exchange before the other Taiwan providers. It is
+                paced, so a caller with someone waiting says no.
 
         Returns:
             List of historical data points with date, open, high, low, close, volume
@@ -451,10 +453,10 @@ class MarketDataService:
         try:
             if market == "TW":
                 # The exchange's own closes first: free, no quota, and what the
-                # others are derived from. Yahoo drops sessions and, before
-                # 2026-12-29, filled the history with dividend-adjusted prices.
-                if days <= OFFICIAL_FIRST_MAX_DAYS:
-                    official = await self._get_twse_historical(symbol, days)
+                # others are derived from. Yahoo drops sessions.
+                official_first = official_first and days <= OFFICIAL_FIRST_MAX_DAYS
+                if official_first:
+                    official = await self._get_twse_historical(symbol, days, complete_only=True)
                     if official:
                         return official
                     logger.warning(f"⚠️ No exchange report for {symbol}, trying other providers")
@@ -487,7 +489,7 @@ class MarketDataService:
                 # individual sessions — neither had 0050's 2026-08-13 bar, which
                 # the exchange publishes as 106.70 — and a hole in the series
                 # misstates every chart and day change spanning it.
-                if days > OFFICIAL_FIRST_MAX_DAYS:
+                if not official_first:
                     twse_data = await self._get_twse_historical(symbol, days)
                     if twse_data:
                         logger.info(f"✅ TWSE fallback success for {symbol}")
@@ -898,9 +900,9 @@ class MarketDataService:
                             lambda: yf.Ticker(symbol).history(
                                 start=_start.isoformat(),
                                 end=(_end + _td(days=1)).isoformat(),  # end is exclusive in yfinance
-                                # The price traded at. The default lowers every close
-                                # before an ex-dividend day, and dividends are recorded
-                                # as income here, so history would count them twice.
+                                # The market price (adjusted for splits only). The default
+                                # also lowers every close before an ex-dividend day, so rows
+                                # stored on different days would be on different bases.
                                 auto_adjust=False,
                             )
                         ),
@@ -1016,7 +1018,7 @@ class MarketDataService:
 
             # FALLBACK: most recent close from historical data. Only used when no
             # live quote is available; it can lag the live market by a session.
-            historical = await self.get_historical_data(symbol, market, days=5)
+            historical = await self.get_historical_data(symbol, market, days=5, official_first=False)
             if historical and len(historical) > 0:
                 latest = historical[-1]
                 price = Decimal(str(latest.get("close", 0)))
@@ -1035,13 +1037,19 @@ class MarketDataService:
             return None
 
     async def _get_twse_historical(
-        self, symbol: str, days: int
+        self, symbol: str, days: int, complete_only: bool = False
     ) -> List[Dict[str, Any]]:
         """Daily bars straight from the exchanges: TWSE (上市), else TPEx (上櫃).
 
         Their per-stock month reports are free, unauthenticated and complete — the
         reference the commercial feeds are derived from. Served one calendar month
         per request and throttled, so a long backfill goes elsewhere first.
+
+        `complete_only`: nothing rather than a window with a month that failed to
+        load, for a caller with another provider to ask.
+
+        shortcut: prices as traded, so days before a share split keep the old scale
+        (Yahoo's are split-adjusted); refetch the symbol from Yahoo when one splits.
         """
         stock_no = to_bare_tw_symbol(symbol)
         if not is_tw_code(stock_no):
@@ -1055,35 +1063,38 @@ class MarketDataService:
         today = business_today()
         start = today - timedelta(days=days)
 
-        # One request per calendar month spanned.
-        months: List[date_cls] = []
-        cursor = date_cls(start.year, start.month, 1)
-        while cursor <= today:
-            months.append(cursor)
-            cursor = (
-                date_cls(cursor.year + 1, 1, 1)
-                if cursor.month == 12
-                else date_cls(cursor.year, cursor.month + 1, 1)
-            )
-
+        # Newest month first, one request each. Whichever exchange answered is asked
+        # first for the rest, and two months neither knows end the walk: a code no
+        # exchange lists, or one from before the listing.
         rows: Dict[str, Dict[str, Any]] = {}
-        for month in months:
-            payload = await self._fetch_twse_month(stock_no, month)
-            source = "twse"
-            if not payload:
-                payload = await self._fetch_tpex_month(stock_no, month)
-                source = "tpex"
+        exchanges = [("twse", self._fetch_twse_month), ("tpex", self._fetch_tpex_month)]
+        failed = False
+        empty = 0
+        month = today.replace(day=1)
+        while month >= start.replace(day=1) and empty < 2:
+            payload: List[List[str]] = []
+            source = ""
+            for source, fetch in exchanges:
+                fetched = await fetch(stock_no, month)
+                failed = failed or fetched is None
+                payload = fetched or []
+                if payload:
+                    exchanges.sort(key=lambda e, found=source: e[0] != found)
+                    break
+            empty = 0 if payload else empty + 1
             for row in payload:
                 parsed = _parse_twse_row(row)
-                if parsed:
+                if parsed and parsed["date"] >= start.isoformat():
                     parsed["source"] = source
                     if source == "tpex" and parsed["volume"] is not None:
                         parsed["volume"] *= 1000  # TPEx counts lots (張)
-                if parsed and parsed["date"] >= start.isoformat():
                     rows[parsed["date"]] = parsed
+            month = (month - timedelta(days=1)).replace(day=1)
 
+        if failed and complete_only:
+            return []
         result = [rows[k] for k in sorted(rows)]
-        if result:
+        if result and not failed:
             # Settled daily bars; a short TTL is enough to spare the exchange
             # repeat calls inside one backfill run.
             _sym_cache_set(cache_key, result, 1800)
@@ -1091,27 +1102,31 @@ class MarketDataService:
 
     async def _fetch_twse_month(
         self, stock_no: str, month: "date_cls"
-    ) -> List[List[str]]:
-        """One month of STOCK_DAY rows, or [] on any failure."""
+    ) -> Optional[List[List[str]]]:
+        """One month of STOCK_DAY rows; None if the request failed."""
         body = await self._fetch_official(
             "https://www.twse.com.tw/exchangeReport/STOCK_DAY"
             f"?response=json&date={month.strftime('%Y%m%d')}&stockNo={stock_no}"
         )
+        if body is None:
+            return None
         return (body.get("data") or []) if body.get("stat") == "OK" else []
 
     async def _fetch_tpex_month(
         self, stock_no: str, month: "date_cls"
-    ) -> List[List[str]]:
-        """One month of TPEx tradingStock rows, or [] on any failure."""
+    ) -> Optional[List[List[str]]]:
+        """One month of TPEx tradingStock rows; None if the request failed."""
         body = await self._fetch_official(
             "https://www.tpex.org.tw/www/zh-tw/afterTrading/tradingStock"
             f"?code={stock_no}&date={month.strftime('%Y/%m/%d')}&response=json"
         )
+        if body is None:
+            return None
         tables = body.get("tables") or [{}]
         return tables[0].get("data") or []
 
-    async def _fetch_official(self, url: str) -> Dict[str, Any]:
-        """One paced exchange request; {} on any failure."""
+    async def _fetch_official(self, url: str) -> Optional[Dict[str, Any]]:
+        """One paced exchange request; None on any failure."""
         import json
         import urllib.request
 
@@ -1119,7 +1134,7 @@ class MarketDataService:
             req = urllib.request.Request(url, headers={"User-Agent": TWSE_USER_AGENT})
             with urllib.request.urlopen(req, timeout=20) as resp:
                 body = json.load(resp)
-            return body if isinstance(body, dict) else {}
+            return body if isinstance(body, dict) else None
 
         async with _official_request_lock:
             try:
@@ -1131,7 +1146,7 @@ class MarketDataService:
             finally:
                 # TWSE throttles hard (roughly 3 requests / 5s).
                 await asyncio.sleep(TWSE_REQUEST_INTERVAL_SECONDS)
-        return {}
+        return None
 
     async def get_us_exchange(self, symbol: str) -> Optional[str]:
         """NASDAQ or NYSE for a US listing, from Yahoo's exchange code; None if unknown.
