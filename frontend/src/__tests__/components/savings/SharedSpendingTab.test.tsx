@@ -109,6 +109,30 @@ describe('SharedSpendingTab', () => {
     expect(screen.queryByRole('button', { name: /Show \d+ more/ })).not.toBeInTheDocument();
   });
 
+  it('groups a day’s bills under its total, and never cuts a day in two', async () => {
+    // Nine single days, then three bills on the 1st: the tenth and the two past it.
+    const days = Array.from({ length: 9 }, (_, i) => split({ id: `d${i}`, description: `Day ${i}`, split_date: `2026-11-${20 - i}` }));
+    api.listSplits.mockResolvedValue({ data: [
+      ...days,
+      split({ id: 'x', description: 'Lunch', split_date: '2026-11-01', total_amount: 280, my_share: 140, partner_share: 140 }),
+      split({ id: 'y', description: 'Costco', split_date: '2026-11-01', total_amount: 6628, my_share: 3314, partner_share: 3314 }),
+      split({ id: 'old', description: 'October', split_date: '2026-10-31' }),
+      // As the server sends them: the closed ones after all the others.
+      split({ id: 'z', connection_id: 'conn-2', partner_name: 'Amy', description: 'Refused', split_date: '2026-11-01', status: 'declined' }),
+    ] });
+    renderTab();
+
+    const day = await screen.findByRole('region', { name: 'Sun, Nov 1' });
+    expect(within(day).getAllByRole('listitem')).toHaveLength(3);
+    // The refused bill is listed but owes nobody anything.
+    expect(within(day).getByText(/^2 accepted · .*6,908 · you .*3,454 \/ Bob .*3,454$/)).toBeInTheDocument();
+    // One bill needs no total under it.
+    expect(within(screen.getByRole('region', { name: 'Fri, Nov 20' })).queryByText(/(bills|accepted) ·/)).not.toBeInTheDocument();
+    expect(screen.queryByText('October')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Show 1 more (1 left)' }));
+    expect(screen.getByText('October')).toBeInTheDocument();
+  });
+
   it('names the partner on bills I paid only when there is more than one', async () => {
     api.listSplits.mockResolvedValue({ data: [split({})] });
     const one = renderTab();

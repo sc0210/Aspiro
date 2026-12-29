@@ -1315,7 +1315,9 @@
         "done": "Reminded",
         "sent": "Reminder sent to {{name}}."
       },
-      "paidForThem": "You paid it all for {{name}}: they owe you the whole amount, and this expense stays at {{zero}} as your record."
+      "paidForThem": "You paid it all for {{name}}: they owe you the whole amount, and this expense stays at {{zero}} as your record.",
+      "dayTotal": "{{n}} bills · {{total}}",
+      "dayTotalAccepted": "{{n}} accepted · {{total}}"
     },
     "summary": {
       "active": "active",

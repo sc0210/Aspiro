@@ -14,8 +14,8 @@ import AmendSplitModal from './AmendSplitModal';
 import SplitInsights from './SplitInsights';
 import SharedBillsFilter from './SharedBillsFilter';
 import SharedBillRow from './SharedBillRow';
-import { money, shortDate, STATUS_STYLE } from './sharedBillFormat';
-import { EMPTY_FILTER, filterSplits, monthLabel, monthOf, owedByBill, type SplitFilter, partnerLabels } from './sharedSpendingStats';
+import { dayLabel, money, shortDate, STATUS_STYLE } from './sharedBillFormat';
+import { accepted, currenciesByUse, EMPTY_FILTER, filterSplits, monthLabel, monthOf, owedByBill, type SplitFilter, partnerLabels, summarize } from './sharedSpendingStats';
 import type { PeerBalanceOut, PeerConnectionOut, RecurringSplitOut, SettlementOut, SplitOut, SplitPolicy } from '@/shared/types';
 import { EVERY, perMonth, type RepeatFrequency } from '@/lib/savings/nextMonth';
 
@@ -200,15 +200,19 @@ export default function SharedSpendingTab({ connections, demo }: { connections: 
   // Repayments my partner says they sent me: I confirm they arrived.
   const toConfirm = settlements.filter((p) => p.status === 'proposed' && !p.created_by_me);
   const repayments = settlements.filter((p) => !(p.status === 'proposed' && !p.created_by_me));
-  const shownBills = useMemo(() => filterSplits(others, billFilter), [others, billFilter]);
+  // The server lists declined and cancelled bills after all the others; a stable sort puts them in their day.
+  const shownBills = useMemo(
+    () => [...filterSplits(others, billFilter)].sort((a, b) => b.split_date.localeCompare(a.split_date)), [others, billFilter]);
+  const billsShown = wholeDays(shownBills, billLimit);
   const billMonths = useMemo(() => {
-    const months = new Map<string, SplitOut[]>();
-    for (const s of shownBills.slice(0, billLimit)) {
-      const m = monthOf(s.split_date);
-      months.set(m, [...(months.get(m) ?? []), s]);
+    const months = new Map<string, Map<string, SplitOut[]>>();
+    for (const s of shownBills.slice(0, billsShown)) {
+      const days = months.get(monthOf(s.split_date)) ?? new Map<string, SplitOut[]>();
+      days.set(s.split_date, [...(days.get(s.split_date) ?? []), s]);
+      months.set(monthOf(s.split_date), days);
     }
-    return [...months];
-  }, [shownBills, billLimit]);
+    return [...months].map(([month, days]) => [month, [...days]] as const);
+  }, [shownBills, billsShown]);
   // What each accepted bill still has owing once repayments count (oldest paid first).
   const owed = useMemo(() => owedByBill(splits, balances), [splits, balances]);
   // One naming for partners everywhere on the tab, from every bill (see partnerLabels).
@@ -437,27 +441,35 @@ export default function SharedSpendingTab({ connections, demo }: { connections: 
           <p className="text-sm text-gray-600 dark:text-gray-400">{t('savings.splits.filter.noMatch', 'No bills match these filters.')}</p>
         )}
         {/* A card a month: the list runs back a year or more. */}
-        {billMonths.map(([month, bills]) => (
+        {billMonths.map(([month, days]) => (
           <div key={month}>
             <h4 className="pt-1 pb-2 text-xs font-semibold uppercase tracking-wide text-gray-600 dark:text-gray-400">
               {monthLabel(month, i18n?.language || 'en')}
             </h4>
             <Card padding="none" clip>
-              <ul className="divide-y divide-gray-100 dark:divide-gray-700">
-                {bills.map((s) => (
-                  <SharedBillRow key={s.id} split={s} left={owed.get(s.id)}
-                    partnerLabel={labels.size > 1 ? labels.get(s.connection_id) : undefined} readOnly={readOnly} busy={busyId === s.id}
-                    onChange={() => setAmendTarget(s)}
-                    onWithdrawChange={() => void act(s, () => apiClient.withdrawAmendment(s.id), false)}
-                    onWithdraw={() => void act(s, () => apiClient.voidSplit(s.id))}
-                    onAskCancel={() => void act(s, () => apiClient.requestCancelSplit(s.id), false)}
-                    onCancel={() => setConfirmCancel({ split: s, viaRequest: false })} />
-                ))}
-              </ul>
+              {days.map(([day, bills]) => (
+                <section key={day} aria-labelledby={`bills-${day}`} className="border-t border-gray-200 first:border-t-0 dark:border-gray-700">
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-3 bg-gray-100 px-4 py-2 text-xs dark:bg-gray-700/50">
+                    <h5 id={`bills-${day}`} className="font-semibold text-gray-900 dark:text-white">{dayLabel(day, i18n?.language || 'en')}</h5>
+                    <DayTotal bills={bills} />
+                  </div>
+                  <ul className="divide-y divide-gray-100 dark:divide-gray-700">
+                    {bills.map((s) => (
+                      <SharedBillRow key={s.id} split={s} left={owed.get(s.id)}
+                        partnerLabel={labels.size > 1 ? labels.get(s.connection_id) : undefined} readOnly={readOnly} busy={busyId === s.id}
+                        onChange={() => setAmendTarget(s)}
+                        onWithdrawChange={() => void act(s, () => apiClient.withdrawAmendment(s.id), false)}
+                        onWithdraw={() => void act(s, () => apiClient.voidSplit(s.id))}
+                        onAskCancel={() => void act(s, () => apiClient.requestCancelSplit(s.id), false)}
+                        onCancel={() => setConfirmCancel({ split: s, viaRequest: false })} />
+                    ))}
+                  </ul>
+                </section>
+              ))}
             </Card>
           </div>
         ))}
-        <ShowMore total={shownBills.length} limit={billLimit} onMore={() => setBillLimit((n) => n + PAGE)} />
+        <ShowMore total={shownBills.length} limit={billsShown} next={wholeDays(shownBills, billsShown + PAGE)} onMore={() => setBillLimit(billsShown + PAGE)} />
       </section>
 
       {/* What the accepted bills add up to */}
@@ -591,15 +603,43 @@ export default function SharedSpendingTab({ connections, demo }: { connections: 
   );
 }
 
+/** How many bills to show for `limit`: a day is never cut in two, or its total would not match its bills. */
+function wholeDays(bills: SplitOut[], limit: number): number {
+  let n = Math.min(limit, bills.length);
+  while (n > 0 && bills[n]?.split_date === bills[n - 1].split_date) n += 1;
+  return n;
+}
+
+/** What a day's accepted bills come to, to check against receipts. One bill says it itself. */
+function DayTotal({ bills }: { bills: SplitOut[] }) {
+  const { t } = useTranslation('common');
+  const counted = accepted(bills);
+  const onePartner = new Set(counted.map((s) => s.connection_id)).size === 1;
+  return currenciesByUse(bills).map((currency) => {
+    const day = summarize(bills, currency, null);
+    if (day.count < 2) return null;
+    return (
+      <p key={currency} className="tabular-nums text-gray-600 dark:text-gray-400">
+        {counted.length === bills.length
+          ? t('savings.splits.dayTotal', '{{n}} bills · {{total}}', { n: day.count, total: money(day.total, currency) })
+          : t('savings.splits.dayTotalAccepted', '{{n}} accepted · {{total}}', { n: day.count, total: money(day.total, currency) })}
+        {onePartner && ` · ${t('savings.splits.shares', 'you {{mine}} / {{name}} {{theirs}}', {
+          mine: money(day.mine, currency), theirs: money(day.partner, currency), name: counted[0].partner_name,
+        })}`}
+      </p>
+    );
+  });
+}
+
 /** "Show 10 more (23 left)" under a list cut at `limit` rows; nothing when all are shown. */
-function ShowMore({ total, limit, onMore }: { total: number; limit: number; onMore: () => void }) {
+function ShowMore({ total, limit, next = Math.min(total, limit + PAGE), onMore }: { total: number; limit: number; next?: number; onMore: () => void }) {
   const { t } = useTranslation('common');
   const left = total - limit;
   if (left <= 0) return null;
   return (
     <button type="button" onClick={onMore}
       className="w-full min-h-[44px] rounded-lg text-sm font-medium text-primary-700 dark:text-primary-300 hover:bg-primary-50 dark:hover:bg-primary-900/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-500">
-      {t('savings.splits.showMore', 'Show {{count}} more ({{left}} left)', { count: Math.min(PAGE, left), left })}
+      {t('savings.splits.showMore', 'Show {{count}} more ({{left}} left)', { count: next - limit, left })}
     </button>
   );
 }

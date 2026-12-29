@@ -8,6 +8,10 @@ export const shortDate = (isoDay: string, locale: string) => {
   return d.toLocaleDateString(locale, thisYear ? { month: 'short', day: 'numeric' } : { year: 'numeric', month: 'short', day: 'numeric' });
 };
 
+/** "Sat, Dec 13": the heading over a day's bills, under its month's. */
+export const dayLabel = (isoDay: string, locale: string) =>
+  new Date(`${isoDay}T00:00:00`).toLocaleDateString(locale, { month: 'short', day: 'numeric', weekday: 'short' });
+
 export const money = (value: number, currency: string) =>
   formatCurrency(Math.abs(value), currency, currency === 'TWD' ? { precision: 0 } : {});
 

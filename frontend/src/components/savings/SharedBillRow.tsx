@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { ChevronDownIcon } from '@heroicons/react/24/outline';
 import { cn } from '@/utils/cn';
 import type { SplitOut } from '@/shared/types';
-import { money, shortDate, STATUS_STYLE } from './sharedBillFormat';
+import { money, STATUS_STYLE } from './sharedBillFormat';
 
 interface SharedBillRowProps {
   split: SplitOut;
@@ -26,14 +26,14 @@ const QUIET = 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-
 const DANGER = 'text-error-700 dark:text-error-400 hover:bg-error-50 dark:hover:bg-error-900/20';
 
 /**
- * One shared bill: what it was and who paid on the left, the total and what is
+ * One shared bill, under its day's heading: what it was and who paid on the left, the total and what is
  * still owed on the right. On a phone or tablet the shares and the actions open on a tap;
  * from lg up they always show.
  */
 export default function SharedBillRow({
   split: s, left, partnerLabel, readOnly, busy, onChange, onWithdrawChange, onWithdraw, onAskCancel, onCancel,
 }: SharedBillRowProps) {
-  const { t, i18n } = useTranslation(['common', 'transactions']);
+  const { t } = useTranslation(['common', 'transactions']);
   const [open, setOpen] = useState(false);
   const detailId = useId();
   const share = s.payer_is_me ? s.partner_share : s.my_share;
@@ -52,9 +52,8 @@ export default function SharedBillRow({
         <div className="flex-1 min-w-0">
           <p className="text-sm font-semibold text-gray-900 dark:text-white truncate">{s.description}</p>
           <p className="mt-0.5 text-xs text-gray-600 dark:text-gray-400">
-            {shortDate(s.split_date, i18n?.language || 'en')}
-            {s.category_name ? ` · ${t(`transactions:form.categories.${s.category_name}`, s.category_name)}` : ''}
-            {' · '}{s.payer_is_me ? t('savings.splits.youPaid', 'you paid') : t('savings.splits.theyPaid', '{{name}} paid', { name: s.partner_name })}
+            {s.category_name ? `${t(`transactions:form.categories.${s.category_name}`, s.category_name)} · ` : ''}
+            {s.payer_is_me ? t('savings.splits.youPaid', 'you paid') : t('savings.splits.theyPaid', '{{name}} paid', { name: s.partner_name })}
             {s.payer_is_me && partnerLabel ? ` · ${partnerLabel}` : ''}
           </p>
           {change && (
