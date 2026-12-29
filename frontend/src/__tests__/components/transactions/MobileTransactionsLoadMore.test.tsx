@@ -194,6 +194,30 @@ describe('MobileTransactions month list', () => {
     expect(screen.getByText('Utilities bill')).toBeInTheDocument();
   });
 
+  it('keeps a picked group in another month: older names listed, the line still marked', () => {
+    const row = (id: string, category: string) => ({ ...rows[1], id, description: `${category} bill`, category });
+    mockMonthRows = [row('a', 'Utilities'), row('c', 'Dining')];
+    renderList();
+    fireEvent.click(screen.getByRole('button', { name: /Housing/, pressed: false }));
+
+    mockMonthRows = [row('b', '房租'), row('d', 'Dining')];
+    fireEvent.click(screen.getByRole('button', { name: 'Previous month' }));
+
+    expect(screen.getByRole('button', { name: /Housing/, pressed: true })).toBeInTheDocument();
+    expect(screen.getByText('房租 bill')).toBeInTheDocument();
+    expect(screen.queryByText('Dining bill')).not.toBeInTheDocument();
+  });
+
+  it('does not mark a spending group while the list shows income', () => {
+    mockParams = new URLSearchParams('range=custom&from=2026-11-01&to=2026-11-30&type=income&category=Gift');
+    mockMonthRows = [{ ...rows[1], id: 'a', category: 'Gift' }, { ...rows[1], id: 'b', category: 'Gift', type: 'income' }];
+    renderList();
+
+    fireEvent.click(screen.getByRole('button', { name: /Fun/, pressed: false }));
+    expect(screen.getByRole('button', { name: 'Expense', pressed: true })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Fun/, pressed: true })).toBeInTheDocument();
+  });
+
   it('marks the group of a single category linked from /review, and a tap clears it', () => {
     mockParams = new URLSearchParams('range=custom&from=2026-11-01&to=2026-11-30&type=expense&category=Housing');
     renderList();

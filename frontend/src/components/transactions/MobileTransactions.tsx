@@ -55,12 +55,12 @@ function viewFromParams(params: URLSearchParams, today: Date) {
     };
 }
 
-const INVESTMENT: BudgetGroup = { value: 'investment', icon: '📈', categories: [] };
+const INVESTMENT: BudgetGroup = { value: 'investment', icon: '📈', categories: ['Investment Purchase'] };
 
 /**
- * The large group a category counts in: the budget's groups, so both screens add up
- * the same way. Older and imported names ("Food & Dining", 房租) go by the desktop
- * pie's lists. Investment purchases are no spending group and get their own line.
+ * The large group a category counts in: the budget's groups. Older and imported
+ * names ("Food & Dining", 房租) go by the desktop pie's lists, which are shorter than
+ * the budget's own. Investment purchases are no spending group and get their own line.
  */
 const spendingGroup = (category: string): BudgetGroup => {
     const key = getExpenseGroupKey(category);
@@ -158,15 +158,13 @@ export function MobileTransactions() {
     }, [isCurrent, range.from, range.to, type, category, debouncedSearch, pathname, router]);
 
     const selectedCategories = useMemo(() => category.split(',').filter(Boolean), [category]);
-    const monthMatches = useMemo(
-        () =>
-            rows.filter(
-                (tx) =>
-                    (type === '' || (type === 'transfer' ? isWalletTransfer(tx) : tx.type === type)) &&
-                    (selectedCategories.length === 0 || selectedCategories.includes(tx.category)),
-            ),
-        [rows, type, selectedCategories],
-    );
+    const monthMatches = useMemo(() => {
+        // With a whole group picked, its older and custom names match too, as its line
+        // counts them. shortcut: a search asks the server for the usual names only.
+        const picked = (tx: Transaction) => selectedCategories.length === 0 || selectedCategories.includes(tx.category)
+            || (tx.type === 'expense' && spendingGroup(tx.category).categories.every((n) => selectedCategories.includes(n)));
+        return rows.filter((tx) => (type === '' || (type === 'transfer' ? isWalletTransfer(tx) : tx.type === type)) && picked(tx));
+    }, [rows, type, selectedCategories]);
 
     const source = useMemo(
         () => (searching ? ((list.transactions ?? []) as Transaction[]) : monthMatches),
@@ -217,8 +215,6 @@ export function MobileTransactions() {
             .sort((a, b) => b.amount - a.amount)
             .map((line) => ({
                 ...line,
-                // All of the group's categories, so the filter still fits another month.
-                filter: [...new Set([...line.group.categories, ...line.parts.map(([name]) => name)])],
                 share: expense > 0 ? (line.amount / expense) * 100 : 0,
             }));
 
@@ -245,11 +241,13 @@ export function MobileTransactions() {
         setMonth(key);
         setLimit(PAGE);
     };
-    // Part of a line counts: /review links to one category, and a chip can drop one.
-    const isPicked = (names: string[]) => selectedCategories.length > 0 && selectedCategories.every((n) => names.includes(n));
-    const pickCategories = (names: string[]) => {
-        const active = isPicked(names);
-        setCategory(active ? '' : names.join(','));
+    // Part of a group counts: /review links to one category, and a chip can drop one.
+    // Not on the income list: Gift and Others name income too.
+    const isPicked = (group: BudgetGroup) => (type === '' || type === 'expense')
+        && selectedCategories.length > 0 && selectedCategories.every((n) => spendingGroup(n) === group);
+    const pickGroup = (group: BudgetGroup) => {
+        const active = isPicked(group);
+        setCategory(active ? '' : group.categories.join(','));
         if (!active && type !== 'expense') setType('expense');
         setLimit(PAGE);
     };
@@ -376,10 +374,10 @@ export function MobileTransactions() {
                         </p>
                         <ul className="mt-2 -mx-2">
                             {model.whereItWent.map((c) => {
-                                const active = isPicked(c.filter);
+                                const active = isPicked(c.group);
                                 return (
                                     <li key={c.group.value}>
-                                        <button type="button" aria-pressed={active} onClick={() => pickCategories(c.filter)}
+                                        <button type="button" aria-pressed={active} onClick={() => pickGroup(c.group)}
                                             className={cn('w-full min-h-[44px] px-2 py-2 rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400',
                                                 active ? 'bg-primary-50 dark:bg-primary-900/30' : 'active:bg-gray-50 dark:active:bg-gray-700/40')}>
                                             <span className="flex items-center justify-between gap-2">
