@@ -138,10 +138,58 @@ describe('MobileTransactions month list', () => {
 
     // Housing rows are the odd ones; the type filter follows to expenses.
     expect(screen.getByRole('button', { name: 'Expense', pressed: true })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Stop filtering by {{category}}' })).toBeInTheDocument();
+    // One chip for each of the group's categories: rent and utilities.
+    expect(screen.getAllByRole('button', { name: 'Stop filtering by {{category}}' })).toHaveLength(2);
     const rowsShown = screen.getAllByText(/^row \d+$/).map((el) => Number(el.textContent!.split(' ')[1]));
     expect(rowsShown.length).toBeGreaterThan(0);
     expect(rowsShown.every((i) => i % 2 === 1 && i % 3 !== 0)).toBe(true);
+  });
+
+  it('adds utilities to housing, says what is in it, and filters to both', () => {
+    const row = (id: string, category: string, amount: number) => ({ ...rows[1], id, description: `${category} bill`, category, amount });
+    mockMonthRows = [
+      row('a', 'Housing', 1000), row('b', 'Utilities', 200), row('c', 'Dining', 900), row('d', 'Insurance', 800),
+      row('e', 'Investment Purchase', 700), row('f', 'Shopping', 600), row('g', 'Travel', 100),
+    ];
+    renderList();
+
+    const housing = screen.getByRole('button', { name: /Housing/, pressed: false });
+    expect(housing).toHaveTextContent('1,200');
+    expect(housing).toHaveTextContent(/Housing NT\$1,000 · Utilities NT\$200/);
+    // What the picker keeps under "Others" is not lumped together.
+    expect(screen.getByRole('button', { name: /Insurance.*800/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Investment Purchase.*700/ })).toBeInTheDocument();
+
+    fireEvent.click(housing);
+    expect(screen.getByText('Housing bill')).toBeInTheDocument();
+    expect(screen.getByText('Utilities bill')).toBeInTheDocument();
+    expect(screen.queryByText('Dining bill')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Housing/, pressed: true }));
+    expect(screen.getByText('Dining bill')).toBeInTheDocument();
+  });
+
+  it('groups older names too, and names the only category behind a group', () => {
+    const row = (id: string, category: string, amount: number) => ({ ...rows[1], id, description: `${category} bill`, category, amount });
+    mockMonthRows = [row('a', '房租', 1000), row('b', 'Utilities', 200), row('c', 'Gift', 500), row('d', 'Dining', 50)];
+    renderList();
+
+    const housing = screen.getByRole('button', { name: /Housing/ });
+    expect(housing).toHaveTextContent('1,200');
+    expect(screen.getByRole('button', { name: /Fun/ })).toHaveTextContent('Gift NT$500');
+    expect(screen.getByRole('button', { name: /Food/ })).not.toHaveTextContent('Dining');
+
+    fireEvent.click(housing);
+    expect(screen.getByText('房租 bill')).toBeInTheDocument();
+    expect(screen.getByText('Utilities bill')).toBeInTheDocument();
+  });
+
+  it('marks the group of a single category linked from /review, and a tap clears it', () => {
+    mockParams = new URLSearchParams('range=custom&from=2026-11-01&to=2026-11-30&type=expense&category=Housing');
+    renderList();
+
+    fireEvent.click(screen.getByRole('button', { name: /Housing/, pressed: true }));
+    expect(screen.queryByRole('button', { name: 'Stop filtering by {{category}}' })).not.toBeInTheDocument();
   });
 
   it('asks for the whole month for the hero, not the default first page', () => {
