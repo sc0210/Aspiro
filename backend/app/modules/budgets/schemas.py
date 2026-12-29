@@ -62,6 +62,8 @@ class BudgetLine(BaseModel):
     is_priority: bool
     # This month's, or this year's; for a one-off plan, everything so far.
     spent: float = 0
+    # What the same line would have counted in each of the overview's past_months (0 for a one-off plan).
+    history: list[float] = []
 
 
 class BudgetOverview(BaseModel):
@@ -90,3 +92,11 @@ class BudgetOverview(BaseModel):
     # The same two over the last 12 months, summed: to set a yearly limit by.
     past_year: dict[str, float]
     past_year_whole: dict[str, float]
+    # The finished months a usual one is read from, oldest first ("2026-07").
+    past_months: list[str]
+    # Everything but one-off plans, per group: each of past_months, then this month.
+    group_months: dict[str, list[float]]
+    # What counts against the month (no yearly line, no one-off plan), added up day by day:
+    # this month through today, and the median of past_months through the last day.
+    daily: list[float]
+    daily_usual: list[float]

@@ -15,6 +15,7 @@ from calendar import monthrange
 from collections import defaultdict
 from datetime import date
 from decimal import Decimal
+from itertools import accumulate
 from statistics import median
 from typing import Dict, Iterable, List, Optional
 from uuid import UUID
@@ -144,6 +145,7 @@ class BudgetService:
         spent: Dict[UUID, Decimal] = defaultdict(lambda: ZERO)
         yearly_now: Dict[UUID, Decimal] = defaultdict(lambda: ZERO)  # what this month added to a yearly line
         unfollowed, by_category, by_group = [], defaultdict(list), defaultdict(list)
+        by_line, whole_group, by_day = defaultdict(list), defaultdict(list), defaultdict(lambda: defaultdict(lambda: ZERO))
         for row in living:
             line = line_for(row, lines)
             whole = line is not None and line.kind == BudgetKind.TOTAL.value
@@ -153,6 +155,12 @@ class BudgetService:
                     yearly_now[line.id] += twd(row)
             if row.day < year_ago or whole:
                 continue
+            whole_group[group_of(row.category)].append(row)
+            if line is not None:
+                by_line[line.id].append(row)
+            if line is None or line.kind == BudgetKind.MONTH.value:
+                # A longer month's last days count on this month's last one.
+                by_day[row.day.replace(day=1)][min(row.day.day, end.day)] += twd(row)
             if line is None or not (line.tag or line.subcategory):
                 # What a limit on the whole category would have to cover.
                 by_category[row.category or "Others"].append(row)
@@ -171,6 +179,15 @@ class BudgetService:
             # Not what is dated later this month: a monthly bill would count 13 times.
             return {name: float(sum((twd(row) for row in rows if row.day <= today), ZERO)) for name, rows in rows_by.items()}
 
+        past = months[::-1]
+
+        def month_by_month(rows: list, over: List[date]) -> List[float]:
+            sums = monthly(rows)
+            return [float(sums[m]) for m in over]
+
+        def running(month: date) -> List[Decimal]:
+            return list(accumulate(by_day[month][day] for day in range(1, end.day + 1)))
+
         balances = await TransactionRepository(self.db).cash_balances_twd(user_id)
         return BudgetOverview(
             month=this.strftime("%Y-%m"),
@@ -182,7 +199,8 @@ class BudgetService:
             invest_id=getattr(fixed.get(BudgetKind.INVEST.value), "id", None),
             # The bridge books a buy as an expense and a sale as an income.
             invested=float(sum((twd(r) if r.type == TransactionType.EXPENSE else -twd(r) for r in investing), ZERO)),
-            lines=[BudgetLine.model_validate(line).model_copy(update={"spent": float(spent[line.id])})
+            lines=[BudgetLine.model_validate(line).model_copy(update={
+                "spent": float(spent[line.id]), "history": month_by_month(by_line[line.id], past)})
                    for line in lines],
             other_spent=float(other.get(this, ZERO)),
             typical_other=float(usual(other, months)),
@@ -192,4 +210,8 @@ class BudgetService:
             typical_whole=usual_of(by_group),
             past_year=past_year_of(by_category),
             past_year_whole=past_year_of(by_group),
+            past_months=[m.strftime("%Y-%m") for m in past],
+            group_months={group: month_by_month(rows, [*past, this]) for group, rows in whole_group.items()},
+            daily=[float(v) for v in running(this)[:today.day]],
+            daily_usual=[float(median(day)) for day in zip(*(running(m) for m in past))],
         )

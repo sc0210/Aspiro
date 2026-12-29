@@ -2,10 +2,11 @@ import { lineState, readPlan } from '@/lib/budget/plan';
 import type { BudgetLine, BudgetOverview } from '@/services/budgetService';
 
 const line = (name: string, amount: number, spent: number, extra: Partial<BudgetLine> = {}): BudgetLine =>
-  ({ id: name, kind: 'month', name, amount, spent, category: 'Dining', subcategory: null, tag: null, is_priority: false, ...extra });
+  ({ id: name, kind: 'month', name, amount, spent, category: 'Dining', subcategory: null, tag: null, is_priority: false, history: [], ...extra });
 const overview = (extra: Partial<BudgetOverview> = {}): BudgetOverview => ({
   month: '2026-12', cash: 1_000_000, income: 100_000, income_id: null, typical_income: 80_000, invest: null, invest_id: null, invested: 0,
-  lines: [], other_spent: 0, year_over: 0, typical_other: 0, typical: {}, typical_whole: {}, past_year: {}, past_year_whole: {}, ...extra,
+  lines: [], other_spent: 0, year_over: 0, typical_other: 0, typical: {}, typical_whole: {}, past_year: {}, past_year_whole: {},
+  past_months: [], group_months: {}, daily: [], daily_usual: [], ...extra,
 });
 
 it('sets each limit aside in full, and more once it is overspent', () => {

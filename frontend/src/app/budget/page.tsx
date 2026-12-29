@@ -9,7 +9,7 @@ export default function Page() {
   const { t } = useTranslation('common');
   return (
     <DashboardLayout>
-      <div className="mx-auto max-w-3xl space-y-4 py-2 sm:py-4">
+      <div className="mx-auto max-w-3xl space-y-4 xl:max-w-7xl py-2 sm:py-4">
         <PageHeader variant="flat" title={t('navigation.budget')} subtitle={t('budget.subtitle')} />
         <BudgetPage />
       </div>

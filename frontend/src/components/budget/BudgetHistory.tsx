@@ -1,0 +1,79 @@
+import { useTranslation } from 'react-i18next';
+import { Card } from '@/components/ui/Card';
+import { BUDGET_GROUPS, followsLabel } from '@/lib/budget/groups';
+import type { BudgetLine, BudgetOverview } from '@/services/budgetService';
+import { cn } from '@/utils/cn';
+
+const CAPTION = 'text-xs text-gray-500 dark:text-gray-400';
+const average = (values: number[]) => values.reduce((sum, v) => sum + v, 0) / values.length;
+
+/** The months before this one against today's limit: is the limit one that can be kept? */
+export function LineHistory({ line, money }: { line: BudgetLine; money: (v: number) => string }) {
+  const { t } = useTranslation('common');
+  const top = Math.max(line.amount, line.spent, ...line.history);
+  const over = line.history.filter((v) => v > line.amount).length;
+  return (
+    <span className="block w-52 shrink-0">
+      <span className="relative flex h-10 items-end gap-1" aria-hidden="true">
+        {[...line.history, line.spent].map((v, i, all) => (
+          <span key={i} style={{ height: `${Math.max((v / top) * 100, 4)}%` }}
+            className={cn('flex-1 rounded-sm', v > line.amount ? 'bg-error-400' : i === all.length - 1 ? 'bg-primary-500' : 'bg-gray-300 dark:bg-gray-600')} />
+        ))}
+        <span className="absolute inset-x-0 border-t border-dashed border-gray-500 dark:border-gray-400" style={{ bottom: `${(line.amount / top) * 100}%` }} />
+      </span>
+      <span className={cn('mt-1 block', CAPTION)}>
+        {t('budget.history.average', { amount: money(average(line.history)) })}
+        {over > 0 && ` · ${t('budget.history.over', { count: over })}`}
+      </span>
+    </span>
+  );
+}
+
+/** What each group cost in the last months, the dearest first. A month well above the group's average stands out. */
+export function GroupHistory({ overview: o, money }: { overview: BudgetOverview; money: (v: number) => string }) {
+  const { t, i18n } = useTranslation(['common', 'transactions']);
+  const rows = BUDGET_GROUPS.flatMap((g) => {
+    const values = o.group_months[g.value] ?? [];
+    return values.some((v) => v > 0) ? [{ ...g, values, average: average(values.slice(0, -1)) }] : [];
+  }).sort((a, b) => b.average - a.average);
+  if (rows.length === 0) return null;
+  const month = (m: string) => new Date(`${m}-01T00:00:00Z`).toLocaleDateString(i18n?.language || 'en', { month: 'short', timeZone: 'UTC' });
+  const total = rows[0].values.map((_, i) => rows.reduce((sum, r) => sum + r.values[i], 0));
+  const cell = 'py-2 pl-3 text-right tabular-nums';
+  return (
+    <Card className="col-span-3 space-y-3">
+      <div>
+        <h2 className="text-base font-semibold text-gray-900 dark:text-white">{t('budget.history.title')}</h2>
+        <p className="text-sm text-gray-500 dark:text-gray-400">{t('budget.history.hint')}</p>
+      </div>
+      <table className="w-full text-sm text-gray-700 dark:text-gray-300">
+        <thead className={CAPTION}>
+          <tr>
+            <th scope="col" className="py-2 text-left font-medium">{t('budget.history.group')}</th>
+            {o.past_months.map((m) => <th key={m} scope="col" className={cn(cell, 'font-medium')}>{month(m)}</th>)}
+            <th scope="col" className={cn(cell, 'font-medium')}>{t('budget.history.thisMonth')}</th>
+            <th scope="col" className={cn(cell, 'font-medium')}>{t('budget.history.averageHead')}</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-gray-100 border-y border-gray-100 dark:divide-gray-700 dark:border-gray-700">
+          {rows.map((r) => (
+            <tr key={r.value}>
+              <th scope="row" className="whitespace-nowrap py-2 text-left font-medium text-gray-900 dark:text-white"><span aria-hidden="true">{r.icon} </span>{followsLabel(r.value, t)}</th>
+              {r.values.map((v, i) => (
+                <td key={i} className={cn(cell, v > 0 && v >= r.average * 1.25 && 'bg-amber-50 font-semibold text-amber-800 dark:bg-amber-900/20 dark:text-amber-300')}>{money(v)}</td>
+              ))}
+              <td className={cell}>{money(r.average)}</td>
+            </tr>
+          ))}
+        </tbody>
+        <tfoot className="font-semibold text-gray-900 dark:text-white">
+          <tr>
+            <th scope="row" className="py-2 text-left">{t('budget.history.total')}</th>
+            {total.map((v, i) => <td key={i} className={cell}>{money(v)}</td>)}
+            <td className={cell}>{money(average(total.slice(0, -1)))}</td>
+          </tr>
+        </tfoot>
+      </table>
+    </Card>
+  );
+}

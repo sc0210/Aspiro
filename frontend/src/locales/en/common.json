@@ -203,7 +203,29 @@
     "setAside": "Set aside for yearly budgets",
     "yearly": "Yearly budgets, {{year}}",
     "yearlyHint": "For costs that do not come every month, such as travel or insurance. A twelfth is set aside each month, and it starts again on 1 January.",
-    "addYearly": "Add"
+    "addYearly": "Add",
+    "pace": {
+      "title": "Spending so far this month",
+      "now": "This month",
+      "usual": "Usual",
+      "planned": "Plan",
+      "day": "Day {{day}}",
+      "more": "{{amount}} by day {{day}}, {{diff}} more than usual by then.",
+      "less": "{{amount}} by day {{day}}, {{diff}} less than usual by then.",
+      "same": "{{amount}} by day {{day}}, the same as usual.",
+      "hint": "The plan is {{amount}} a month: the monthly budgets and what you usually spend outside them. Yearly budgets and one-off plans are left out."
+    },
+    "history": {
+      "title": "Recent months by group",
+      "hint": "Without one-off plans. A highlighted month is 25% or more above the monthly average.",
+      "group": "Group",
+      "thisMonth": "This month",
+      "averageHead": "Average",
+      "total": "Total",
+      "average": "Average {{amount}}",
+      "over_one": "over in {{count}} month",
+      "over_other": "over in {{count}} months"
+    }
   },
   "housing": {
     "scenarios": {

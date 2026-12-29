@@ -18,6 +18,8 @@ export interface BudgetLine {
   is_priority: boolean;
   /** This month's or this year's; for a total, everything so far. */
   spent: number;
+  /** What the same line would have counted in each of past_months; not kept for a total. */
+  history: number[];
 }
 
 /** This month against the plan, in TWD (backend budgets/service.py). */
@@ -45,6 +47,13 @@ export interface BudgetOverview {
   /** The same two over the last 12 months, summed. */
   past_year: Record<string, number>;
   past_year_whole: Record<string, number>;
+  /** The finished months a usual one is read from, oldest first ("2026-07"). */
+  past_months: string[];
+  /** Everything but one-off plans, per group: each of past_months, then this month. */
+  group_months: Record<string, number[]>;
+  /** What counts against the month, added up day by day: this month through today, and a usual month in full. */
+  daily: number[];
+  daily_usual: number[];
 }
 
 export interface BudgetWrite {
