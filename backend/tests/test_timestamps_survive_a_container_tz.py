@@ -77,7 +77,7 @@ class TestTheHelperItself:
     def test_it_is_comparable_with_a_stored_aware_value(self):
         """A naive value here raises TypeError — loudly, which is the point.
 
-        The FinLab cooldown was seeded naive in a test and compared against
+        A fetch cooldown was once seeded naive in a test and compared against
         utc_now(); the raise was swallowed by the fetch's except, so the cooldown
         silently never expired.
         """

@@ -340,7 +340,7 @@ class TestDailyCacheKeys:
         monkeypatch.setattr(mds, "business_today", lambda: date(2027, 1, 1))
         monkeypatch.setattr(mds, "_sym_cache_get", lambda key: seen.append(key) or [])
 
-        service = mds.MarketDataService(enable_finlab=False, enable_yahoo=True)
+        service = mds.MarketDataService(enable_yahoo=True)
         await service._get_yahoo_historical("AAPL", 30)
 
         assert seen and seen[0] == "yahoo_market_data:AAPL:30d:2027-01-01"

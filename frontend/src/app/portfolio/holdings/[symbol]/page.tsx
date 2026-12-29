@@ -392,9 +392,8 @@ export default function AssetDetailPage() {
         setIsSyncing(true);
         const days = getPeriodDays(period);
         const market = (holding?.market ?? 'US') as string;
-        // A cold TW sync waits on FinLab's whole-market fetch, which the backend
-        // allows up to ~150s (FINLAB_FETCH_TIMEOUT_SECONDS) before falling back
-        // to Yahoo — so warn the user and give the request enough headroom.
+        // A TW sync can end up on the exchange's own reports, one paced request per
+        // month, so warn the user and give the request more headroom.
         const isTW = market.toUpperCase() === 'TW';
         const toastId = toast.loading(
             isTW
@@ -403,8 +402,7 @@ export default function AssetDetailPage() {
         );
         try {
             // Fetch only this symbol (fast) instead of syncing the entire portfolio.
-            // Timeout must exceed the backend's FinLab wait (~150s) so a cold TW
-            // fetch can complete instead of aborting client-side at the 30s default.
+            // The 30s default would abort that before it completes.
             await apiClient.post(
                 `/portfolio/historical-prices/fetch?symbol=${encodeURIComponent(symbol)}&market=${encodeURIComponent(market)}&days=${days}&force_refresh=false`,
                 undefined,

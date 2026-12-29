@@ -41,7 +41,6 @@ services:
       dockerfile: Dockerfile
       args:
         - GIT_SHA=${GIT_SHA:-local}
-        - INSTALL_FINLAB=${INSTALL_FINLAB:-${FINLAB_API_TOKEN:+true}}
     container_name: aspiro-prodlocal-backend
     environment:
       - ENVIRONMENT=production
@@ -69,7 +68,6 @@ services:
       - GOOGLE_REDIRECT_URI=http://localhost:8080/api/auth/callback/google
       - LINE_CHANNEL_SECRET=${LINE_CHANNEL_SECRET:-}
       - LINE_CHANNEL_ACCESS_TOKEN=${LINE_CHANNEL_ACCESS_TOKEN:-}
-      - FINLAB_API_TOKEN=${FINLAB_API_TOKEN:-}
       - ADMIN_EMAILS=${ADMIN_EMAILS:-}
       # Same default as the dev stack whose database this shares: off here, this backend
       # deactivated demo@aspiro.dev at every start and the dev stack's sign-in broke.

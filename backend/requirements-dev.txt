@@ -1,6 +1,3 @@
-# The tests cover the FinLab path too.
--r requirements-finlab.txt
-
 # Testing
 pytest==9.2.0
 pytest-asyncio>=1.5.0,<2.0

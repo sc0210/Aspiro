@@ -61,9 +61,8 @@ x-logging: &default-logging
 
 # mem_limit on every service, sized for an 8 GB host so that one runaway process is
 # killed alone instead of taking the box down: postgres 1g, backend 2g (3 workers hold
-# about 500 MB together with pandas loaded, but a FinLab refresh loads ~100 MB tables and once OOM'd a
-# 512 MB host), migrate 1g, frontend 768m, caddy, cloudflared and tailscale 256m each
-# (all idle under 30 MB). That is about 4.5 GB, leaving the rest for the OS, Postgres's
+# about 500 MB together with pandas loaded), migrate 1g, frontend 768m, caddy,
+# cloudflared and tailscale 256m each (all idle under 30 MB). That is about 4.5 GB, leaving the rest for the OS, Postgres's
 # page cache and `aspiro update` image builds, which run outside these limits.
 
 # Shared by the backend and the one-shot services that run its image, so the
@@ -94,7 +93,6 @@ x-backend-environment: &backend-environment
   - GOOGLE_REDIRECT_URI=https://${APP_DOMAIN:?APP_DOMAIN is required - the public hostname (see production.env.sample)}/api/auth/callback/google
   - LINE_CHANNEL_SECRET=${LINE_CHANNEL_SECRET:-}
   - LINE_CHANNEL_ACCESS_TOKEN=${LINE_CHANNEL_ACCESS_TOKEN:-}
-  - FINLAB_API_TOKEN=${FINLAB_API_TOKEN:-}
   - EXCHANGE_RATES_API_KEY=${EXCHANGE_RATES_API_KEY:-}
   - ADMIN_EMAILS=${ADMIN_EMAILS:-}
   - DEMO_ACCOUNT_ENABLED=${DEMO_ACCOUNT_ENABLED:-false}
@@ -152,9 +150,6 @@ services:
       args:
         # Exported by scripts/aspiro; reported by /health.
         - GIT_SHA=${GIT_SHA:-unknown}
-        # FinLab and its ~300MB of pyarrow/scipy go into the image only when .env has
-        # a FinLab token (or INSTALL_FINLAB=true); without one the app never uses it.
-        - INSTALL_FINLAB=${INSTALL_FINLAB:-${FINLAB_API_TOKEN:+true}}
     container_name: aspiro-backend
     environment: *backend-environment
     depends_on:
@@ -191,8 +186,7 @@ services:
     # Safe only because the scheduler is now elected via a Postgres advisory
     # lock (app/core/scheduler.py). Every worker runs the lifespan startup, so
     # before that each one started its own APScheduler and fired all seven
-    # cron jobs — at 2 workers the FinLab refresh was already burning double
-    # its 500MB/day quota. Do not raise this without that election in place.
+    # cron jobs. Do not raise this without that election in place.
     #
     # --timeout-keep-alive 30: Caddy drops an idle upstream connection after 20s
     # (`keepalive` in caddy/Caddyfile*), so it never reuses one uvicorn is closing.

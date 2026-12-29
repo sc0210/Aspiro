@@ -363,7 +363,6 @@ class PortfolioService:
 
                     settings = get_settings()
                     market_data_service = get_mds(
-                        finlab_token=settings.FINLAB_API_TOKEN,
                         tradingview_key=settings.TRADINGVIEW_API_KEY,
                     )
 

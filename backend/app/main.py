@@ -125,7 +125,7 @@ async def lifespan(app: FastAPI):
     # Gated by ENABLE_SCHEDULER, on by default: the dev stack and the self-hosted
     # stack (docker-compose.pi.yml) both run it. docker-compose.prodlocal.yml turns
     # it off because it shares the dev stack's database, whose backend already
-    # runs the jobs. The price-refresh jobs load pandas/finlab/yfinance in-process
+    # runs the jobs. The price-refresh jobs load pandas/yfinance in-process
     # and spike RAM; on a memory-tight host, set it off and run the
     # scripts/run_*_job.py runners from cron instead. See app/core/scheduler.py.
     # Under `uvicorn --workers N` every worker runs this startup, so the

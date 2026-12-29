@@ -6,8 +6,7 @@ lifespan startup — so `ENABLE_SCHEDULER=true` with `--workers 2` started two
 APSchedulers and fired all seven cron jobs twice. Verified by booting the real
 app with `--workers 2`: two "Background scheduler started" lines, two worker
 PIDs. On the Pi (which is production and does not set ENABLE_SCHEDULER, so it
-defaults on) that means the FinLab price refresh runs twice per trigger against
-a 500MB/day quota, and the nightly snapshot job double-writes.
+defaults on) that means the price refresh runs twice per trigger, and the nightly snapshot job double-writes.
 
 Leader election uses a Postgres session-level advisory lock: whichever worker
 takes it owns the scheduler, and the lock dies with the connection, so a

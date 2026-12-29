@@ -263,34 +263,12 @@ async def test_a_weekend_series_ends_on_friday_and_claims_nothing_about_saturday
     assert not any(p["provisional"] for p in points)
 
 
-# ── FinLab daily close as TW's "current" price ───────────────────────────────
 from datetime import date as _date, datetime as _dt
 from zoneinfo import ZoneInfo as _Zone
 
 import pytest as _pytest
 
-from app.modules.portfolio.market_data_service import finlab_close_is_current
-
 _TPE = _Zone("Asia/Taipei")
-
-
-@_pytest.mark.parametrize("now, bar, ok", [
-    # Mid-session the last daily bar is yesterday's: not a current price.
-    (_dt(2026, 5, 13, 11, 0, tzinfo=_TPE), _date(2026, 5, 12), False),
-    # After the bell + grace, yesterday's bar means today's is not published yet.
-    (_dt(2026, 5, 13, 14, 5, tzinfo=_TPE), _date(2026, 5, 12), False),
-    (_dt(2026, 5, 13, 14, 5, tzinfo=_TPE), _date(2026, 5, 13), True),
-    # Before the open, yesterday's close is the latest settled one.
-    (_dt(2026, 5, 13, 8, 0, tzinfo=_TPE), _date(2026, 5, 12), True),
-    # Weekend: Friday's close.
-    (_dt(2026, 5, 16, 12, 0, tzinfo=_TPE), _date(2026, 5, 15), True),
-    (_dt(2026, 5, 16, 12, 0, tzinfo=_TPE), _date(2026, 5, 14), False),
-    # A weekday holiday has no bar of its own: after 14:00 the latest bar is the
-    # day before, which is not "today's close", so the live quote is used.
-    (_dt(2026, 6, 19, 15, 0, tzinfo=_TPE), _date(2026, 6, 18), False),
-])
-def test_finlab_close_counts_only_for_the_latest_settled_session(now, bar, ok):
-    assert finlab_close_is_current(bar, now) is ok
 
 
 # ── What the portfolio page shows about a market and a price ─────────────────

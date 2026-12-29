@@ -136,21 +136,13 @@ class Settings(BaseSettings):
     EXCHANGE_RATES_API_KEY: Optional[str] = None
 
     # Market Data APIs
-    FINLAB_API_TOKEN: Optional[str] = None
-    # Kill switch for the FinLab whole-market fetch path (memory-heavy: full
-    # TW-market OHLCV tables). When disabled, TW symbols use the per-symbol
-    # Yahoo Finance fallback instead. Useful on memory-capped hosts.
-    FINLAB_ENABLED: bool = True
-    # Days of TW market history kept in RAM by the FinLab market cache.
-    # Requests for longer lookbacks fall back to Yahoo Finance.
-    FINLAB_WINDOW_DAYS: int = 400
     TRADINGVIEW_API_KEY: Optional[str] = None
     ENABLE_REAL_TIME_UPDATES: bool = False
     MARKET_DATA_CACHE_TTL: int = 300  # 5 minutes
 
     # In-process APScheduler that runs the routine price-refresh / historical-sync
     # jobs (see app/core/scheduler.py). These jobs load
-    # pandas/numpy/finlab/yfinance into the web process and spike RAM, which OOMs
+    # pandas/numpy/yfinance into the web process and spike RAM, which OOMs
     # a memory-tight host. Keep it ON for local Docker dev (default True), and ON
     # for the Pi, which has the headroom to run the jobs in-process; set it OFF
     # wherever the web process is the only

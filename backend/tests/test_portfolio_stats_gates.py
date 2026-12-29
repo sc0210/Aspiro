@@ -70,7 +70,7 @@ async def test_the_taiex_is_fetched_from_yahoo_with_its_symbol_unchanged():
     with patch.object(svc, "_get_yahoo_historical", new=AsyncMock(return_value=[{"date": "2026-10-08", "close": 1}])) as yahoo, \
          patch.object(svc, "enable_yahoo", True):
         bars = await svc.get_historical_data("^TWII", "TW-INDEX", 30)
-    yahoo.assert_awaited_once_with("^TWII", 30)  # not "^TWII.TW", not FinLab
+    yahoo.assert_awaited_once_with("^TWII", 30)  # not "^TWII.TW"
     assert bars
 
 

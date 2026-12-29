@@ -4,7 +4,7 @@ Two sources offer a previous close, and they disagree:
 
 - ``portfolio_holdings.previous_close``, captured from Yahoo's ``fast_info``
   alongside the price. It is not always the prior session's official close: on
-  2026-11-13 it read 100.85 for 0050 where TWSE (via FinLab) closed it at 100.95,
+  2026-11-13 it read 100.85 for 0050 where TWSE closed it at 100.95,
   and 156.01 for VT, which closed at 156.71 and has no session near 156.01.
 - ``historical_prices``, the official daily bars the P&L calendar is built from.
 

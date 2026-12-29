@@ -3,7 +3,7 @@
 Mirrors scheduler.py's ``daily_historical_sync`` job
 (``sync_historical_data_for_all_users``), which doesn't run in prod because the
 in-process APScheduler is disabled (``ENABLE_SCHEDULER=false``) to keep
-pandas/finlab out of the 512 MB web dyno. Keeping recent historical prices fresh
+pandas out of the 512 MB web dyno. Keeping recent historical prices fresh
 feeds the nightly wallet-snapshot job (run just after) and the portfolio charts.
 
 Usage

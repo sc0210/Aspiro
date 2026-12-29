@@ -503,8 +503,7 @@ def init_scheduler():
 #
 # uvicorn --workers N forks N complete application processes, each of which
 # runs the lifespan startup. Without this, --workers 2 started two schedulers
-# and every cron job fired twice — on the Pi that meant the FinLab refresh
-# burning double its 500MB/day quota.
+# and every cron job fired twice.
 #
 # A Postgres session-level advisory lock picks exactly one leader. The lock is
 # tied to the holding connection, so a crashed or restarted worker releases it

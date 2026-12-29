@@ -33,7 +33,7 @@ async def fetch_historical_prices(
 
     This endpoint will:
     1. Check if data already exists in cache
-    2. Fetch missing data from market data API (FinLab, Yahoo, etc.)
+    2. Fetch missing data from market data API (TWSE, TPEx, Yahoo)
     3. Store the data in the database
     4. Return summary of operation
     """

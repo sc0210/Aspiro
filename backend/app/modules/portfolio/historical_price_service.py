@@ -2,7 +2,7 @@
 Historical Price Service
 
 Service for fetching and caching historical price data in background.
-Integrates with market data providers (FinLab, Yahoo, TradingView) and stores in database.
+Integrates with market data providers (TWSE, TPEx, Yahoo) and stores in database.
 """
 
 import logging
@@ -40,12 +40,6 @@ class HistoricalPriceService:
             self.market_data = market_data_service
         else:
             self.market_data = MarketDataService(
-                finlab_token=(
-                    settings.FINLAB_API_TOKEN
-                    if hasattr(settings, "FINLAB_API_TOKEN")
-                    else None
-                ),
-                enable_finlab=True,
                 enable_yahoo=True,
                 enable_tradingview=False,
             )
@@ -76,8 +70,7 @@ class HistoricalPriceService:
 
         # Key the gap check on the spelling the write uses. `bulk_upsert_prices`
         # canonicalises, so a caller passing "0050.TW" would find its whole range
-        # "missing" every time — refetching the full window on every call, which
-        # for market="TW" is FinLab's whole-market pull, the documented OOM.
+        # "missing" every time and refetch the full window on every call.
         symbol = canonical_symbol(symbol)
 
         logger.info(

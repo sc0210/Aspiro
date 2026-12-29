@@ -40,7 +40,7 @@ def _fresh(monkeypatch):
 
 @pytest.fixture
 def svc():
-    return MarketDataService(enable_finlab=False, enable_tradingview=False, enable_yahoo=False)
+    return MarketDataService(enable_tradingview=False, enable_yahoo=False)
 
 
 async def test_walks_each_month_and_keeps_only_the_window(svc, monkeypatch):
@@ -189,7 +189,7 @@ async def test_fetch_month_tells_no_rows_from_a_failure(svc, monkeypatch, no_pau
 
 
 async def test_fetch_tpex_month_reads_its_first_table(monkeypatch):
-    svc = MarketDataService(enable_finlab=False, enable_yahoo=False)
+    svc = MarketDataService(enable_yahoo=False)
     monkeypatch.undo()  # _fresh stubs the very method under test
     seen = {}
 

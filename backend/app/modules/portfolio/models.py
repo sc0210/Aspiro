@@ -510,8 +510,8 @@ class HistoricalPrice(Base):
 
     # Data source tracking
     source = Column(
-        String(20), nullable=False, default="finlab"
-    )  # finlab, yahoo, tradingview
+        String(20), nullable=False
+    )  # twse, tpex, yahoo; older rows also say finlab
     currency = Column(String(3), nullable=False, default="USD")
 
     # Metadata
