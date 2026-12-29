@@ -49,7 +49,7 @@ async def refresh_portfolio_prices(
     - Last update time (every 15 minutes during market hours, daily after close)
     - Force flag to override cache
 
-    This minimizes FinLab API calls while keeping prices fresh.
+    This minimizes market data requests while keeping prices fresh.
     """
     if not current_user:
         raise HTTPException(

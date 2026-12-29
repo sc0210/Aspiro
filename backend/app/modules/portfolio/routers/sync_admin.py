@@ -10,8 +10,6 @@ from ._shared import (  # noqa: F401  explicit re-import for underscore-prefixed
     _mc,
     fetch_historical_data_background,
 )
-from app.modules.admin.dependencies import RequirePermission
-from app.modules.admin.models import AdminPermission, AdminUser
 
 router = APIRouter()
 
@@ -245,40 +243,3 @@ async def export_portfolio(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="An internal error occurred",
         )
-
-
-@router.post("/clear-market-cache")
-async def clear_market_data_cache(
-    # Process-wide cache shared by every user: an operator action, not a user one.
-    current_admin: AdminUser = Depends(RequirePermission(AdminPermission.MANAGE_SETTINGS)),
-):
-    """
-    Clear the in-memory FinLab market data cache.
-
-    Use this when:
-    - You need to force-refresh market data immediately
-    - After market close to ensure next-day data is fresh
-    - For troubleshooting data issues
-
-    Note: This does NOT clear Redis cache or database records.
-    The next market data request will fetch fresh data from FinLab API.
-    """
-    try:
-        from app.modules.portfolio.market_data_service import (
-            clear_finlab_market_cache,
-            get_finlab_cache_status,
-        )
-
-        clear_finlab_market_cache()
-        new_status = get_finlab_cache_status()
-
-        logger.info(f"User {current_user.id} cleared market data cache")
-
-        return ApiResponse.success_response(
-            data={"new_cache_status": new_status},
-            message="Market data cache cleared successfully",
-        )
-
-    except Exception as e:
-        logger.error(f"Failed to clear cache: {str(e)}")
-        return ApiResponse.error_response(message=f"Failed to clear cache: {str(e)}")

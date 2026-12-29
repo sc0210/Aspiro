@@ -85,6 +85,7 @@ class TestSystemHealth:
                 market="TW",
                 date=business_today() - timedelta(days=days_ago),
                 close=Decimal("1000"),
+                source="twse",
                 currency="TWD",
             )
         )

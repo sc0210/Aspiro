@@ -3,7 +3,7 @@
 Why this exists
 ---------------
 Where ``ENABLE_SCHEDULER=false`` — any host too memory-tight to load
-pandas/finlab/yfinance inside the web process — the per-market price jobs never
+pandas/yfinance inside the web process — the per-market price jobs never
 run and portfolio prices go stale. This standalone entrypoint runs the SAME job
 function (``update_all_users_prices``) in an ephemeral container that loads the
 heavy libs once and exits, leaving the web process untouched.

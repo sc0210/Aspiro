@@ -157,16 +157,6 @@ def setup_logging() -> None:
                 "handlers": ["console"],
                 "propagate": False,
             },
-            "finlab": {
-                "level": "ERROR",  # Only show errors from finlab
-                "handlers": ["console"],
-                "propagate": False,
-            },
-            "finlab.utils": {
-                "level": "ERROR",  # Only show errors from finlab utilities
-                "handlers": ["console"],
-                "propagate": False,
-            },
         },
         "root": {
             "level": log_level,

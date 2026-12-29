@@ -10,14 +10,9 @@ RUN apt-get update \
 RUN python -m venv /opt/venv
 ENV PATH="/opt/venv/bin:$PATH"
 
-# FinLab (TW whole-market data) pulls in pyarrow and scipy, ~300MB the app only
-# uses when FINLAB_API_TOKEN is set, so it is installed on request:
-# docker-compose.pi.yml passes INSTALL_FINLAB=true when .env has a token.
-ARG INSTALL_FINLAB=false
-COPY requirements.txt requirements-finlab.txt ./
+COPY requirements.txt ./
 RUN pip install --no-cache-dir --upgrade pip \
     && pip install --no-cache-dir -r requirements.txt \
-    && if [ "$INSTALL_FINLAB" = "true" ]; then pip install --no-cache-dir -r requirements-finlab.txt; fi \
     # Nothing at runtime needs the packages' own test suites (pandas' alone is
     # 40MB) or the installers; only the app's imports are kept.
     && find /opt/venv -depth -type d -name tests -path '*/site-packages/*' -exec rm -rf {} + \

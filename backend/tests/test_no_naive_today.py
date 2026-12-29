@@ -137,7 +137,7 @@ def test_no_daily_key_is_cut_from_the_container_clock():
 
     A behavioural test drives one call path; this catches the next key someone adds.
     Both are wanted: the scan alone passed for a key that was never exercised, and
-    the behavioural test alone left the FinLab key unguarded.
+    the behavioural test alone left another key unguarded.
     """
     hits = []
     for rel, path in _python_files():

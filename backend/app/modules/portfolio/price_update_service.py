@@ -1,12 +1,12 @@
 """
 Smart Market Price Update Service for Portfolio Holdings
 
-This service implements intelligent price update strategies to minimize FinLab API usage:
+This service implements intelligent price update strategies to minimize market data requests:
 1. Cache prices in database with last_price_update_at timestamp
 2. Only fetch during market hours or at market close
 3. Update every 15 minutes during trading hours
 4. Use daily close price when market is closed
-5. Respect FinLab API rate limits
+5. Respect the providers' rate limits
 """
 
 import asyncio
@@ -169,7 +169,6 @@ class PriceUpdateService:
         self.session = session
         self.holding_repo = holding_repo
         self.market_data_service = get_market_data_service(
-            finlab_token=settings.FINLAB_API_TOKEN,
             tradingview_key=settings.TRADINGVIEW_API_KEY,
         )
         self.market_hours_manager = MarketHoursManager()

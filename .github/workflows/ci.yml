@@ -199,7 +199,6 @@ jobs:
           cache-dependency-path: |
             backend/requirements.txt
             backend/requirements-dev.txt
-            backend/requirements-finlab.txt
       - run: pip install -r requirements.txt -r requirements-dev.txt
       # Only the pyflakes errors that mean broken code: a name that does not exist
       # (a call to a deleted helper hides behind `except Exception` until it runs),

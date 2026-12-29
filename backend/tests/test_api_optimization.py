@@ -17,23 +17,6 @@ class TestMarketDataOptimization:
         service = MarketDataService()
         assert service is not None
 
-    def test_finlab_market_cache_module_level(self):
-        """Test that finlab market cache is module-level for efficiency."""
-        from app.modules.portfolio import market_data_service
-
-        # Verify module-level cache exists
-        assert hasattr(market_data_service, "_finlab_market_cache")
-
-        # Verify cache structure
-        cache = market_data_service._finlab_market_cache
-        assert "close" in cache
-        assert "open" in cache
-        assert "high" in cache
-        assert "low" in cache
-        assert "volume" in cache
-        assert "last_fetch" in cache
-
-
 class TestHistoricalPriceBatching:
     """Test historical price batch queries."""
 

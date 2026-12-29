@@ -1,7 +1,7 @@
 """One canonical key per security.
 
 The same security reaches this app under several spellings. Taiwan tickers
-arrive bare from FinLab and TWSE ("0050") but Yahoo-suffixed from the US path
+arrive bare from TWSE ("0050") but Yahoo-suffixed from the US path
 ("0050.TW"); crypto arrives as a bare base ("BTC") from hand entry and as a
 Yahoo pair ("BTC-USD") from a quote lookup. Nothing rejected those, so both
 spellings were stored, and each accumulated its own separate, different-depth
@@ -15,7 +15,7 @@ nothing surfacing that half the series was looked up under the other one.
 The rule here: **store the form the security's own market names it by**, and
 translate to a provider's dialect at the call, not in the database.
 
-    Taiwan   bare code           0050, 006208, 2330      (FinLab / TWSE form)
+    Taiwan   bare code           0050, 006208, 2330      (TWSE form)
     Crypto   Yahoo pair          BTC-USD                 (the only feed we use)
     US       the ticker          AAPL, VT
 
@@ -67,12 +67,12 @@ _MIN_TW_CODE_LENGTH = 4
 # Leveraged and inverse ETFs append a class letter to the numeric code — 00631L
 # (元大台灣50正2), 00632R, 00675L. Requiring all digits left that whole class
 # outside canonicalisation, so "00631L.TW" and "00631L" stayed two separate
-# series while the FinLab and TWSE paths both wrote the bare form.
+# series while the TWSE path wrote the bare form.
 _TW_CODE = re.compile(r"^[0-9]{4,6}[A-Z]?$")
 
 
 def to_bare_tw_symbol(symbol: str) -> str:
-    """``"0050.TW"`` -> ``"0050"``. FinLab keys its market DataFrames by bare code."""
+    """``"0050.TW"`` -> ``"0050"``. TWSE and TPEx look codes up bare."""
     upper = (symbol or "").upper()
     for suffix in _TW_SUFFIXES:
         if upper.endswith(suffix):
