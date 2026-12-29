@@ -1336,7 +1336,9 @@
         "done": "已提醒",
         "sent": "已提醒 {{name}}。"
       },
-      "paidForThem": "你全額先墊給 {{name}}：對方欠你整筆，這筆支出會以 {{zero}} 保留作為你的紀錄。"
+      "paidForThem": "你全額先墊給 {{name}}：對方欠你整筆，這筆支出會以 {{zero}} 保留作為你的紀錄。",
+      "dayTotal": "{{n}} 筆 · 共 {{total}}",
+      "dayTotalAccepted": "已接受 {{n}} 筆 · 共 {{total}}"
     },
     "summary": {
       "active": "進行中",
