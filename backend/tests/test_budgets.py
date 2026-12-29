@@ -149,6 +149,36 @@ async def test_the_month_against_the_plan(async_session, ledger):
 
 
 @pytest.mark.asyncio
+async def test_the_months_before_and_the_days_of_this_one(async_session, ledger):
+    await _add(async_session, ledger, kind="month", name="Food", amount=250, category="Dining")
+    await _add(async_session, ledger, kind="year", name="Gym", amount=600, category="Healthcare", subcategory="Fitness")
+    await _add(async_session, ledger, kind="total", name="Wedding", amount=5000, tag="wedding")
+    view = await BudgetService(async_session).overview(ledger, TODAY)
+    assert view.past_months == ["2026-09", "2026-10", "2026-11"]  # not August, where the ledger starts
+    assert {line.name: line.history for line in view.lines} == {
+        "Food": [300, 300, 300], "Gym": [0, 0, 0], "Wedding": [0, 0, 0]}
+    # The yearly line's cost is in its group, the wedding in none; this month comes last.
+    assert view.group_months == {"group:food": [300] * 4, "group:other": [0, 0, 0, 70]}
+    # The days hold what the month's own figures do: 300 on the 6th and 20 on the 9th.
+    assert (len(view.daily), len(view.daily_usual)) == (27, 31)
+    assert (view.daily[4], view.daily[5], view.daily[8], view.daily[-1]) == (0, 300, 320, 320)
+    assert (view.daily_usual[4], view.daily_usual[5], view.daily_usual[-1]) == (0, 300, 300)
+
+
+@pytest.mark.asyncio
+async def test_a_longer_month_ends_on_a_shorter_ones_last_day(async_session, ledger):
+    category = await async_session.scalar(select(TransactionCategory).where(TransactionCategory.name == "Others"))
+    async_session.add(Transaction(
+        user_id=ledger, wallet_type=TransactionWalletType.LIFE, amount=D(40), currency="TWD", type=TransactionType.EXPENSE,
+        description="late", transaction_date=date(2026, 10, 31), category_id=category.id))
+    await async_session.commit()
+    view = await BudgetService(async_session).overview(ledger, date(2026, 11, 15))
+    assert view.past_months == ["2026-09", "2026-10"]
+    assert (len(view.daily), len(view.daily_usual)) == (15, 30)
+    assert view.daily_usual[-1] == (300 + 340) / 2
+
+
+@pytest.mark.asyncio
 async def test_a_group_takes_what_no_closer_line_does(async_session, ledger):
     await _add(async_session, ledger, kind="month", name="Gym", amount=60, category="Healthcare", subcategory="Fitness")
     await _add(async_session, ledger, kind="month", name="Rest", amount=90, category="group:other")

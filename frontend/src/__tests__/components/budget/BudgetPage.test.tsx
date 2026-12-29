@@ -7,6 +7,7 @@ import type { BudgetOverview } from '@/services/budgetService';
 let data: BudgetOverview;
 let isDemo = false;
 let visible = true;
+let wide = false;
 const save = jest.fn();
 const remove = jest.fn();
 const toastError = jest.fn();
@@ -15,6 +16,8 @@ jest.mock('@/hooks/useBudget', () => ({
   useBudget: () => ({ data, isError: false, refetch: jest.fn() }),
   useBudgetActions: () => ({ save: { mutateAsync: save, isPending: false }, remove: { mutateAsync: remove, isPending: false } }),
 }));
+jest.mock('@/hooks/useMediaQuery', () => ({ useIsWide: () => wide }));
+jest.mock('next/dynamic', () => ({ __esModule: true, default: () => () => <div data-testid="pace" /> })); // the chart
 jest.mock('@/hooks/useAppMode', () => ({ useAppMode: () => ({ isDemo }) }));
 jest.mock('@/contexts/PrivacyContext', () => ({ usePrivacy: () => ({ isValueVisible: visible }) }));
 jest.mock('react-i18next', () => ({
@@ -31,21 +34,25 @@ beforeEach(() => {
   remove.mockResolvedValue({});
   isDemo = false;
   visible = true;
+  wide = false;
   data = {
     month: '2026-12', cash: 1_000_000, income: 50_000, income_id: 'inc', typical_income: 48_000, invest: null, invest_id: null, invested: 0,
     lines: [
-      { id: 'gym', kind: 'month', name: 'Coach', amount: 6000, spent: 1500, category: 'Healthcare', subcategory: 'Fitness', tag: null, is_priority: true },
-      { id: 'wed', kind: 'total', name: 'Wedding', amount: 400_000, spent: 35_000, category: null, subcategory: null, tag: 'wedding', is_priority: false },
+      { id: 'gym', kind: 'month', name: 'Coach', amount: 6000, spent: 1500, category: 'Healthcare', subcategory: 'Fitness', tag: null, is_priority: true, history: [5000, 7000, 6000] },
+      { id: 'wed', kind: 'total', name: 'Wedding', amount: 400_000, spent: 35_000, category: null, subcategory: null, tag: 'wedding', is_priority: false, history: [0, 0, 0] },
     ],
     other_spent: 4000, year_over: 0, typical_other: 5000, typical: { Dining: 9_400, 'group:food': 12_600 }, typical_whole: {},
     past_year: { 'group:food': 140_000, 'group:travel': 30_000 }, past_year_whole: {},
+    past_months: ['2026-09', '2026-10', '2026-11'],
+    group_months: { 'group:food': [10_000, 10_000, 16_000, 9_000], 'group:other': [5_000, 7_000, 6_000, 1_500], 'group:travel': [0, 0, 0, 0] },
+    daily: [500, 5_500], daily_usual: [400, 6_000, 21_000],
   };
 });
 
 const submit = async () => { await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'budget.form.save' })); }); };
 
 it('offers each group without a limit, and fills in its usual month', async () => {
-  const limit = (category: string) => ({ id: category, kind: 'month' as const, name: `My ${category}`, amount: 3_000, spent: 0, category, subcategory: null, tag: null, is_priority: false });
+  const limit = (category: string) => ({ id: category, kind: 'month' as const, name: `My ${category}`, amount: 3_000, spent: 0, category, subcategory: null, tag: null, is_priority: false, history: [] });
   data.lines.push(limit('Housing'), limit('Entertainment'), limit('Gift'), limit('group:travel'));
   render(<BudgetPage />);
   // A group stays until all of it has a limit; one on a detail (Fitness) leaves it whole.
@@ -70,7 +77,7 @@ it('offers each group without a limit, and fills in its usual month', async () =
 it('offers a partly limited group whole, and widens the limit it has', async () => {
   data.typical = { Housing: 8_000, 'group:housing': 500, 'group:other': 70 };
   data.typical_whole = { 'group:housing': 8_400, 'group:other': 990 };
-  const line = (id: string, category: string) => ({ id, kind: 'month' as const, name: category, amount: 9_000, spent: 0, category, subcategory: null, tag: null, is_priority: true });
+  const line = (id: string, category: string) => ({ id, kind: 'month' as const, name: category, amount: 9_000, spent: 0, category, subcategory: null, tag: null, is_priority: true, history: [] });
   data.lines = [line('rent', 'Housing'), line('health', 'Healthcare')];
   render(<BudgetPage />);
   // "Other" holds unrelated things: a new line takes the rest, and Healthcare keeps its limit.
@@ -101,7 +108,7 @@ it('offers a partly limited group whole, and widens the limit it has', async () 
 it('counts what a line already takes when it is widened to its group', () => {
   data.typical = { Housing: 8_000, 'group:housing': 500 };
   data.typical_whole = { 'group:housing': 8_500 };
-  data.lines = [{ id: 'rent', kind: 'month', name: 'Rent', amount: 9_000, spent: 0, category: 'Housing', subcategory: null, tag: null, is_priority: false }];
+  data.lines = [{ id: 'rent', kind: 'month', name: 'Rent', amount: 9_000, spent: 0, category: 'Housing', subcategory: null, tag: null, is_priority: false, history: [] }];
   render(<BudgetPage />);
   fireEvent.click(screen.getByRole('button', { name: /^Rent/ }));
   fireEvent.change(screen.getByLabelText('budget.form.follows'), { target: { value: 'group:housing|' } });
@@ -109,7 +116,7 @@ it('counts what a line already takes when it is widened to its group', () => {
   expect(screen.getByLabelText('budget.form.amount')).toHaveValue('9,000');
 });
 
-const travel = { id: 'travel', kind: 'month' as const, name: 'Trips', amount: 4_000, spent: 0, category: 'group:travel', subcategory: null, tag: null, is_priority: true };
+const travel = { id: 'travel', kind: 'month' as const, name: 'Trips', amount: 4_000, spent: 0, category: 'group:travel', subcategory: null, tag: null, is_priority: true, history: [] };
 
 it('turns a monthly limit into a yearly one, and back without rounding it', async () => {
   data.lines = [{ ...travel, amount: 4_001 }];
@@ -189,7 +196,7 @@ it('lists yearly limits apart, sets a twelfth aside, and does not offer their gr
 });
 
 it('keeps a limit on a category that is now offered as its group', () => {
-  data.lines = [{ id: 'shop', kind: 'month', name: 'Shop', amount: 5_000, spent: 0, category: 'Shopping', subcategory: null, tag: null, is_priority: false }];
+  data.lines = [{ id: 'shop', kind: 'month', name: 'Shop', amount: 5_000, spent: 0, category: 'Shopping', subcategory: null, tag: null, is_priority: false, history: [] }];
   render(<BudgetPage />);
   fireEvent.click(screen.getByRole('button', { name: /^Shop/ }));
   expect(screen.getByLabelText('budget.form.follows')).toHaveValue('Shopping|');
@@ -283,8 +290,47 @@ it('is read-only in demo mode', () => {
   expect(screen.queryAllByRole('button')).toHaveLength(0);
 });
 
-it('hides every amount when privacy is on', () => {
+it.each([false, true])('hides every amount when privacy is on (two columns: %s)', (two) => {
+  wide = two;
   visible = false;
   const { container } = render(<BudgetPage />);
   expect(container.textContent).not.toMatch(/\d,\d{3}/);
+});
+
+it('adds the pace, the months behind each limit and a table of the groups where there is room', () => {
+  wide = true;
+  render(<BudgetPage />);
+  expect(screen.getByTestId('pace')).toBeInTheDocument();
+  // By the second day 5,500 against a usual 6,000; the plan is the limits and what usually goes unfollowed.
+  expect(screen.getByText(/budget\.pace\.less.*"day":2.*5,500.*500/)).toBeInTheDocument();
+  expect(screen.getByText(/budget\.pace\.hint.*11,000/)).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /Coach.*history\.average.*6,000.*history\.over.*"count":1/ })).toBeInTheDocument();
+
+  const rows = within(screen.getByRole('table')).getAllByRole('row').map((row) => row.textContent);
+  expect(rows).toHaveLength(4); // the head, two groups with spending (the dearest first), the total
+  expect(rows[1]).toMatch(/food.*10,000.*10,000.*16,000.*9,000.*12,000/);
+  expect(rows[3]).toMatch(/total.*15,000.*17,000.*22,000.*10,500.*18,000/);
+  expect(screen.getByRole('cell', { name: /16,000/ })).toHaveClass('font-semibold');
+  expect(screen.getByRole('cell', { name: /\D7,000/ })).not.toHaveClass('font-semibold');
+});
+
+it('leaves the analysis out before a month is finished', () => {
+  wide = true;
+  data = { ...data, past_months: [], daily_usual: [], group_months: { 'group:food': [900] } };
+  const { unmount } = render(<BudgetPage />);
+  expect(screen.queryByTestId('pace')).not.toBeInTheDocument();
+  expect(screen.queryByRole('table')).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /Coach/ })).toBeInTheDocument();
+  unmount();
+  // Months without spending leave no empty card either.
+  data = { ...data, past_months: ['2026-11'], group_months: {} };
+  render(<BudgetPage />);
+  expect(screen.queryByText('budget.history.title')).not.toBeInTheDocument();
+});
+
+it('keeps the phone page as it was', () => {
+  render(<BudgetPage />);
+  expect(screen.queryByTestId('pace')).not.toBeInTheDocument();
+  expect(screen.queryByRole('table')).not.toBeInTheDocument();
+  expect(screen.queryByText(/budget\.(history|pace)/)).not.toBeInTheDocument();
 });

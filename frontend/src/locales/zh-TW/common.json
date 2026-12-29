@@ -203,7 +203,29 @@
     "setAside": "年度預算每月預留",
     "yearly": "{{year}} 年度預算",
     "yearlyHint": "適合不是每個月都有的支出，例如旅遊、保險。每月先預留十二分之一，1 月 1 日重新計算。",
-    "addYearly": "新增"
+    "addYearly": "新增",
+    "pace": {
+      "title": "本月花費進度",
+      "now": "本月",
+      "usual": "平常",
+      "planned": "計畫",
+      "day": "{{day}} 日",
+      "more": "到 {{day}} 日花了 {{amount}}，比平常同一天多 {{diff}}。",
+      "less": "到 {{day}} 日花了 {{amount}}，比平常同一天少 {{diff}}。",
+      "same": "到 {{day}} 日花了 {{amount}}，和平常一樣。",
+      "hint": "計畫一個月花 {{amount}}：每月預算，加上平常沒設預算的支出。不含年度預算和一次性計畫。"
+    },
+    "history": {
+      "title": "各大分類近幾個月",
+      "hint": "不含一次性計畫。標色的月份比月平均高出 25% 以上。",
+      "group": "大分類",
+      "thisMonth": "本月",
+      "averageHead": "月平均",
+      "total": "合計",
+      "average": "月平均 {{amount}}",
+      "over_one": "{{count}} 個月超過",
+      "over_other": "{{count}} 個月超過"
+    }
   },
   "housing": {
     "scenarios": {
