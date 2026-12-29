@@ -158,9 +158,7 @@ class HistoricalPriceService:
                         "close": day_data.get("close"),
                         "volume": day_data.get("volume"),
                         "adjusted_close": day_data.get("adjusted_close"),
-                        "source": day_data.get(
-                            "source", "finlab" if market == "TW" else "yahoo"
-                        ),
+                        "source": day_data.get("source", "unknown"),
                         "currency": day_data.get(
                             "currency", "TWD" if market in ("TW", "TW-INDEX") else "USD"
                         ),

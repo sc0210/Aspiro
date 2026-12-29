@@ -1,4 +1,4 @@
-"""The TWSE STOCK_DAY fallback: which months it asks for, how it merges and
+"""The exchanges' month reports (TWSE, then TPEx): which months it asks for, how it merges and
 trims them, and how the one-month fetch fails. The exchange is never called —
 _fetch_twse_month is stubbed for the walk, and urlopen for the fetch itself.
 Row parsing has its own tests in test_market_data_service.py.
@@ -28,6 +28,12 @@ def bar(d: date, close: str) -> list:
 def _fresh(monkeypatch):
     mds._symbol_cache.clear()
     monkeypatch.setattr(mds, "business_today", lambda: date(2026, 10, 15))
+
+    async def not_listed_there(self, stock_no, month):
+        return []
+
+    # Each test names what the second exchange says; most never get that far.
+    monkeypatch.setattr(MarketDataService, "_fetch_tpex_month", not_listed_there)
     yield
     mds._symbol_cache.clear()
 
@@ -81,6 +87,21 @@ async def test_non_numeric_codes_are_not_listed_securities(svc, monkeypatch):
     assert await svc._get_twse_historical("AAPL", days=30) == []
 
 
+async def test_an_otc_stock_comes_from_tpex_with_lots_as_shares(svc, monkeypatch):
+    async def nothing(self, stock_no, month):
+        return []
+
+    async def month_rows(self, stock_no, month):
+        return [bar(date(2026, 10, 14), "549.00")]
+
+    monkeypatch.setattr(MarketDataService, "_fetch_twse_month", nothing)
+    monkeypatch.setattr(MarketDataService, "_fetch_tpex_month", month_rows)
+    [row] = await svc._get_twse_historical("00679B", days=7)  # a bond ETF: letters are allowed
+
+    assert (row["date"], row["close"], row["source"]) == ("2026-10-14", 549.0, "tpex")
+    assert row["volume"] == 1_000_000
+
+
 class _Resp(io.BytesIO):
     def __enter__(self):
         return self
@@ -126,3 +147,18 @@ async def test_fetch_month_returns_rows_on_ok(svc, monkeypatch, no_pause):
 async def test_fetch_month_returns_nothing_on_failure(svc, monkeypatch, no_pause, behaviour):
     monkeypatch.setattr("urllib.request.urlopen", behaviour)
     assert await svc._fetch_twse_month("0050", date(2026, 10, 1)) == []
+
+
+async def test_fetch_tpex_month_reads_its_first_table(monkeypatch):
+    svc = MarketDataService(enable_finlab=False, enable_yahoo=False)
+    monkeypatch.undo()
+    seen = {}
+
+    def urlopen(req, timeout):
+        seen["url"] = req.full_url
+        return _Resp(json.dumps({"stat": "ok", "tables": [{"data": [bar(date(2026, 10, 1), "549.00")]}]}).encode())
+
+    monkeypatch.setattr("urllib.request.urlopen", urlopen)
+    monkeypatch.setattr(mds, "TWSE_REQUEST_INTERVAL_SECONDS", 0)
+    assert len(await svc._fetch_tpex_month("6488", date(2026, 10, 1))) == 1
+    assert "code=6488&date=2026/10/01" in seen["url"]

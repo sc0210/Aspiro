@@ -50,8 +50,9 @@ requirement when adding a feature.
 
 ## Market data
 
-Prices come from several providers with a fallback chain — FinLab for Taiwan equities, plus
-general providers for international symbols and crypto. Two pipelines feed the UI independently:
+Prices come from several providers with a fallback chain — the exchanges' own reports (TWSE,
+TPEx) for Taiwan closes, general providers for live quotes, international symbols and crypto.
+History holds the price traded at, never dividend-adjusted. Two pipelines feed the UI independently:
 the live quote and the previous close. They can go stale separately, which is why a current
 price can sit next to a wrong "% today".
 

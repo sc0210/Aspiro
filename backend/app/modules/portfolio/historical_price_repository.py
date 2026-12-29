@@ -313,7 +313,7 @@ class HistoricalPriceRepository:
                     "market": item["market"],
                     "date": item["date"],
                     "close": close_price,
-                    "source": item.get("source", "finlab"),
+                    "source": item.get("source", "unknown"),
                     "currency": item.get("currency", "USD"),
                     "exchange": item.get("exchange"),
                     "open": safe_decimal(item.get("open")),
