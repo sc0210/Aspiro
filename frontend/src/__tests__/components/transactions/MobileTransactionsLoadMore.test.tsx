@@ -9,7 +9,7 @@
  */
 
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MobileTransactions } from '@/components/transactions/MobileTransactions';
 
@@ -55,7 +55,10 @@ jest.mock('@/components/transactions/DueBillsBanner', () => ({ DueBillsBanner: (
 jest.mock('react-i18next', () => ({
   initReactI18next: { type: '3rdParty', init: () => {} },
   useTranslation: () => ({
-    t: (k: string, d?: unknown) => (typeof d === 'string' ? d : (d as { defaultValue?: string })?.defaultValue ?? k),
+    // A key without a fallback reads the real file, as the group names do.
+    t: (k: string, d?: unknown) => (typeof d === 'string' ? d : (d as { defaultValue?: string })?.defaultValue
+      ?? k.replace('transactions:', '').split('.').reduce<unknown>((o, part) => (o as Record<string, unknown>)?.[part],
+        jest.requireActual('@/locales/en/transactions.json')) ?? k),
     i18n: { language: 'en' },
   }),
 }));
@@ -138,10 +141,89 @@ describe('MobileTransactions month list', () => {
 
     // Housing rows are the odd ones; the type filter follows to expenses.
     expect(screen.getByRole('button', { name: 'Expense', pressed: true })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Stop filtering by {{category}}' })).toBeInTheDocument();
+    // One chip for each of the group's categories: rent and utilities.
+    expect(screen.getAllByRole('button', { name: 'Stop filtering by {{category}}' })).toHaveLength(2);
     const rowsShown = screen.getAllByText(/^row \d+$/).map((el) => Number(el.textContent!.split(' ')[1]));
     expect(rowsShown.length).toBeGreaterThan(0);
     expect(rowsShown.every((i) => i % 2 === 1 && i % 3 !== 0)).toBe(true);
+  });
+
+  it('lists every large group, says what is in it, and filters to all of it', () => {
+    const row = (id: string, category: string, amount: number) => ({ ...rows[1], id, description: `${category} bill`, category, amount });
+    mockMonthRows = [
+      row('a', 'Housing', 1000), row('b', 'Utilities', 200), row('c', 'Dining', 900), row('d', 'Insurance', 800),
+      row('e', 'Investment Purchase', 700), row('f', 'Shopping', 600), row('g', 'Travel', 100), row('h', 'Healthcare', 50),
+      row('i', 'Loan Payment', 400), row('j', 'Transportation', 30), row('k', 'Entertainment', 20),
+    ];
+    renderList();
+
+    const card = document.querySelector<HTMLElement>('[data-tour="tx-m-categories"]')!;
+    expect(within(card).getAllByRole('button').map((b) => b.textContent)).toEqual([
+      expect.stringMatching(/Housing.*1,200.*Housing NT\$1,000 · Utilities NT\$200/),
+      expect.stringMatching(/Food.*900/),
+      expect.stringMatching(/Others.*850.*Insurance NT\$800 · Healthcare NT\$50/),
+      expect.stringMatching(/Investment.*700/),
+      expect.stringMatching(/Shopping.*600/),
+      expect.stringMatching(/Loan.*400/),
+      expect.stringMatching(/Travel.*100/),
+      expect.stringMatching(/Transport.*30/),
+      expect.stringMatching(/Fun.*20/),
+    ]);
+
+    fireEvent.click(within(card).getByRole('button', { name: /Housing/, pressed: false }));
+    expect(screen.getByText('Housing bill')).toBeInTheDocument();
+    expect(screen.getByText('Utilities bill')).toBeInTheDocument();
+    expect(screen.queryByText('Dining bill')).not.toBeInTheDocument();
+
+    fireEvent.click(within(card).getByRole('button', { name: /Housing/, pressed: true }));
+    expect(screen.getByText('Dining bill')).toBeInTheDocument();
+  });
+
+  it('groups older names too, and names the only category behind a group', () => {
+    const row = (id: string, category: string, amount: number) => ({ ...rows[1], id, description: `${category} bill`, category, amount });
+    mockMonthRows = [row('a', '房租', 1000), row('b', 'Utilities', 200), row('c', 'Gift', 500), row('d', 'Dining', 50)];
+    renderList();
+
+    const housing = screen.getByRole('button', { name: /Housing/ });
+    expect(housing).toHaveTextContent('1,200');
+    expect(screen.getByRole('button', { name: /Fun/ })).toHaveTextContent('Gift NT$500');
+    expect(screen.getByRole('button', { name: /Food/ })).not.toHaveTextContent('Dining');
+
+    fireEvent.click(housing);
+    expect(screen.getByText('房租 bill')).toBeInTheDocument();
+    expect(screen.getByText('Utilities bill')).toBeInTheDocument();
+  });
+
+  it('keeps a picked group in another month: older names listed, the line still marked', () => {
+    const row = (id: string, category: string) => ({ ...rows[1], id, description: `${category} bill`, category });
+    mockMonthRows = [row('a', 'Utilities'), row('c', 'Dining')];
+    renderList();
+    fireEvent.click(screen.getByRole('button', { name: /Housing/, pressed: false }));
+
+    mockMonthRows = [row('b', '房租'), row('d', 'Dining')];
+    fireEvent.click(screen.getByRole('button', { name: 'Previous month' }));
+
+    expect(screen.getByRole('button', { name: /Housing/, pressed: true })).toBeInTheDocument();
+    expect(screen.getByText('房租 bill')).toBeInTheDocument();
+    expect(screen.queryByText('Dining bill')).not.toBeInTheDocument();
+  });
+
+  it('does not mark a spending group while the list shows income', () => {
+    mockParams = new URLSearchParams('range=custom&from=2026-11-01&to=2026-11-30&type=income&category=Gift');
+    mockMonthRows = [{ ...rows[1], id: 'a', category: 'Gift' }, { ...rows[1], id: 'b', category: 'Gift', type: 'income' }];
+    renderList();
+
+    fireEvent.click(screen.getByRole('button', { name: /Fun/, pressed: false }));
+    expect(screen.getByRole('button', { name: 'Expense', pressed: true })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Fun/, pressed: true })).toBeInTheDocument();
+  });
+
+  it('marks the group of a single category linked from /review, and a tap clears it', () => {
+    mockParams = new URLSearchParams('range=custom&from=2026-11-01&to=2026-11-30&type=expense&category=Housing');
+    renderList();
+
+    fireEvent.click(screen.getByRole('button', { name: /Housing/, pressed: true }));
+    expect(screen.queryByRole('button', { name: 'Stop filtering by {{category}}' })).not.toBeInTheDocument();
   });
 
   it('asks for the whole month for the hero, not the default first page', () => {
