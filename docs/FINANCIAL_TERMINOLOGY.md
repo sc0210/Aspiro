@@ -186,7 +186,7 @@ The income and spending totals beside them count every row except transfers betw
 ### Pass-through money (`transactions.pass_through`, "Not my own spending")
 Money that only passed through the user: a deposit (押金, 訂金), something bought for a friend (代購), a bill paid for family, and the refund or repayment that comes back. The wallet still moves, so every balance counts it, and so does every month's money flow: the Transactions page totals and top 5 lists (desktop and phone), the dashboard month figures, and `/review`, where it is its own "Pass-through" slice rather than under its category and can be one of the biggest expenses or income. Wallet transfers do not. The figures that answer "what do I normally spend or earn" leave it out:
 - the Monthly Summary (no bucket, not in `total` or `income`; the page says how much it left out);
-- `living_expenses` (emergency-fund cover) and the spending alert, which compares living expenses rather than every outflow;
+- `living_expenses` (emergency-fund cover) and the spending alert, which compares living expenses rather than every outflow, against the average of the last three months recorded in full (fewer for a newer ledger; the month spending starts in is left out);
 - the trailing averages (`useExpenseBreakdown`, `useAnnualCashFlow`).
 
 ### Bills (`/transactions/recurring`)
