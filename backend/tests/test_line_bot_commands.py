@@ -287,6 +287,40 @@ class TestPersonalMonth:
         assert image["type"] == "image"
         assert "November 2026" in text and "250" in text and "999" not in text and "777" not in text
 
+    @pytest.mark.parametrize("extra,last_row", [(6, ("Cat6", 10.0)), (8, ("+3 more", 30.0))])
+    async def test_dm_summary_counts_every_category(self, async_session, alice, ledger, sent, extra, last_row):
+        """The card stopped at six categories and called their sum the month's total,
+        so it came out below /balance and every share was too large."""
+        from datetime import date
+        from app.modules.transactions.models import (
+            CategoryType, Transaction, TransactionCategory, TransactionType, TransactionWalletType)
+        for i in range(1, extra + 1):
+            cat = TransactionCategory(id=uuid.uuid4(), name=f"Cat{i}", type=CategoryType.EXPENSE, is_active=True)
+            async_session.add(cat)
+            await async_session.flush()
+            # Cat1-5 cost 50 each; everything after them costs 10.
+            async_session.add(Transaction(
+                id=uuid.uuid4(), user_id=alice.id, amount=Decimal("50" if i <= 5 else "10"), currency="TWD",
+                type=TransactionType.EXPENSE, wallet_type=TransactionWalletType.LIFE,
+                category_id=cat.id, transaction_date=date(2026, 11, 2), description=f"cat {i}"))
+        await async_session.flush()
+
+        a, b = self.frozen()
+        send = AsyncMock()
+        with a, b, patch.object(svc, "_send", new=send), \
+                patch.object(svc, "_category_pie_url", wraps=svc._category_pie_url) as pie:
+            await svc.handle_dm_summary_command(async_session, "Ualice", RT)
+            await svc.handle_dm_balance_command(async_session, "Ualice", RT)
+
+        rows = pie.call_args.args[0]
+        total = 500 + 10 * (extra - 5)
+        assert len(rows) == 7
+        assert (rows[-1]["category_name"], rows[-1]["total_amount"]) == last_row
+        assert sum(r["pct"] for r in rows) == pytest.approx(100)
+        assert rows[0]["pct"] == pytest.approx(250 / total * 100)
+        card = json.dumps(send.await_args.args[1][1]["contents"], ensure_ascii=False)
+        assert f"TWD {total}" in card and f"TWD {total}" in sent[0][1]  # /balance agrees
+
     async def test_dm_balance(self, async_session, ledger, sent):
         a, b = self.frozen()
         with a, b:
