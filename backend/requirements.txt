@@ -12,7 +12,6 @@ psycopg2-binary==2.9.13
 passlib[bcrypt]==1.9.6
 bcrypt==3.2.2
 python-multipart==0.0.37
-authlib==1.10.0
 httpx==0.29.0
 PyJWT==2.15.1
 
@@ -23,18 +22,11 @@ pydantic-settings==2.16.4
 # Metrics (scraped by the host's Prometheus; see app/core/metrics.py)
 prometheus-client==0.27.0
 
-# Rate limiting
-slowapi==0.1.10
-
 # Development and debugging
 python-dotenv==1.2.4
 
 # Async utilities
 aiofiles==23.2.1
-
-# Email and notifications
-emails==1.1.3
-jinja2==3.1.6
 
 # Data formatting
 python-dateutil==4.0.0
@@ -45,11 +37,7 @@ openpyxl>=3.1.5
 # Background tasks and scheduling
 apscheduler==3.11.4
 
-# Monitoring and logging
-structlog==26.1.0
-
-# Currency and localization
-babel==2.19.0
+# Time zones
 pytz==2026.6
 
 # Market Data APIs
