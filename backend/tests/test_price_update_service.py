@@ -608,7 +608,7 @@ class TestUpdateAllSymbolsPrices:
         mock_result = MagicMock()
         mock_result.fetchall.return_value = rows
         self._wire(mock_session, mock_result)
-        mock_session.commit.side_effect = Exception("deadlock")
+        mock_session.commit.side_effect = [None, Exception("deadlock")]  # the first ends the reads
 
         service = PriceUpdateService(mock_session)
 
@@ -922,6 +922,8 @@ class TestScheduledMarketJob:
             mds.return_value.get_previous_close = AsyncMock(return_value=None)
             mds.return_value.prefetch_twse_quotes = AsyncMock()
             stats = await scheduler.update_all_users_prices(market)
+            if fetched:
+                assert mds.return_value.prefetch_twse_quotes.await_args.kwargs == {"attempts": 3}
         return sorted(fetched), stats
 
     MIXED = [[("0050", "TW"), ("2330", "US"), ("AAPL", "US"), ("BTC-USD", "CRYPTO"), ("D05", "SG")]]

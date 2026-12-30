@@ -511,3 +511,16 @@ class TestTaiwanLiveQuote:
             await service.prefetch_twse_quotes(["2317", "2454"])
             assert await service._get_twse_live_price("2317") is None
         assert stalled.call_count == 1
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("attempts,price,calls", [(1, None, 1), (3, Decimal("91.0"), 3)])
+    async def test_a_scheduled_run_asks_again_after_a_stall_or_an_empty_answer(
+        self, service, monkeypatch, attempts, price, calls
+    ):
+        monkeypatch.setattr("app.modules.portfolio.market_data_service.TWSE_REQUEST_INTERVAL_SECONDS", 0)
+        with self._answers() as empty, self._answers({"c": "0050", "z": "91.0", "y": "88.85"}) as urlopen:
+            replies = [TimeoutError, empty.side_effect(), urlopen.side_effect()]
+            urlopen.side_effect = replies
+            await service.prefetch_twse_quotes(["0050"], attempts=attempts)
+            assert await service._get_twse_live_price("0050") == price
+        assert urlopen.call_count == calls
