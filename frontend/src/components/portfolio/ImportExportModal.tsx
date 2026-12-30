@@ -47,6 +47,8 @@ interface ImportExportModalProps {
   onImport?: (holdings: Omit<Holding, 'id' | 'currentPrice'>[], mode: 'append' | 'replace') => Promise<void>;
   /** Called after a successful import (new API used by PortfolioModalsContainer) */
   onImportSuccess?: () => void;
+  /** Called when an import stopped part way: holdings changed, but the modal stays open */
+  onPartialImport?: () => void;
   /** Unused — parent controls visibility via conditional render */
   isOpen?: boolean;
 }
@@ -76,7 +78,7 @@ function getPresetDates(preset: DatePreset): { from: string; to: string } {
   return { from: '', to: '' };
 }
 
-export function ImportExportModal({ holdings = [], onClose, onImport, onImportSuccess }: ImportExportModalProps) {
+export function ImportExportModal({ holdings = [], onClose, onImport, onImportSuccess, onPartialImport }: ImportExportModalProps) {
   const [isImporting, setIsImporting] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const [importPreview, setImportPreview] = useState<ValidatedHolding[]>([]);
@@ -222,22 +224,30 @@ export function ImportExportModal({ holdings = [], onClose, onImport, onImportSu
         }
 
         const rowErrors: string[] = [];
-        let successCount = 0;
+        const refused: ValidatedHolding[] = [];
 
         for (let i = 0; i < importPreview.length; i++) {
           const h = importPreview[i];
           try {
-            await portfolioService.addHolding(h as never, { aggregate: false });
-            successCount++;
+            // A signed-in user's refused row comes back as success: false, not as a throw.
+            const saved = await portfolioService.addHolding(h as never, { aggregate: false });
+            if (!saved?.success) throw new Error(saved?.message || t('portfolio:importExport.toast.unknownError'));
           } catch (err: unknown) {
-            rowErrors.push(t('portfolio:importExport.rowError', { row: i + 2, symbol: h.symbol, message: err instanceof Error ? err.message : t('portfolio:importExport.toast.unknownError') }));
+            refused.push(h);
+            rowErrors.push(t('portfolio:importExport.rowError', { symbol: h.symbol, date: h.purchaseDate || t('portfolio:importExport.dateNotSet'), message: err instanceof Error ? err.message : t('portfolio:importExport.toast.unknownError') }));
           }
           setImportProgress({ done: i + 1, total: importPreview.length });
         }
 
-        if (rowErrors.length > 0) {
-          setImportErrors(prev => [...prev, ...rowErrors]);
-          toast.error(t('portfolio:importExport.toast.partialImport', { done: successCount, total: importPreview.length, failed: rowErrors.length }));
+        const successCount = importPreview.length - refused.length;
+        if (refused.length > 0) {
+          // Keep only the refused rows, so importing again neither repeats the saved
+          // ones nor (in replace mode) deletes them.
+          setImportErrors(rowErrors);
+          setImportPreview(refused);
+          setImportMode('append');
+          onPartialImport?.();
+          toast.error(t('portfolio:importExport.toast.partialImport', { done: successCount, total: importPreview.length, failed: refused.length }));
         } else {
           toast.success(
             importMode === 'replace'
@@ -262,6 +272,7 @@ export function ImportExportModal({ holdings = [], onClose, onImport, onImportSu
       onImportSuccess?.();
       onClose();
     } catch (error: unknown) {
+      onPartialImport?.(); // a replace may have deleted some holdings before it failed
       toast.error(t('portfolio:importExport.toast.importFailed', { message: error instanceof Error ? error.message : t('portfolio:importExport.toast.unknownError') }));
     } finally {
       setIsImporting(false);

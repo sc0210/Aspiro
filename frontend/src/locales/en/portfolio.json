@@ -779,7 +779,7 @@
     "importButton_one": "Import {{count}} Lot",
     "importButton_other": "Import {{count}} Lots",
     "cancel": "Cancel",
-    "rowError": "Row {{row}} ({{symbol}}): {{message}}",
+    "rowError": "{{symbol}} ({{date}}): {{message}}",
     "toast": {
       "exported": "Portfolio holdings exported to XLSX",
       "exportFailed": "Export failed: {{message}}",

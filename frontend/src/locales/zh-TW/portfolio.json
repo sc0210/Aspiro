@@ -772,7 +772,7 @@
     "importButton_one": "匯入 {{count}} 筆批次",
     "importButton_other": "匯入 {{count}} 筆批次",
     "cancel": "取消",
-    "rowError": "第 {{row}} 列（{{symbol}}）：{{message}}",
+    "rowError": "{{symbol}}（{{date}}）：{{message}}",
     "toast": {
       "exported": "持股已匯出為 XLSX",
       "exportFailed": "匯出失敗：{{message}}",

@@ -14,6 +14,11 @@ describe('normalizeDate', () => {
   it('leaves YYYY-MM-DD unchanged', () => {
     expect(normalizeDate('2025-01-03')).toBe('2025-01-03');
   });
+
+  it('pads the one-digit months and days Excel writes', () => {
+    expect(normalizeDate('2025/1/3')).toBe('2025-01-03');
+    expect(normalizeDate('2025-1-13')).toBe('2025-01-13');
+  });
 });
 
 // ─── parsePortfolioCSV ──────────────────────────────────────────────────────
@@ -219,6 +224,20 @@ describe('validatePortfolioImportData', () => {
       { ...baseRow, symbol: '' },   // row 3
     ]);
     expect(errors[0]).toContain('Row 3');
+  });
+
+  it('names the row in the file when a sell row above it was skipped', () => {
+    const { errors } = validatePortfolioImportData(parsePortfolioCSV([
+      'Date,Type,StockID,Currency,Shares,Price per shares,Net income',
+      '2025/01/03,賣出,0050,TWD,50,130,6500',
+      '2025/01/04,買入,0050,TWD,0,130,0',
+    ].join('\n')));
+    expect(errors[0]).toContain('Row 3');
+  });
+
+  it('rejects a date the server would refuse', () => {
+    const { errors } = validatePortfolioImportData([{ ...baseRow, purchaseDate: '1-3-2025' }]);
+    expect(errors[0]).toContain('Invalid date format');
   });
 
   it('collects errors from multiple rows independently', () => {
