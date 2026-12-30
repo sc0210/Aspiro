@@ -1,7 +1,7 @@
 """
 HTTP-level tests for routers whose services were tested but whose routes were
-not: goals, reports (only /reports/goals: spending and monthly-trends group by
-Postgres to_char() and can't run on SQLite), the gamification endpoints,
+not: goals, reports (/reports/goals and the light /reports/spending: the rest
+group by Postgres to_char() and can't run on SQLite), the gamification endpoints,
 recurring transaction CRUD and peers. Each checks the status, the ApiResponse envelope
 and, where data is per-user, that another account can't reach it.
 """
@@ -89,11 +89,20 @@ async def test_an_unknown_category_or_priority_is_422_not_500(authenticated_clie
 
 # ── Reports (/review) ─────────────────────────────────────────────────────────
 
-# /reports/spending and /reports/monthly-trends group by Postgres to_char(), so
-# they can't run on SQLite; their logic is covered in test_reports_service_unit.py.
-@pytest.mark.parametrize("path", ["/reports/goals"])
+# /reports/monthly-trends, and /reports/spending unless detailed=false, group by
+# Postgres to_char(), so they can't run on SQLite; their logic is covered in
+# test_reports_service_unit.py.
+@pytest.mark.parametrize("path", ["/reports/goals", "/reports/spending?detailed=false"])
 async def test_report_endpoints_answer_for_an_empty_account(authenticated_client, seed_categories, path):
     _ok(authenticated_client.get(f"{API}{path}"))
+
+
+async def test_a_light_spending_report_skips_trends_and_comparison(authenticated_client, seed_categories):
+    """What the app asks for: /review and the phone dashboard read neither."""
+    body = _ok(authenticated_client.get(f"{API}/reports/spending?date_from=2026-11-01&date_to=2026-11-30&detailed=false"))
+    assert body["monthlyTrends"] == []
+    assert body["comparisonPeriod"] is None
+    assert body["totalExpenses"] == 0
 
 
 # An unreadable date used to fall back to the default quietly: date_to=2026-11-31

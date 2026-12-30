@@ -57,6 +57,11 @@ async def get_spending_report(
         None,
         description="End date for report (ISO format or YYYY-MM-DD)",
     ),
+    detailed: bool = Query(
+        True,
+        description="Also compute monthly trends and the previous-period comparison, "
+        "three more queries. The app reads neither and sends false.",
+    ),
     current_user: User = Depends(get_current_active_user),
     db: AsyncSession = Depends(get_db),
 ):
@@ -67,7 +72,7 @@ async def get_spending_report(
     - Total income and expenses
     - Net savings and savings rate
     - Category breakdown with percentages
-    - Monthly spending trends
+    - Monthly spending trends and the previous period (only when detailed)
     - Top merchants
     - Insights and recommendations
     """
@@ -91,7 +96,7 @@ async def get_spending_report(
 
     service = ReportsService(db)
     report = await service.get_spending_report(
-        str(current_user.id), date_from_parsed, date_to_parsed
+        str(current_user.id), date_from_parsed, date_to_parsed, detailed=detailed
     )
 
     return report
