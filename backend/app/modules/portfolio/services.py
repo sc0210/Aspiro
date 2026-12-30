@@ -1824,6 +1824,10 @@ async def parse_import_file(content: bytes, filename: str) -> dict:
             return ""
         if isinstance(value, float) and value.is_integer():
             return str(int(value))
+        if isinstance(value, datetime):
+            # Excel turns a typed date into a date cell. As "2025-01-03 00:00:00" it
+            # was refused, and the lot went in undated: bought today.
+            return value.date().isoformat()
         return str(value)
 
     def _run_xlsx() -> dict:

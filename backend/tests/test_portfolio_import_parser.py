@@ -1,6 +1,7 @@
 """parse_import_file: both CSV layouts, XLSX, and every row-level rejection."""
 
 import io
+from datetime import datetime
 
 import pytest
 from openpyxl import Workbook
@@ -122,6 +123,18 @@ class TestFileHandling:
         r = await parse_import_file(buf.getvalue(), "a.xlsx")
         assert r["holdings"][0]["quantity"] == 10.0
         assert len(r["holdings"]) == 1 and "leading zeros" in r["errors"][0]
+
+    async def test_xlsx_date_cell_keeps_its_day(self):
+        # What Excel stores for a date typed into a row the template left blank.
+        wb = Workbook()
+        ws = wb.active
+        ws.append(TRADE_HEADER.strip().split(","))
+        ws.append([datetime(2025, 1, 3), "買入", "0050", "TWD", 10, 100, None])
+        buf = io.BytesIO()
+        wb.save(buf)
+        r = await parse_import_file(buf.getvalue(), "a.xlsx")
+        assert r["errors"] == []
+        assert r["holdings"][0]["purchaseDate"] == "2025-01-03"
 
     async def test_empty_xlsx(self):
         buf = io.BytesIO()
