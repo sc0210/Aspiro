@@ -10,7 +10,8 @@ from ._shared import (  # noqa: F401  explicit re-import for underscore-prefixed
     _mc,
     fetch_historical_data_background,
 )
-from ..symbols import canonical_symbol
+from ..market_data_service import resolve_symbol_market
+from ..symbols import canonical_symbol, is_crypto_pair
 from app.utils.datetime_helpers import business_today
 from app.utils.market_sessions import session_closed
 from app.core.exceptions import AspiroException
@@ -549,6 +550,26 @@ BENCHMARK_DEMO = {
 }
 
 
+# Yahoo tickers the nightly sync files under a market of their own.
+_BENCHMARK_SERIES_MARKETS = {"^TWII": "TW-INDEX", "TWD=X": "FX"}
+
+
+def _benchmark_market(symbol: str) -> Optional[str]:
+    """The market a custom ticker's bars are stored under, None when we model none.
+
+    Each market's trading calendar is read off the stored bars, for every user, and
+    an upsert never rewrites a row's market. Bitcoin filed as US gave the US calendar
+    weekends, which made every US stock look out of date.
+    """
+    if symbol in _BENCHMARK_SERIES_MARKETS:
+        return _BENCHMARK_SERIES_MARKETS[symbol]
+    market = resolve_symbol_market(symbol, ["CRYPTO" if is_crypto_pair(symbol) else "US"])
+    # Another exchange ("7203.T"), an index ("^N225"), a future or a currency ("GC=F").
+    if market == "US" and any(mark in symbol for mark in ".^="):
+        return None
+    return market
+
+
 async def _store_benchmark_background(yahoo_symbol: str, market: str, raw_data: list):
     """Store fetched benchmark prices to DB in the background for future cache hits."""
     try:
@@ -568,6 +589,9 @@ async def _store_benchmark_background(yahoo_symbol: str, market: str, raw_data: 
                 # provisional SPY close for everyone until the next sync.
                 if not session_closed(market, price_date):
                     continue
+                # Crypto has no session to wait for, but its UTC day must be over.
+                if market == "CRYPTO" and price_date >= datetime.now(timezone.utc).date():
+                    continue
                 price_records.append({
                     "symbol": yahoo_symbol.upper(),
                     "market": market,
@@ -579,7 +603,7 @@ async def _store_benchmark_background(yahoo_symbol: str, market: str, raw_data: 
                     "volume": d.get("volume"),
                     "adjusted_close": d.get("adjusted_close"),
                     "source": d.get("source", "yahoo"),
-                    "currency": "TWD" if market == "TW" else "USD",
+                    "currency": "TWD" if market in ("TW", "TW-INDEX") else "USD",
                     "exchange": d.get("exchange"),
                 })
             except Exception:
@@ -620,9 +644,9 @@ async def get_benchmark_data(
     if symbol in BENCHMARK_MAP:
         yahoo_symbol, market = BENCHMARK_MAP[symbol]
     else:
-        # Unknown/custom symbol — pass through directly; infer market from suffix
+        # Unknown/custom symbol — pass through directly
         yahoo_symbol = symbol
-        market = "TW" if symbol.endswith(".TW") else "US"
+        market = _benchmark_market(symbol)
 
     meta = BENCHMARK_DEMO.get(symbol, {"name": symbol, "color": "#6b7280"})
 
@@ -675,7 +699,7 @@ async def get_benchmark_data(
         if not prices:
             # 2. Fetch directly from Yahoo Finance (bypasses the broken async-for-break pattern)
             raw_yahoo_data = await historical_service.market_data.get_historical_data(
-                symbol=yahoo_symbol, market=market, days=days
+                symbol=yahoo_symbol, market=market or "US", days=days
             )
             if raw_yahoo_data:
                 # Convert to the same format as DB prices
@@ -687,9 +711,11 @@ async def get_benchmark_data(
                     dt = d.get("date", "")
                     if not isinstance(dt, str):
                         dt = dt.isoformat() if hasattr(dt, "isoformat") else str(dt)
-                    prices.append({"date": dt, "close": float(close)})
+                    # The day alone, as the stored rows have it: the chart matches on it,
+                    # and Yahoo's "2026-10-01T00:00:00-04:00" matched no day.
+                    prices.append({"date": dt[:10], "close": float(close)})
                 # 3. Store to DB in background so next request hits cache
-                if prices:
+                if prices and market:
                     background_tasks.add_task(_store_benchmark_background, yahoo_symbol, market, raw_yahoo_data)
 
         if not prices:

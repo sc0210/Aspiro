@@ -277,6 +277,43 @@ class TestBenchmark:
         assert [p["returnPct"] for p in body["data"]["points"]] == [0.0, 100.0]
         assert stored == [("2330.TW", "TW", 3)]
 
+    @pytest.mark.parametrize("symbol, market", [
+        ("BTC-USD", "CRYPTO"),
+        ("^TWII", "TW-INDEX"),
+        ("TWD=X", "FX"),
+        ("6488.TWO", "TW"),
+        ("2330", "TW"),
+        ("BRK-B", "US"),
+        # No calendar of ours: shown, never stored.
+        ("7203.T", None),
+        ("^N225", None),
+        ("GC=F", None),
+    ])
+    async def test_custom_ticker_is_stored_under_its_own_market(
+        self, authenticated_client, monkeypatch, symbol, market
+    ):
+        async def fake_history(self, symbol, market, days):
+            return [
+                {"date": "2026-10-01T00:00:00-04:00", "close": 100},
+                {"date": "2026-10-02T00:00:00-04:00", "close": 110},
+            ]
+
+        stored = []
+
+        async def fake_store(yahoo_symbol, market, raw):
+            stored.append((yahoo_symbol, market))
+
+        monkeypatch.setattr(MarketDataService, "get_historical_data", fake_history)
+        monkeypatch.setattr(allocation_analytics, "_store_benchmark_background", fake_store)
+
+        body = authenticated_client.get(
+            f"{BASE}/benchmark", params={"symbol": symbol, "days": 30}
+        ).json()
+
+        # Plain days, as the portfolio's own trend has them: the chart joins on the string.
+        assert [p["date"] for p in body["data"]["points"]] == ["2026-10-01", "2026-10-02"]
+        assert stored == ([(symbol, market)] if market else [])
+
     async def test_no_data_anywhere(self, authenticated_client, monkeypatch):
         async def empty(*_a, **_kw):
             return []
@@ -288,15 +325,16 @@ class TestBenchmark:
 
 
 class TestStoreBenchmarkBackground:
-    async def test_converts_rows_and_skips_unusable_ones(self, monkeypatch):
-        written = []
+    @pytest.fixture
+    def written(self, monkeypatch):
+        rows = []
 
         class FakeRepo:
             def __init__(self, session):
                 pass
 
             async def bulk_upsert_prices(self, records):
-                written.extend(records)
+                rows.extend(records)
                 return len(records)
 
         class FakeSession:
@@ -314,7 +352,9 @@ class TestStoreBenchmarkBackground:
 
         monkeypatch.setattr(database, "async_session", FakeSession)
         monkeypatch.setattr(historical_price_repository, "HistoricalPriceRepository", FakeRepo)
+        return rows
 
+    async def test_converts_rows_and_skips_unusable_ones(self, written):
         await allocation_analytics._store_benchmark_background(
             "0050.tw",
             "TW",
@@ -329,6 +369,15 @@ class TestStoreBenchmarkBackground:
         assert written[0]["symbol"] == "0050.TW"
         assert written[0]["currency"] == "TWD"
         assert written[0]["date"].isoformat() == "2026-10-01"
+
+    async def test_crypto_day_still_running_is_not_stored(self, written):
+        today = datetime.now(timezone.utc).date()
+        yesterday = today - timedelta(days=1)
+        await allocation_analytics._store_benchmark_background(
+            "BTC-USD", "CRYPTO",
+            [{"date": day.isoformat(), "close": 1} for day in (yesterday, today)],
+        )
+        assert [row["date"] for row in written] == [yesterday]
 
     async def test_failure_is_swallowed(self, monkeypatch):
         import app.core.database as database
