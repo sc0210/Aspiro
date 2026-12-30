@@ -43,7 +43,7 @@ python-dateutil==4.0.0
 openpyxl>=3.1.5
 
 # Background tasks and scheduling
-apscheduler==3.11.3
+apscheduler==3.11.4
 
 # Monitoring and logging
 structlog==26.1.0
