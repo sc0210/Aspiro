@@ -133,6 +133,9 @@ def _parse_twse_row(row: List[str]) -> Optional[Dict[str, Any]]:
 # Yahoo, inside the 10 s a price lookup has.
 TWSE_LIVE_URL = "https://mis.twse.com.tw/stock/api/getStockInfo.jsp?json=1&delay=0&ex_ch="
 TWSE_LIVE_TIMEOUT_SECONDS = 3.0
+# Half of a day's scheduled runs hit such a stall (2026-12-30). Nobody waits on those,
+# so they ask again on a new connection before settling for Yahoo.
+TWSE_LIVE_JOB_ATTEMPTS = 3
 
 
 def resolve_symbol_market(symbol: str, candidate_markets) -> str:
@@ -359,8 +362,8 @@ class MarketDataService:
             import warnings
             import yfinance as yf
             import pandas as pd
-            # yfinance internals call deprecated pd.Timestamp.utcnow — suppress until yfinance fixes it
-            warnings.filterwarnings("ignore", message=".*utcnow.*", module="yfinance.*")
+            # yfinance turns its own deprecation warnings on when imported; they were half the log.
+            warnings.filterwarnings("ignore", module="yfinance.*")
 
             # Check in-memory cache first
             cache_key = (
@@ -768,7 +771,7 @@ class MarketDataService:
             await self.prefetch_twse_quotes([stock_no])
         return _sym_cache_get(f"twse_live:{stock_no}") or None
 
-    async def prefetch_twse_quotes(self, symbols: List[str]) -> None:
+    async def prefetch_twse_quotes(self, symbols: List[str], attempts: int = 1) -> None:
         """Quote many Taiwan codes in one exchange request, for a minute.
 
         A code without a trade is kept as 0, and so is every code when the page does
@@ -790,11 +793,16 @@ class MarketDataService:
                 with urllib.request.urlopen(req, timeout=TWSE_LIVE_TIMEOUT_SECONDS) as resp:
                     return {q.get("c"): q for q in json.load(resp).get("msgArray") or []}
 
-            try:
-                quotes = await asyncio.wait_for(asyncio.to_thread(_fetch), timeout=TWSE_LIVE_TIMEOUT_SECONDS)
-            except Exception as e:
-                logger.info(f"No live exchange quotes for {len(batch)} codes: {type(e).__name__}")
-                quotes = {}
+            quotes: Dict[str, Dict[str, Any]] = {}
+            for attempt in range(1, attempts + 1):
+                try:
+                    quotes = await asyncio.wait_for(asyncio.to_thread(_fetch), timeout=TWSE_LIVE_TIMEOUT_SECONDS)
+                    break
+                except Exception as e:
+                    logger.info(
+                        f"No live exchange quotes for {len(batch)} codes "
+                        f"(try {attempt} of {attempts}): {type(e).__name__}"
+                    )
             for code in batch:
                 quote = quotes.get(code, {})
                 # "z" is blank between trades; "trade" then still holds the last one.
@@ -821,8 +829,7 @@ class MarketDataService:
             import math
             import yfinance as yf
 
-            # yfinance internals call deprecated pd.Timestamp.utcnow — suppress
-            warnings.filterwarnings("ignore", message=".*utcnow.*", module="yfinance.*")
+            warnings.filterwarnings("ignore", module="yfinance.*")
 
             cache_key = f"yahoo_rt_price:{symbol}"
             cached = _sym_cache_get(cache_key)
