@@ -66,8 +66,18 @@ describe('dashboardService routes', () => {
 });
 
 describe('reportsService', () => {
+  it('getSpendingReport asks for the light report', async () => {
+    const envelope = ok({ any: 1 });
+    api.get.mockResolvedValue(envelope);
+
+    await expect(reportsService.getSpendingReport({ dateFrom: '2026-01-01', dateTo: '2026-01-31' })).resolves.toBe(envelope);
+    expect(api.get).toHaveBeenLastCalledWith('/reports/spending?date_from=2026-01-01&date_to=2026-01-31&detailed=false');
+
+    await reportsService.getSpendingReport({});
+    expect(api.get).toHaveBeenLastCalledWith('/reports/spending?detailed=false');
+  });
+
   it.each([
-    ['getSpendingReport', (f: object) => reportsService.getSpendingReport(f), '/reports/spending'],
     ['getMonthlyTrends', (f: object) => reportsService.getMonthlyTrends(f), '/reports/monthly-trends'],
     ['getGoalsReport', (f: object) => reportsService.getGoalsReport(f), '/reports/goals'],
   ] as const)('%s sends the range as snake_case and returns the envelope', async (_name, call, path) => {
