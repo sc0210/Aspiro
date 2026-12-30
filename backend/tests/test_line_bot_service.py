@@ -817,7 +817,7 @@ class TestHandleSettleCommand:
                 link.line_user_id, MOCK_LINE_GROUP_ID, MOCK_REPLY_TOKEN,
             )
             mock_reply.assert_awaited_once()
-            assert "No outstanding" in mock_reply.call_args[0][1]
+            assert "You don't owe" in mock_reply.call_args[0][1]
 
     @pytest.mark.asyncio
     async def test_settles_splits(self, async_session, two_member_group, link, link2):
@@ -1287,6 +1287,75 @@ class TestWebSettle:
         with pytest.raises(HTTPException) as exc:
             await svc.web_settle(async_session, uuid.uuid4(), user.id, body)
         assert exc.value.status_code == 404
+
+
+class TestSettleMutualDebts:
+    """The balance shown is net of both directions, so settling it clears both."""
+
+    @pytest_asyncio.fixture
+    async def mutual(self, async_session, two_member_group, link, link2):
+        # link paid 200 (link2 owes 100); link2 paid 120 (link owes 60): link2 owes 40 net.
+        await _seed_expense(async_session, two_member_group, link, link2, amount="200", desc="a")
+        await svc.web_add_expense(
+            async_session, two_member_group.id, link2.user_id,
+            ExpenseCreateRequest(amount=Decimal("120"), description="b"),
+        )
+        return two_member_group
+
+    @staticmethod
+    async def _balances(db, group):
+        result = await svc.compute_balances(db, group.id)
+        return [(b.owed_by, b.owed_to, b.amount) for b in result.balances]
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("amount", [None, Decimal("40"), Decimal("1000")])
+    async def test_paying_the_shown_balance_leaves_nothing_owed(
+        self, async_session, mutual, link, link2, amount
+    ):
+        assert await self._balances(async_session, mutual) == [
+            (link2.user_id, link.user_id, Decimal("40"))
+        ]
+        body = SettleRequest(owed_by=link2.user_id, owed_to=link.user_id, amount=amount)
+        result = await svc.web_settle(async_session, mutual.id, link2.user_id, body)
+
+        assert result.amount_settled == Decimal("40")
+        assert await self._balances(async_session, mutual) == []
+
+    @pytest.mark.asyncio
+    async def test_chat_settle_reports_the_net_amount(self, async_session, mutual, link, link2):
+        with patch("app.modules.line_bot.service._reply_flex", new_callable=AsyncMock) as reply:
+            await svc.handle_settle_command(
+                async_session, f"/settle @{link.display_name}",
+                link2.line_user_id, MOCK_LINE_GROUP_ID, MOCK_REPLY_TOKEN,
+            )
+        assert reply.call_args[0][1] == f"Settled TWD 40 with @{link.display_name}"
+        assert await self._balances(async_session, mutual) == []
+
+    @pytest.mark.asyncio
+    async def test_the_member_owed_on_balance_has_nothing_to_settle(
+        self, async_session, mutual, link, link2
+    ):
+        before = await self._balances(async_session, mutual)
+        with patch("app.modules.line_bot.service._reply", new_callable=AsyncMock) as reply:
+            await svc.handle_settle_command(
+                async_session, f"/settle @{link2.display_name}",
+                link.line_user_id, MOCK_LINE_GROUP_ID, MOCK_REPLY_TOKEN,
+            )
+        assert "You don't owe" in reply.call_args[0][1]
+        assert await self._balances(async_session, mutual) == before
+
+    @pytest.mark.asyncio
+    async def test_a_partial_amount_still_settles_only_what_fits(
+        self, async_session, mutual, link, link2
+    ):
+        await _seed_expense(async_session, mutual, link, link2, amount="20", desc="c")
+        body = SettleRequest(owed_by=link2.user_id, owed_to=link.user_id, amount=Decimal("10"))
+        result = await svc.web_settle(async_session, mutual.id, link2.user_id, body)
+
+        assert result.amount_settled == Decimal("10")
+        assert await self._balances(async_session, mutual) == [
+            (link2.user_id, link.user_id, Decimal("40"))
+        ]
 
 
 class TestChatSettleSelfGuard:

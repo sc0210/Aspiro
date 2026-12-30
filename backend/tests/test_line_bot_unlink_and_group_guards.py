@@ -122,7 +122,7 @@ class TestSettle:
 
         sent.clear()
         await svc.handle_settle_command(async_session, "/settle @Bob", "Ualice", G, RT)
-        assert sent[0][0] == "No outstanding balance with @Bob."
+        assert sent[0][0] == "You don't owe @Bob anything in this group."
 
     @pytest.mark.parametrize(
         "text,line_user,group_id,expected",
