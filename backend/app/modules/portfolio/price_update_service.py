@@ -621,7 +621,6 @@ class PriceUpdateService:
             "portfolios_synced": 0, "portfolios_failed": 0,
         }
         priced_users: set = set()
-        now = datetime.now(ZoneInfo("UTC"))
 
         logger.info(f"Symbol-batch price update: {len(symbol_market_pairs)} unique symbols across all users")
 
@@ -688,6 +687,8 @@ class PriceUpdateService:
         # because on a cache miss it is a second round-trip of its own.
         quotes: Dict[str, Any] = {}
         if to_fetch:
+            # Hold no connection through the network wait.
+            await self.session.commit()
             await self.market_data_service.prefetch_twse_quotes(
                 [s for s, m in to_fetch if m == "TW"], attempts=TWSE_LIVE_JOB_ATTEMPTS)
             _sem = asyncio.Semaphore(self.SYMBOL_FETCH_CONCURRENCY)
@@ -722,6 +723,10 @@ class PriceUpdateService:
                 f"Prefetched {len(quotes)} quotes concurrently for "
                 f"{len(to_fetch)} symbol(s) needing update"
             )
+
+        # Stamped once the quotes are in: stamped before a slow fetch, they lost to an
+        # older price someone's refresh stored meanwhile.
+        now = datetime.now(ZoneInfo("UTC"))
 
         # 4. Apply the prefetched quotes: sorted, one commit per symbol. Sorted
         # so every run takes row locks in the same order; committed per symbol so

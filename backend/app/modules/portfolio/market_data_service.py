@@ -363,7 +363,7 @@ class MarketDataService:
             import yfinance as yf
             import pandas as pd
             # yfinance turns its own deprecation warnings on when imported; they were half the log.
-            warnings.filterwarnings("ignore", module="yfinance.*")
+            warnings.filterwarnings("ignore", category=DeprecationWarning, module="yfinance.*")
 
             # Check in-memory cache first
             cache_key = (
@@ -795,14 +795,18 @@ class MarketDataService:
 
             quotes: Dict[str, Dict[str, Any]] = {}
             for attempt in range(1, attempts + 1):
+                if attempt > 1:
+                    await asyncio.sleep(TWSE_REQUEST_INTERVAL_SECONDS)
+                problem = "empty answer"
                 try:
                     quotes = await asyncio.wait_for(asyncio.to_thread(_fetch), timeout=TWSE_LIVE_TIMEOUT_SECONDS)
-                    break
                 except Exception as e:
-                    logger.info(
-                        f"No live exchange quotes for {len(batch)} codes "
-                        f"(try {attempt} of {attempts}): {type(e).__name__}"
-                    )
+                    problem = type(e).__name__
+                if quotes:
+                    break
+                logger.info(
+                    f"No live exchange quotes for {len(batch)} codes (try {attempt} of {attempts}): {problem}"
+                )
             for code in batch:
                 quote = quotes.get(code, {})
                 # "z" is blank between trades; "trade" then still holds the last one.
@@ -829,7 +833,7 @@ class MarketDataService:
             import math
             import yfinance as yf
 
-            warnings.filterwarnings("ignore", module="yfinance.*")
+            warnings.filterwarnings("ignore", category=DeprecationWarning, module="yfinance.*")
 
             cache_key = f"yahoo_rt_price:{symbol}"
             cached = _sym_cache_get(cache_key)
