@@ -4,6 +4,7 @@ import {
     businessToday,
     filterTrendByPreset,
     presetStartDay,
+    returnSinceStart,
     shiftDays,
     shiftYears,
 } from '@/lib/portfolio/trendRange';
@@ -172,5 +173,37 @@ describe('bestAndWorstDay', () => {
         expect(bestAndWorstDay([pt('2026-01-02', 0), pt('2026-01-05', 50), pt('2026-01-06', 0)]))
             .toEqual({ best: pt('2026-01-05', 50), worst: null });
         expect(bestAndWorstDay([])).toEqual({ best: null, worst: null });
+    });
+});
+
+describe('returnSinceStart', () => {
+    const daily = [
+        { date: '2026-01-01', return: 0.5 },
+        { date: '2026-01-02', return: 0.5 },
+        { date: '2026-01-03', return: 0.1 },
+        { date: '2026-01-05', return: 0.1 },
+        { date: '2026-01-06', return: -0.5 },
+    ];
+
+    const point = (date: string, value = 100, change = 0, provisional = false) => ({ date, value, change, provisional });
+
+    it('starts at 0 and compounds, folding the weekend into Monday', () => {
+        const got = returnSinceStart(daily, ['2026-01-02', '2026-01-05', '2026-01-06'].map((d) => point(d)));
+        expect(got.get('2026-01-02')).toBe(0);
+        expect(got.get('2026-01-05')).toBeCloseTo(21, 6);
+        expect(got.get('2026-01-06')).toBeCloseTo(-39.5, 6);
+    });
+
+    it('takes a live-priced day, and one newer than the returns, from the point itself', () => {
+        const got = returnSinceStart(daily, [
+            point('2026-01-05'), point('2026-01-06', 102, 2, true), point('2026-01-07', 153, 51),
+        ]);
+        expect(got.get('2026-01-06')).toBeCloseTo(2, 6);
+        expect(got.get('2026-01-07')).toBeCloseTo(53, 6);
+    });
+
+    it('has nothing to say without daily returns or points', () => {
+        expect(returnSinceStart([], [point('2026-01-02')]).size).toBe(0);
+        expect(returnSinceStart(daily, []).size).toBe(0);
     });
 });

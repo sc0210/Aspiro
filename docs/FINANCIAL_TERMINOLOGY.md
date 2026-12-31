@@ -244,6 +244,7 @@ All of these measure the **Portfolio wallet only**, in **TWD**, with your own de
 - **Units held** on each day come from lots plus ledger sells (see "Data rules").
 - **Missing data:** missing closes carry forward. Before a symbol's first close, its trade price stands in. Every stand-in is counted in `data_quality`.
 - **Annualised** only with at least 365 days invested (`twr.py`); a few months are never annualised.
+- **Beside a benchmark** (/portfolio/trend) the portfolio line compounds these daily returns from the period's first day. The page's Period Return is a Simple Dietz figure, which does depend on when money went in, so the two differ.
 - **Where:** `backend/app/modules/portfolio/twr.py` (pure, hand-tested); `PerformanceTracker.calculate_time_weighted_return`; `GET /portfolio/performance/time-weighted-return`.
 
 ### Annual return (stats strip, formerly "CAGR")

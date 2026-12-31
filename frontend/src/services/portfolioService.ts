@@ -71,6 +71,8 @@ export interface TimeWeightedReturn {
   startDate: string | null;
   /** 0–1: how much of the valuation rested on real stored closes. */
   realPriceShare: number | null;
+  /** Each day's return as a fraction, deposits taken out, in date order. */
+  dailyReturns: Array<{ date: string; return: number }>;
 }
 
 class PortfolioService {
@@ -476,6 +478,7 @@ class PortfolioService {
         totalReturnPct: num(raw.total_return_percentage ?? raw.totalReturnPercentage),
         startDate: (raw.start_date ?? raw.startDate ?? null) as string | null,
         realPriceShare: num(quality?.real_price_share ?? quality?.realPriceShare),
+        dailyReturns: (raw.period_returns ?? raw.periodReturns ?? []) as TimeWeightedReturn['dailyReturns'],
       };
     } catch (error) {
       log.apiError('GET', '/portfolio/performance/time-weighted-return', error);
@@ -1060,6 +1063,7 @@ class PortfolioService {
           // Normalize data to ensure correct numeric types
           const normalizedData = dailyData.map((item: Record<string, unknown>) => ({
             date: item.date as string,
+            provisional: item.provisional === true,
             value: Number(item.value) || 0,
             costBasis: item.costBasis != null ? Number(item.costBasis) : undefined,
             change: Number(item.change) || 0,

@@ -146,3 +146,31 @@ export function bestAndWorstDay<T extends { date: string; change: number; provis
     }
     return { best, worst };
 }
+
+/**
+ * Return % since the first point at each of them, compounded from the backend's
+ * daily time-weighted returns (deposits taken out). Days between two plotted
+ * ones, weekends included, count toward the later one. Those returns read stored
+ * closes only, so a day still priced from a live quote, or newer than the last of
+ * them, uses the point's own `change`, which also leaves out the day's buys.
+ * Empty when there are no daily returns. Both inputs are in date order.
+ */
+export function returnSinceStart(
+    daily: Array<{ date: string; return: number }>,
+    points: Array<{ date: string; value: number; change: number; provisional?: boolean }>,
+): Map<string, number> {
+    const out = new Map<string, number>();
+    if (daily.length === 0) return out;
+    const lastDaily = daily[daily.length - 1].date;
+    let growth = 1;
+    let i = 0;
+    points.forEach((p, n) => {
+        let step = 1;
+        while (i < daily.length && daily[i].date <= p.date) step *= 1 + Number(daily[i++].return);
+        const prev = n > 0 ? Number(points[n - 1].value) : 0;
+        if ((p.provisional || p.date > lastDaily) && prev > 0) step = 1 + Number(p.change) / prev;
+        if (n > 0) growth *= step;
+        out.set(p.date, (growth - 1) * 100);
+    });
+    return out;
+}

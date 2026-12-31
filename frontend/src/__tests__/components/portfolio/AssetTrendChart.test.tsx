@@ -551,3 +551,33 @@ describe('AssetTrendChart — zh-TW', () => {
         }
     });
 });
+
+// ─── against a benchmark ─────────────────────────────────────────────────────
+
+describe('AssetTrendChart — the portfolio line beside a benchmark', () => {
+    // The portfolio doubles on day 2, all of it new money. The buy marker sits on the line.
+    const DOUBLED = [
+        makePoint('2026-04-01', 1_000_000, { costBasis: 1_000_000 }),
+        makePoint('2026-04-02', 2_020_000, { costBasis: 2_000_000, capitalAdded: 1_000_000, change: 20_000 }),
+    ];
+    const benchmark = {
+        symbol: 'SPY', name: 'SPY', color: '#000',
+        points: [{ date: '2026-04-01', close: 100, returnPct: 0 }, { date: '2026-04-02', close: 101, returnPct: 1 }],
+    };
+    const lineAtBuy = () => Number(screen.getByTestId('reference-dot').getAttribute('data-y'));
+
+    it('does not count money added as return', () => {
+        renderChart({ data: DOUBLED, benchmark });
+        expect(lineAtBuy()).toBeCloseTo(2, 6);
+    });
+
+    it('draws the time-weighted return it is given', () => {
+        renderChart({ data: DOUBLED, benchmark, returnByDay: new Map([['2026-04-01', 0], ['2026-04-02', 1.5]]) });
+        expect(lineAtBuy()).toBe(1.5);
+    });
+
+    it('draws nothing for a day without one', () => {
+        renderChart({ data: DOUBLED, benchmark, returnByDay: new Map() });
+        expect(screen.queryByTestId('reference-dot')).not.toBeInTheDocument();
+    });
+});
