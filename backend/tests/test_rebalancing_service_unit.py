@@ -93,7 +93,22 @@ class TestCategorise:
         assert s._get_fee_rate("etf") == s.TW_STOCK_FEE_RATE
         assert s._get_fee_rate("stock") == s.TW_STOCK_FEE_RATE
         assert s._get_fee_rate("crypto") == s.CRYPTO_FEE_RATE
+        assert s._get_fee_rate("cryptocurrency") == s.CRYPTO_FEE_RATE
         assert s._get_fee_rate("cash") == D("0")
+
+    @pytest.mark.parametrize("symbol,type_,rate", [
+        ("2330", "stock", "0.003"),
+        ("0050", "etf", "0.001"),
+        ("0050", "stock", "0.001"),  # an ETF code, whatever the holding was typed as
+        ("00631L", "etf", "0.001"),
+        ("00679B", "etf", "0"),  # bond ETFs are exempt
+        ("00980D", "etf", "0"),
+        ("VT", "etf", "0"),
+        ("AAPL", "stock", "0"),
+        ("BTC-USD", "crypto", "0"),
+    ])
+    def test_sell_tax_rates(self, symbol, type_, rate):
+        assert self.svc._sell_tax_rate(symbol, type_) == D(rate)
 
 
 class TestTargets:
@@ -222,10 +237,22 @@ class TestPlan:
         (sell,) = [t for t in plan.transactions if t.action == ActionType.SELL]
         (buy,) = [t for t in plan.transactions if t.action == ActionType.BUY]
         assert sell.asset_symbol == "0050" and sell.amount == D("300.00") and sell.quantity == D("3")
-        assert sell.estimated_fees == D("0.43")  # 300 * 0.1425%
+        assert sell.estimated_fees == D("0.73")  # 300 * (0.1425% fee + 0.1% tax)
+        assert buy.estimated_fees == D("0.43")  # no tax on a buy
         assert buy.asset_symbol == "VT" and buy.quantity == D("9") and buy.price == D("33")  # 300 / 33, whole shares
         assert sell.priority == 1 and buy.priority == 2
-        assert plan.available_funds == D("299.57")
+        assert plan.available_funds == D("299.27")
+
+    async def test_old_format_targets_take_the_type_of_what_is_held(self):
+        # Saved as a bare number: no type of its own.
+        pf = portfolio({"target_allocations": {"2330": 0.2, "BTC-USD": 0.8, "CASH-TWD": 0.0}})
+        holdings = [holding("2330", D("700"), price=D("100")), holding("CASH-TWD", D("100"), "cash"),
+                    holding("BTC-USD", D("200"), "cryptocurrency", price=D("3000"))]
+        plan = await make_service(holdings, pf).calculate_rebalancing_plan(USER)
+        by = {t.asset_symbol: t for t in plan.transactions}
+        assert set(by) == {"2330", "BTC-USD"}  # cash is not something to sell
+        assert by["2330"].estimated_fees == D("2.21")  # 500 * (0.1425% + 0.3%)
+        assert by["BTC-USD"].quantity == D("0.2") and by["BTC-USD"].estimated_fees == D("0.60")
 
     async def test_a_cash_target_is_never_bought(self):
         pf = portfolio({"target_allocations": {
