@@ -476,7 +476,7 @@ async def test_parse_csv_non_numeric_price_is_error():
 
 
 @pytest.mark.asyncio
-async def test_parse_csv_invalid_date_reported_but_row_kept():
+async def test_parse_csv_invalid_date_refuses_the_row():
     from app.modules.portfolio.services import parse_import_file
 
     result = await parse_import_file(
@@ -484,10 +484,8 @@ async def test_parse_csv_invalid_date_reported_but_row_kept():
         "import.csv",
     )
 
-    # Invalid date is flagged as an error but the (otherwise valid) row is still parsed
     assert any("Invalid date" in e for e in result["errors"])
-    assert len(result["holdings"]) == 1
-    assert result["holdings"][0]["purchaseDate"] is None
+    assert result["holdings"] == []
 
 
 @pytest.mark.asyncio

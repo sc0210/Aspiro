@@ -772,7 +772,8 @@
     "importButton_one": "匯入 {{count}} 筆批次",
     "importButton_other": "匯入 {{count}} 筆批次",
     "cancel": "取消",
-    "rowError": "第 {{row}} 列（{{symbol}}）：{{message}}",
+    "rowError": "{{symbol}}（{{date}}）：{{message}}",
+    "rowUnconfirmed": "{{symbol}}（{{date}}）：伺服器沒有確認結果，可能已經存入。請先確認持股，再決定要不要重新加入。",
     "toast": {
       "exported": "持股已匯出為 XLSX",
       "exportFailed": "匯出失敗：{{message}}",

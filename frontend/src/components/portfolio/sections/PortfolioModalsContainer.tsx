@@ -51,6 +51,7 @@ export function PortfolioModalsContainer({
             modals.closeModal('importExport');
             onRefreshPortfolio();
           }}
+          onPartialImport={onRefreshPortfolio}
         />
       )}
 

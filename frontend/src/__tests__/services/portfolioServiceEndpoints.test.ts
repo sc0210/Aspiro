@@ -39,6 +39,21 @@ beforeEach(() => {
   mockGetSession.mockResolvedValue(null);
 });
 
+describe('addHolding for a signed-in user', () => {
+  const holding = { symbol: 'VT', name: 'VT', type: 'etf', quantity: 1, averageCost: 100, currency: 'USD', exchange: 'US' };
+
+  it.each([
+    ['a refusal', Object.assign(new Error('bad date'), { status: 422 }), false],
+    ['a server error', Object.assign(new Error('oops'), { status: 502 }), true],
+    ['a timeout', new Error('Request timeout: /portfolio/holdings'), true],
+  ])('%s is reported, and says whether it may have been saved', async (_name, error, unconfirmed) => {
+    mockGetSession.mockResolvedValue({ accessToken: 'tok' });
+    api.post.mockRejectedValue(error);
+    const result = await portfolioService.addHolding(holding as never);
+    expect(result).toMatchObject({ success: false, message: error.message, unconfirmed });
+  });
+});
+
 describe('updateHolding', () => {
   it('sends snake_case keys, drops undefined fields, and normalises the reply', async () => {
     api.put.mockResolvedValue({

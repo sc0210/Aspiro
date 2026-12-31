@@ -131,6 +131,15 @@ describe('usePortfolioData', () => {
     expect(result.current.hasError).toBe(true);
   });
 
+  it('a failed refresh keeps the portfolio already on screen', () => {
+    useQuery
+      .mockReturnValueOnce({ data: { holdings: [] }, isLoading: false, error: new Error('offline'), refetch: jest.fn() }) // 1. portfolio
+      .mockReturnValue({ data: null, isLoading: false, error: null, refetch: jest.fn() });
+
+    const { result } = renderHook(() => usePortfolioData(defaultFilters));
+    expect(result.current.hasError).toBe(false);
+  });
+
   it('isLoading is true when portfolio query is loading', () => {
     useQuery
       .mockReturnValueOnce({ data: null, isLoading: true, error: null, refetch: jest.fn() }) // 1. portfolio loading

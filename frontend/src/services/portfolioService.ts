@@ -227,7 +227,7 @@ class PortfolioService {
     }
   }
 
-  async addHolding(holdingData: CreateHoldingRequest | HoldingInput, options?: { aggregate?: boolean }): Promise<ApiResponse<PortfolioHolding>> {
+  async addHolding(holdingData: CreateHoldingRequest | HoldingInput, options?: { aggregate?: boolean }): Promise<ApiResponse<PortfolioHolding> & { unconfirmed?: boolean }> {
     // Determine market from exchange if not provided
     const market = ('market' in holdingData) ? holdingData.market : this.getMarketFromExchange(holdingData.exchange);
 
@@ -300,7 +300,11 @@ class PortfolioService {
       if ((session as unknown as Record<string, unknown>)?.accessToken) {
         const message = (error as Error).message || 'Failed to add holding';
         log.error('Authenticated add_holding failed', { message }, 'PortfolioService');
-        return { success: false, message, data: null as unknown as PortfolioHolding };
+        // Only a 4xx says it was not saved; a timeout or a dropped connection may
+        // come after the server committed it.
+        const status = (error as { status?: number }).status;
+        const unconfirmed = !status || status >= 500;
+        return { success: false, message, data: null as unknown as PortfolioHolding, unconfirmed };
       }
 
       // Demo mode fallback - create mock holding

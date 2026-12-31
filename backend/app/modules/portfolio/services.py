@@ -1733,7 +1733,9 @@ async def parse_import_file(content: bytes, filename: str) -> dict:
                 if date_raw:
                     purchase_date = _parse_date(date_raw)
                     if purchase_date is None:
+                        # Undated means bought today, so a date we cannot read refuses the row.
                         errors.append(f"Row {idx}: Invalid date '{date_raw}' (expected YYYY/MM/DD or YYYY-MM-DD)")
+                        continue
 
                 exchange = "TWSE" if currency.upper() == "TWD" else "US"
 
@@ -1796,7 +1798,9 @@ async def parse_import_file(content: bytes, filename: str) -> dict:
                 if date_raw:
                     purchase_date = _parse_date(date_raw)
                     if purchase_date is None:
+                        # Undated means bought today, so a date we cannot read refuses the row.
                         errors.append(f"Row {idx}: Invalid date '{date_raw}' (expected YYYY/MM/DD or YYYY-MM-DD)")
+                        continue
 
                 holdings.append({
                     "symbol": canonical_symbol(symbol),
@@ -1824,6 +1828,10 @@ async def parse_import_file(content: bytes, filename: str) -> dict:
             return ""
         if isinstance(value, float) and value.is_integer():
             return str(int(value))
+        if isinstance(value, datetime):
+            # Excel turns a typed date into a date cell. As "2025-01-03 00:00:00" it
+            # was refused, and the lot went in undated: bought today.
+            return value.date().isoformat()
         return str(value)
 
     def _run_xlsx() -> dict:

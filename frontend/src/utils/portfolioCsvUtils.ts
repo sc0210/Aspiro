@@ -15,6 +15,8 @@ interface ParsedCsvRow {
   averageCost: number;
   purchaseDate?: string;
   transactionType?: string;
+  /** Row in the file (the header is 1): skipped sell rows shift the list's own index. */
+  rowNumber?: number;
 }
 
 export interface ValidatedHolding extends ParsedCsvRow {
@@ -23,8 +25,13 @@ export interface ValidatedHolding extends ParsedCsvRow {
   exchange: string;
 }
 
-/** Normalise YYYY/MM/DD → YYYY-MM-DD (ISO). Already ISO strings pass through unchanged. */
+/**
+ * Normalise YYYY/MM/DD → YYYY-MM-DD (ISO). Already ISO strings pass through unchanged.
+ * Excel re-saves a CSV date as 2025/1/3, and the server refuses a month or day of one digit.
+ */
 export function normalizeDate(value: string): string {
+  const day = /^(\d{4})[/-](\d{1,2})[/-](\d{1,2})$/.exec(value);
+  if (day) return `${day[1]}-${day[2].padStart(2, '0')}-${day[3].padStart(2, '0')}`;
   return value.replace(/\//g, '-');
 }
 
@@ -44,7 +51,7 @@ export function parsePortfolioCSV(text: string): ParsedCsvRow[] {
 
   for (let i = 1; i < lines.length; i++) {
     const values = lines[i];
-    const row: Partial<ParsedCsvRow> & { transactionType?: string } = {};
+    const row: Partial<ParsedCsvRow> & { transactionType?: string } = { rowNumber: i + 1 };
 
     headers.forEach((header, idx) => {
       const value = values[idx] ?? '';
@@ -85,7 +92,7 @@ export function parsePortfolioCSV(text: string): ParsedCsvRow[] {
           case 'currency':     row.currency = value.toUpperCase(); break;
           case 'exchange':     row.exchange = value; break;
           case 'purchase date':
-          case 'purchasedate': row.purchaseDate = value || undefined; break;
+          case 'purchasedate': row.purchaseDate = normalizeDate(value) || undefined; break;
         }
       }
     });
@@ -118,7 +125,7 @@ export function validatePortfolioImportData(
   const errors: string[] = [];
 
   data.forEach((row, index) => {
-    const rowNum = index + 2; // +2: row 1 is header
+    const rowNum = row.rowNumber ?? index + 2; // +2: row 1 is header
 
     if (!row.symbol) {
       errors.push(`Row ${rowNum}: StockID / Symbol is required`);
@@ -147,8 +154,10 @@ export function validatePortfolioImportData(
       return;
     }
     if (row.purchaseDate) {
-      const d = new Date(row.purchaseDate);
-      if (isNaN(d.getTime())) {
+      const day = row.purchaseDate.slice(0, 10);
+      const d = new Date(day);
+      // new Date also reads 1-3-2025, and 2025-02-31 as 3 March; the server refuses both.
+      if (isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== day) {
         errors.push(`Row ${rowNum}: Invalid date format. Use YYYY/MM/DD or YYYY-MM-DD`);
         return;
       }

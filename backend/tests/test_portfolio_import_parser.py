@@ -1,6 +1,7 @@
 """parse_import_file: both CSV layouts, XLSX, and every row-level rejection."""
 
 import io
+from datetime import datetime
 
 import pytest
 from openpyxl import Workbook
@@ -52,9 +53,10 @@ class TestTradeLog:
         r = await parse(TRADE_HEADER + "2026/03/05,buy,50,TWD,1,1,\n")
         assert r["holdings"] == [] and "leading zeros" in r["errors"][0]
 
-    async def test_bad_date_is_reported_but_row_is_kept(self):
+    async def test_bad_date_refuses_the_row(self):
+        # Kept without a date it was imported as bought today.
         r = await parse(TRADE_HEADER + "03/05/2026,buy,0050,TWD,1,1,\n")
-        assert r["holdings"][0]["purchaseDate"] is None
+        assert r["holdings"] == []
         assert "Invalid date '03/05/2026'" in r["errors"][0]
 
     async def test_row_numbers_follow_the_sheet(self):
@@ -89,7 +91,7 @@ class TestLegacy:
 
     async def test_sell_skipped_stripped_code_and_bad_date(self):
         r = await parse(LEGACY_HEADER + "A,n,sell,1,1,TWD,,\n50,n,stock,1,1,TWD,,\nB,n,stock,1,1,TWD,,nope\n")
-        assert [h["symbol"] for h in r["holdings"]] == ["B"]
+        assert r["holdings"] == []
         assert len(r["errors"]) == 2
 
 
@@ -122,6 +124,18 @@ class TestFileHandling:
         r = await parse_import_file(buf.getvalue(), "a.xlsx")
         assert r["holdings"][0]["quantity"] == 10.0
         assert len(r["holdings"]) == 1 and "leading zeros" in r["errors"][0]
+
+    async def test_xlsx_date_cell_keeps_its_day(self):
+        # What Excel stores for a date typed into a row the template left blank.
+        wb = Workbook()
+        ws = wb.active
+        ws.append(TRADE_HEADER.strip().split(","))
+        ws.append([datetime(2025, 1, 3), "買入", "0050", "TWD", 10, 100, None])
+        buf = io.BytesIO()
+        wb.save(buf)
+        r = await parse_import_file(buf.getvalue(), "a.xlsx")
+        assert r["errors"] == []
+        assert r["holdings"][0]["purchaseDate"] == "2025-01-03"
 
     async def test_empty_xlsx(self):
         buf = io.BytesIO()
