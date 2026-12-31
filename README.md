@@ -30,7 +30,7 @@ recording expenses and splitting group bills from chat.
 | **Money with friends** | Shared goals, split bills and settle-up, peer loans; bills can also be split and settled from a LINE group |
 | **Loans** | Balances that follow every repayment, interest-only payments included |
 | **Planning** | Buy-vs-rent housing simulator and a borrow-to-invest lifecycle tracker |
-| **Month in Review** | Each month as a story: what you kept, cash flow against last month, what moved |
+| **Review** | Each month or year as a story: what you kept, where it went, why net worth changed |
 | **Made for the region** | TWD first, Taiwan brokerage fees and market data, English and 繁體中文 |
 
 Money lives in three wallets, so nothing is counted twice: **Life** (day-to-day cash),

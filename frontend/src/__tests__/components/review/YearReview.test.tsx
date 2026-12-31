@@ -13,6 +13,9 @@ const mockReplace = jest.fn();
 const mockMode = { isAuthenticated: true, isDemo: false, isLoading: false };
 jest.mock('@/hooks/useAppMode', () => ({ useAppMode: () => mockMode }));
 jest.mock('next/navigation', () => ({ useRouter: () => ({ replace: mockReplace }) }));
+const mockPerformance = jest.fn();
+jest.mock('@/hooks/useYearPerformance', () => ({ useYearPerformance: () => mockPerformance() }));
+jest.mock('@/hooks/useAccessTier', () => ({ useAccessTier: () => ({ isPremium: true }) }));
 jest.mock('@/contexts/PrivacyContext', () => ({ usePrivacy: () => ({ isValueVisible: true, maskValue: (v: string) => v }) }));
 jest.mock('@/components/layout/DashboardLayout', () => ({ DashboardLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }));
 jest.mock('@/components/layout/PageHeader', () => ({ PageHeader: () => null }));
@@ -29,13 +32,17 @@ const report: YearReport = {
     spending: { 'group:food': [...Array(11).fill(1_000), 13_000], 'group:housing': Array(12).fill(2_000) },
     income: { Salary: Array(12).fill(5_000), Gift: [...Array(11).fill(0), 700_000] },
     large: [{ date: '2026-12-05', description: 'Oven', category: 'Shopping', amount: 12_000 }],
+    openingIncome: {}, principal: 6_000, entries: 1_234, days: 300,
 };
 const show = (over: Record<string, unknown> = {}, isMobile = false) => {
     mockYear.mockReturnValue({ report, previous: null, isLoading: false, isError: false, moves: {}, balances: { isLoading: false, isError: false }, ...over });
     return render(<I18nextProvider i18n={i18n}><YearReview viewSwitch={null} isMobile={isMobile} /></I18nextProvider>);
 };
 
-beforeEach(() => jest.useFakeTimers({ now: new Date(YEAR, 11, 31, 12) }));
+beforeEach(() => {
+    jest.useFakeTimers({ now: new Date(YEAR, 11, 31, 12) });
+    mockPerformance.mockReturnValue({ own: null, market: null, benchmarks: [], isLoading: false });
+});
 afterEach(() => jest.useRealTimers());
 
 it('totals the year and keeps a gift apart from what was earned', () => {
@@ -45,7 +52,7 @@ it('totals the year and keeps a gift apart from what was earned', () => {
     const kept = screen.getByRole('button', { name: /^Kept/ });
     expect(kept).toHaveTextContent('NT$12,000');
     fireEvent.click(kept);
-    expect(screen.getByText(/20% of what you earned/)).toHaveTextContent('NT$700,000 of other income');
+    expect(screen.getByText(/^20% of what you earned/)).toHaveTextContent('NT$700,000 of other income');
 });
 
 it('says what a month costs without the large expenses', () => {
@@ -96,4 +103,34 @@ it('sends a signed-out reader to sign in instead of calling the year empty', () 
     mockMode.isAuthenticated = true;
     expect(mockReplace).toHaveBeenCalledWith('/auth/signin');
     expect(screen.queryByText('Nothing recorded this year')).not.toBeInTheDocument();
+});
+
+it('says what the change in net worth is made of, and what the market did', () => {
+    mockPerformance.mockReturnValue({ own: { percent: 31.4 }, market: 50_000, benchmarks: [{ symbol: 'SPY', percent: 8 }], isLoading: false });
+    show({ moves: { netWorth: { open: 100_000, close: 870_000, change: 770_000 } } });
+    const bridge = screen.getByText('Why net worth changed').closest('div')!.parentElement!;
+    expect(within(bridge).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+        'Kept from earnings+NT$12,000', 'Other income (family, gifts)+NT$700,000', 'Loan principal paid off+NT$6,000',
+        'Market gains and losses+NT$50,000', 'Held for others, sales and the rest+NT$2,000',
+    ]);
+    expect(screen.getByText('+31.4%')).toBeInTheDocument();
+    expect(screen.getByText('+8.0%')).toBeInTheDocument();
+});
+
+it('does not explain a year the ledger began partway through', () => {
+    show({ report: { ...report, firstYear: YEAR, firstMonth: 9 }, moves: { netWorth: { open: 1, close: 2, change: 1 } } });
+    expect(screen.queryByText('Why net worth changed')).not.toBeInTheDocument();
+});
+
+it('waits for the market figure before splitting net worth', () => {
+    mockPerformance.mockReturnValue({ own: null, market: null, benchmarks: [], isLoading: true });
+    show({ moves: { netWorth: { open: 1, close: 2, change: 1 } } });
+    expect(screen.queryByText('Why net worth changed')).not.toBeInTheDocument();
+});
+
+it('reads earnings and savings under the monthly totals, and names what to work on', () => {
+    show();
+    expect(within(screen.getByRole('table')).getByRole('row', { name: /^Kept from earnings/ })).toHaveTextContent('12,000');
+    expect(screen.getByText(/You kept 20% of what you earned/)).toBeInTheDocument();
+    expect(screen.getByText(/1,234 entries on 300 days/)).toBeInTheDocument();
 });

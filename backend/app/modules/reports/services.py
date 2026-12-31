@@ -14,6 +14,7 @@ import calendar
 from collections import defaultdict
 
 from app.modules.transactions.models import (
+    loan_principal,
     Transaction,
     TransactionType,
 )
@@ -379,6 +380,19 @@ class ReportsService:
         large = sorted(
             (row for row in living if group_of(row.category) not in FIXED_GROUPS and twd(row) >= large_from > 0),
             key=twd, reverse=True)[:MAX_LARGE]
+
+        opening_income: Dict[str, float] = defaultdict(float)
+        for row in income:
+            if row.day == start:
+                opening_income[row.category or "Others"] += twd(row)
+        in_year = and_(*TransactionRepository.counted_conditions(user_uuid), Transaction.transaction_date.between(start, end))
+        entries, days = (await self.db.execute(
+            select(func.count(Transaction.id), func.count(func.distinct(Transaction.transaction_date))).where(in_year)
+        )).one()
+        payments = (await self.db.execute(select(Transaction).where(
+            in_year, Transaction.transaction_date > start,
+            Transaction.loan_id.isnot(None), Transaction.type == TransactionType.EXPENSE,
+        ))).scalars()
         return YearReport(
             year=year,
             elapsed=elapsed,
@@ -389,6 +403,10 @@ class ReportsService:
             income=by_month(income, lambda row: row.category or "Others"),
             large=[LargeExpense(date=row.day.isoformat(), description=row.description or "",
                                 category=row.category or "Others", amount=round(twd(row), 2)) for row in large],
+            opening_income=opening_income,
+            principal=float(sum((loan_principal(row) for row in payments), Decimal("0"))),
+            entries=entries,
+            days=days,
         )
 
     async def _get_monthly_trends(

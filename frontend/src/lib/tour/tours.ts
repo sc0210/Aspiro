@@ -26,7 +26,7 @@ export interface Tour {
 /** Steps about the app shell, shared by every tour that ends with them. */
 const SHELL: TourStep[] = [
   { target: 'nav', key: 'shell.nav', title: 'Getting around',
-    body: 'Your everyday pages are at the top: Transactions, Portfolio, Goals and Month in Review. Loans, shared savings and planning tools open from the headings below.' },
+    body: 'Your everyday pages are at the top: Transactions, Portfolio, Goals and Review. Loans, shared savings and planning tools open from the headings below.' },
   { target: 'nav-mobile', key: 'shell.navMobile', title: 'Getting around',
     body: 'The main pages are one tap away; More holds the rest.' },
   { target: 'search', key: 'shell.search', title: 'Search anything',
@@ -156,7 +156,7 @@ export const TOURS: Tour[] = [
     id: 'review',
     paths: ['/review'],
     steps: [
-      { key: 'review.intro', title: 'Month in Review',
+      { key: 'review.intro', title: 'Review',
         body: 'One month, read as a story: what came in, what went out, and what changed.' },
       { target: 'rev-month', key: 'review.month', title: 'Pick a month',
         body: 'Any month you have data for.' },

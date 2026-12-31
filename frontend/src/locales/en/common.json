@@ -563,7 +563,7 @@
         "title": "Portfolio Rebalancing"
       },
       "review": {
-        "title": "Month in Review",
+        "title": "Review",
         "description": "Each month read as a story: where the money went and came from, and how every wallet moved."
       },
       "savings": {
@@ -849,7 +849,7 @@
     "portfolio": "Portfolio",
     "profile": "Profile",
     "rebalancing": "Rebalancing",
-    "review": "Month in Review",
+    "review": "Review",
     "savings": "Savings Groups",
     "sections": {
       "loans_sharing": "Loans & Sharing",
@@ -1580,7 +1580,7 @@
         "goals": "Goals"
       }
     },
-    "pageTitle": "Month in Review",
+    "pageTitle": "Review",
     "pageSubtitle": "How the month went, and what changed since the one before.",
     "previousMonth": "Previous month",
     "nextMonth": "Next month",
@@ -1679,7 +1679,6 @@
       "year": "Year"
     },
     "year": {
-      "pageTitle": "Year in Review",
       "pageSubtitle": "How the year added up, month by month.",
       "label": "{{year}}",
       "previous": "Previous year",
@@ -1710,7 +1709,34 @@
       "emptyTitle": "Nothing recorded this year",
       "emptyBody": "No income or spending was logged in this year.",
       "errorTitle": "This year wouldn't load",
-      "errorBody": "Try again, or pick another year."
+      "errorBody": "Try again, or pick another year.",
+      "drift": "{{amount}} a month against the first half",
+      "bridge": {
+        "title": "Why net worth changed",
+        "summary": "{{open}} to {{close}}, {{change}}.",
+        "kept": "Kept from earnings",
+        "other": "Other income (family, gifts)",
+        "principal": "Loan principal paid off",
+        "market": "Market gains and losses",
+        "rest": "Held for others, sales and the rest",
+        "marketAndRest": "Market moves and the rest"
+      },
+      "performance": {
+        "title": "Investments against the market",
+        "hint": "Time-weighted: leaves out when and how much you added. Without dividends.",
+        "link": "See the trend"
+      },
+      "insight": {
+        "title": "What stands out, and what to work on",
+        "halves": "A month cost {{second}} in the second half, against {{first}} in the first.",
+        "movers": "The biggest changes a month: {{groups}}.",
+        "loans": "Loan payments took {{share}}% of what you earned in the last three months. Clearing one frees that cash every month.",
+        "saveMore": "You kept {{rate}}% of what you earned. Another {{monthly}} a month would make it 20%.",
+        "saved": "You kept {{rate}}% of what you earned.",
+        "overspent": "You spent {{amount}} more than you earned. A monthly budget is the place to start.",
+        "large": "Large one-off expenses came to {{amount}}, {{share}}% of the year. Setting aside {{monthly}} a month in a yearly budget would cover as much.",
+        "habit": "You recorded {{entries}} entries on {{days}} days. Every figure here rests on that."
+      }
     }
   },
   "analyticsConsent": {
@@ -1755,7 +1781,7 @@
     "shell": {
       "nav": {
         "title": "Getting around",
-        "body": "Your everyday pages are at the top: Transactions, Portfolio, Goals and Month in Review. Loans, shared savings and planning tools open from the headings below."
+        "body": "Your everyday pages are at the top: Transactions, Portfolio, Goals and Review. Loans, shared savings and planning tools open from the headings below."
       },
       "navMobile": {
         "title": "Getting around",
@@ -1920,7 +1946,7 @@
     },
     "review": {
       "intro": {
-        "title": "Month in Review",
+        "title": "Review",
         "body": "One month, read as a story: what came in, what went out, and what changed."
       },
       "month": {

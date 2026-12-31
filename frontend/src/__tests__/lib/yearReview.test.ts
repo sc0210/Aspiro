@@ -1,9 +1,13 @@
 import { demoYearReport } from '@/data/demoReview';
-import { defaultReviewYear, extremes, isWholeYear, monthlyAverage, running, yearFigures, yearPace } from '@/lib/review';
+import {
+    defaultReviewYear, extremes, groupShares, isWholeYear, marketGain, monthlyAverage, netWorthBridge, running, yearFigures, yearInsights, yearPace,
+    yearReturn,
+} from '@/lib/review';
 import type { YearReport } from '@/services/reportsService';
 
 const report = (over: Partial<YearReport> = {}): YearReport => ({
     year: 2026, elapsed: 4, finished: 3, firstMonth: 1, firstYear: 2025, large: [],
+    openingIncome: {}, principal: 0, entries: 0, days: 0,
     spending: { 'group:food': [10, 20, 30, 5], 'group:housing': [100, 100, 100, 100] },
     income: { Salary: [200, 200, 200, 0], Dividends: [0, 10, 0, 0], Gift: [0, 0, 9_000, 0] },
     ...over,
@@ -53,5 +57,55 @@ describe('a year of months', () => {
         const { spending, earned } = yearFigures(demo);
         expect(spending[5]).toBe(26_200);
         expect(earned[5]).toBe(78_000);
+    });
+});
+
+describe('why the year went as it did', () => {
+    const whole = (over: Partial<YearReport> = {}) => report({
+        elapsed: 12, finished: 12,
+        spending: { 'group:food': Array(12).fill(10), 'group:loan': [...Array(6).fill(0), ...Array(6).fill(50)] },
+        income: { Salary: Array(12).fill(100), Gift: [900, ...Array(11).fill(0)] },
+        ...over,
+    });
+
+    it('splits the change so that the lines add up to it, from the close of 1 January', () => {
+        const lines = netWorthBridge(whole({ openingIncome: { Gift: 900 }, principal: 240 }), 2_000, 500);
+        // The gift is the opening balance, booked on 1 January.
+        expect(lines).toEqual([
+            { key: 'kept', amount: 780 }, { key: 'principal', amount: 240 }, { key: 'market', amount: 500 }, { key: 'rest', amount: 480 },
+        ]);
+        expect(lines.reduce((sum, line) => sum + line.amount, 0)).toBe(2_000);
+        expect(netWorthBridge(whole(), 2_000, null).map((line) => line.key)).toEqual(['kept', 'other', 'rest']);
+    });
+
+    it('counts as market gain only what the money put in does not explain', () => {
+        const day = (date: string, value: number, cash_flow = 0) => ({ date, value, cash_flow });
+        expect(marketGain([day('2025-12-31', 90), day('2026-01-01', 100, 7), day('2026-05-01', 160, 50), day('2026-12-31', 175), day('2027-01-01', 999)], 2026)).toBe(25);
+        // First bought in May: it opens at nothing, and the buy is money put in.
+        expect(marketGain([day('2026-05-01', 50, 50), day('2026-12-31', 60)], 2026)).toBe(10);
+        expect(marketGain([], 2026)).toBeNull();
+    });
+
+    it('compounds the days of that year only', () => {
+        const got = yearReturn([{ date: '2025-12-31', return: 1 }, { date: '2026-01-02', return: 0.1 }, { date: '2026-12-31', return: 0.1 }], 2026);
+        expect(got?.from).toBe('2026-01-02');
+        expect(got?.percent).toBeCloseTo(21, 6);
+        expect(yearReturn([], 2026)).toBeNull();
+    });
+
+    it('shares the spending out, and compares halves only for a whole year', () => {
+        expect(groupShares(whole())[0]).toEqual({ group: 'group:loan', amount: 300, share: expect.closeTo(71.4, 1), drift: 50 });
+        expect(groupShares(report())[0].drift).toBeNull();
+    });
+
+    it('names what stands out', () => {
+        const kinds = (r: YearReport) => yearInsights(r).map((i) => i.kind);
+        const large = [{ date: '2026-03-01', description: '', category: 'Shopping', amount: 60 }];
+        expect(kinds(whole({ large, days: 200 }))).toEqual(['halves', 'loans', 'saved', 'large', 'habit']);
+        expect(yearInsights(whole())[0]).toMatchObject({ first: 10, second: 60, tone: 'warn', movers: [{ group: 'group:loan' }] });
+        const tight = yearInsights(whole({ spending: { 'group:food': Array(12).fill(90) } }));
+        expect(tight).toEqual([{ kind: 'saveMore', tone: 'info', rate: 10, monthly: 10 }]);
+        expect(kinds(whole({ spending: { 'group:food': Array(12).fill(120) } }))).toEqual(['overspent']);
+        expect(kinds(report({ elapsed: 1, finished: 0 }))).toEqual([]);
     });
 });

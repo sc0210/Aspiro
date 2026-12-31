@@ -40,8 +40,10 @@ export function groupRows(groupMonths: Record<string, number[]>, from: number, t
 }
 
 /** Groups down, months across. A month well above the group's average stands out. */
-export function GroupTable({ rows, heads, averaged: [from, to], money, withTotal = false }: {
+export function GroupTable({ rows, heads, averaged: [from, to], money, withTotal = false, below = [] }: {
   rows: GroupRow[]; heads: string[]; averaged: [number, number]; money: (v: number) => string; withTotal?: boolean;
+  /** Rows to read the total against. */
+  below?: { label: string; values: number[] }[];
 }) {
   const { t } = useTranslation(['common', 'transactions']);
   const months = rows[0].values.map((_, i) => rows.reduce((sum, r) => sum + r.values[i], 0));
@@ -70,12 +72,14 @@ export function GroupTable({ rows, heads, averaged: [from, to], money, withTotal
         ))}
       </tbody>
       <tfoot className="font-semibold text-gray-900 dark:text-white">
-        <tr>
-          <th scope="row" className="py-2 text-left">{t('budget.history.total')}</th>
-          {months.map((v, i) => <td key={i} className={cell}>{money(v)}</td>)}
-          {withTotal && <td className={cell}>{money(sum(months))}</td>}
-          <td className={cell}>{money(to > from ? average(months.slice(from, to)) : 0)}</td>
-        </tr>
+        {[{ label: t('budget.history.total'), values: months }, ...below].map(({ label, values }) => (
+          <tr key={label}>
+            <th scope="row" className="whitespace-nowrap py-2 text-left">{label}</th>
+            {values.map((v, i) => <td key={i} className={cell}>{money(v)}</td>)}
+            {withTotal && <td className={cell}>{money(sum(values))}</td>}
+            <td className={cell}>{money(to > from ? average(values.slice(from, to)) : 0)}</td>
+          </tr>
+        ))}
       </tfoot>
     </table>
   );

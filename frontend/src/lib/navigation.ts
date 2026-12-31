@@ -114,7 +114,7 @@ const GOALS: NavItem = {
 const REVIEW: NavItem = {
   nameKey: 'navigation.review', href: '/review',
   icon: CalendarDaysIcon, iconSolid: CalendarDaysIconSolid,
-  keywords: ['month', 'recap', 'monthly', 'report', '回顧', '月報', '本月', '報表'],
+  keywords: ['month', 'year', 'recap', '年度', '本月回顧', 'monthly', 'report', '回顧', '月報', '本月', '報表'],
 };
 
 const BUDGET: NavItem = {

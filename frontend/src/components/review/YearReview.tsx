@@ -12,6 +12,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { usePrivacy } from '@/contexts/PrivacyContext';
 import { useAppMode } from '@/hooks/useAppMode';
+import { useYearPerformance } from '@/hooks/useYearPerformance';
 import { useYearReview } from '@/hooks/useYearReview';
 import {
     YEAR_METRICS, defaultReviewYear, extremes, isWholeYear, monthlyAverage, running, yearFigures, yearPace, type YearMetric,
@@ -20,6 +21,7 @@ import { categoryLabel } from '@/lib/transactions/categoryLabel';
 import type { YearReport } from '@/services/reportsService';
 import { cn } from '@/utils/cn';
 import { formatTWD } from '@/utils/formatters';
+import { NetWorthBridge, WhereItWent, YearInsights, YearPerformance } from './YearAnalysis';
 import { PeriodStepper } from './PeriodStepper';
 import { WealthMoveCard } from './WealthMoveCard';
 
@@ -42,13 +44,14 @@ export function YearReview({ viewSwitch, isMobile }: { viewSwitch: ReactNode; is
     const thisYear = new Date().getFullYear();
     const [year, setYear] = useState(() => defaultReviewYear());
     const { report, previous, isLoading, isError, moves, balances } = useYearReview(year);
+    const performance = useYearPerformance(year);
     const empty = !report || (Object.keys(report.spending).length === 0 && Object.keys(report.income).length === 0);
 
     return (
         <DashboardLayout>
             <div className={cn('mx-auto', isMobile ? 'max-w-md space-y-4 pb-4' : 'max-w-6xl space-y-5 pb-8')}>
                 {isMobile ? <PageHeader variant="flat" /> : (
-                    <PageHeader title={t('review.year.pageTitle')} subtitle={t('review.year.pageSubtitle')} accent="primary" />
+                    <PageHeader title={t('review.pageTitle')} subtitle={t('review.year.pageSubtitle')} accent="primary" />
                 )}
                 {viewSwitch}
                 <PeriodStepper
@@ -68,6 +71,13 @@ export function YearReview({ viewSwitch, isMobile }: { viewSwitch: ReactNode; is
                 ) : (
                     <>
                         <Progress report={report} previous={previous} />
+                        <YearInsights report={report} />
+                        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+                            {/* Not before the market figure: the lines would change under the reader. */}
+                            {!performance.isLoading && <NetWorthBridge report={report} move={moves.netWorth} market={performance.market} />}
+                            <YearPerformance own={performance.own} benchmarks={performance.benchmarks} />
+                        </div>
+                        <WhereItWent report={report} />
                         <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
                             <LargeExpenses report={report} className="lg:col-span-2" />
                             <WealthMoveCard {...moves} loading={balances.isLoading} error={balances.isError} period="year" />
@@ -181,6 +191,7 @@ function MonthTable({ report }: { report: YearReport }) {
     const { t } = useTranslation('common');
     const { maskValue } = usePrivacy();
     const months = useMonthNames();
+    const { earned, kept } = yearFigures(report);
     const rows = groupRows(report.spending, report.firstMonth - 1, report.finished);
     if (rows.length === 0) return null;
     return (
@@ -191,6 +202,7 @@ function MonthTable({ report }: { report: YearReport }) {
             </div>
             <div className="overflow-x-auto">
                 <GroupTable rows={rows} heads={months.slice(0, report.elapsed)} averaged={[report.firstMonth - 1, report.finished]} withTotal
+                    below={[{ label: t('review.year.metric.earned'), values: earned }, { label: t('review.year.metric.kept'), values: kept }]}
                     money={(v) => (Math.round(v) === 0 ? '–' : maskValue(Math.round(v).toLocaleString()))} />
             </div>
         </Card>

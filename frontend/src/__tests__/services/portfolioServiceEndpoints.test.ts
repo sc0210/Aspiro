@@ -228,12 +228,14 @@ describe('getTimeWeightedReturn', () => {
         start_date: '2024-01-01',
         data_quality: { real_price_share: 0.9 },
         period_returns: [{ date: '2024-01-02', return: 0.01 }],
+        valuation_series: [{ date: '2024-01-02', value: 5, cash_flow: 1 }],
       },
     });
 
     await expect(portfolioService.getTimeWeightedReturn()).resolves.toEqual({
       annualizedReturnPct: 12.5, totalReturnPct: 40, startDate: '2024-01-01', realPriceShare: 0.9,
       dailyReturns: [{ date: '2024-01-02', return: 0.01 }],
+      dailyValues: [{ date: '2024-01-02', value: 5, cash_flow: 1 }],
     });
   });
 
@@ -244,7 +246,7 @@ describe('getTimeWeightedReturn', () => {
     });
 
     await expect(portfolioService.getTimeWeightedReturn()).resolves.toEqual({
-      annualizedReturnPct: null, totalReturnPct: null, startDate: null, realPriceShare: null, dailyReturns: [],
+      annualizedReturnPct: null, totalReturnPct: null, startDate: null, realPriceShare: null, dailyReturns: [], dailyValues: [],
     });
   });
 

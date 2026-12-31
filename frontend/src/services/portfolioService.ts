@@ -73,6 +73,8 @@ export interface TimeWeightedReturn {
   realPriceShare: number | null;
   /** Each day's return as a fraction, deposits taken out, in date order. */
   dailyReturns: Array<{ date: string; return: number }>;
+  /** Each day's value and the money put in (negative when taken out), in TWD, in date order. */
+  dailyValues: Array<{ date: string; value: number; cash_flow: number }>;
 }
 
 class PortfolioService {
@@ -479,6 +481,7 @@ class PortfolioService {
         startDate: (raw.start_date ?? raw.startDate ?? null) as string | null,
         realPriceShare: num(quality?.real_price_share ?? quality?.realPriceShare),
         dailyReturns: (raw.period_returns ?? raw.periodReturns ?? []) as TimeWeightedReturn['dailyReturns'],
+        dailyValues: (raw.valuation_series ?? raw.valuationSeries ?? []) as TimeWeightedReturn['dailyValues'],
       };
     } catch (error) {
       log.apiError('GET', '/portfolio/performance/time-weighted-return', error);

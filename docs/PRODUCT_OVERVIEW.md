@@ -32,7 +32,7 @@ What makes it specific rather than generic:
 | Groups | `/groups`, `/groups/[id]` | Shared expenses and settlement, fed by LINE group splitting |
 | Housing | `/housing` | Client-side buy-vs-rent simulator, readiness scorecard, car-impact panel |
 | Lifecycle | `/lifecycle` | Borrow-to-invest leverage against a Samuelson target, spread and crossover |
-| Month in Review | `/review` | One calendar month read as a story: verdict, cash flow against the month before, the year around it, category movers, balance change. `/reports` redirects here; `/chat` (keyword templates, not a model) redirects to the dashboard. Both retired 2026-09-17 |
+| Review | `/review` | A calendar year (running totals, why net worth changed, investments against 0050 and SPY, every month by group) or one month read as a story: verdict, cash flow against the month before, the year around it, category movers, balance change. `/reports` redirects here; `/chat` (keyword templates, not a model) redirects to the dashboard. Both retired 2026-09-17 |
 | LINE | `/link-line`, `/liff` | Account linking and the in-LINE webview |
 | Admin | `/admin` | User management, system stats, audit log, DB health |
 | Account | `/settings` | Profile, preferences, preferred currency, notifications, theme (`/profile` redirects here) |

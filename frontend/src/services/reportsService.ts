@@ -90,6 +90,13 @@ export interface YearReport {
     income: Record<string, number[]>;
     /** Single expenses big enough to bend the year, without rent and loans. */
     large: { date: string; description: string; category: string; amount: number }[];
+    /** Income dated 1 January, where a ledger books its opening balance; the year's balances open after it. */
+    openingIncome: Record<string, number>;
+    /** What payments took off loans after that day. */
+    principal: number;
+    /** Rows recorded, and days with at least one. */
+    entries: number;
+    days: number;
 }
 
 export interface GoalsReport {

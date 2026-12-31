@@ -8,7 +8,7 @@ export type ReviewView = 'month' | 'year';
 export function ReviewViewSwitch({ view, onChange }: { view: ReviewView; onChange: (view: ReviewView) => void }) {
     const { t } = useTranslation('common');
     return (
-        <div role="group" aria-label={t('review.viewSwitch')} className="grid grid-cols-2 gap-1 rounded-full bg-gray-100 p-1 dark:bg-gray-800 sm:max-w-xs">
+        <div role="group" aria-label={t('review.viewSwitch')} className="mx-auto grid grid-cols-2 gap-1 rounded-full bg-gray-100 p-1 dark:bg-gray-800 sm:max-w-xs">
             {(['month', 'year'] as const).map((value) => (
                 <button key={value} type="button" aria-pressed={view === value} onClick={() => onChange(value)}
                     className={cn(
