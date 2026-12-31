@@ -904,10 +904,10 @@ class DashboardService:
 
             user_uuid = UUID(user_id)
 
+            from app.utils.datetime_helpers import business_today
+
             # Calculate date range
             if year:
-                from app.utils.datetime_helpers import business_today
-
                 date_from, date_to = date(year, 1, 1), min(date(year, 12, 31), business_today())
             else:
                 date_from, date_to = self._get_date_range(period)
@@ -928,6 +928,9 @@ class DashboardService:
             # split back off below as `baseline`, so the charted series is still
             # exactly the requested window.
             start_date = requested_start - timedelta(days=1)
+            # Only today is worth its live price and rate: a finished year closes
+            # on its own last session's.
+            ends_today = end_date >= business_today()
 
             # There is no snapshot fast path any more: the computation below is
             # a prefix sum over the charted window (~13ms even for the largest
@@ -1073,7 +1076,8 @@ class DashboardService:
 
                     daily_fx = await DailyFx.load(
                         hist_price_service, exchange_service, base_currency,
-                        start_date - timedelta(days=10), end_date,
+                        start_date - timedelta(days=10),
+                        end_date if ends_today else end_date + timedelta(days=1),
                     )
                     quote_close_day = {
                         h.id: settled_quote_day(h)
@@ -1120,7 +1124,8 @@ class DashboardService:
                                 if purchase_date and purchase_date <= current_date:
                                     # Get price for this day
                                     if (
-                                        current_date == end_date
+                                        ends_today
+                                        and current_date == end_date
                                         and holding.current_price
                                     ):
                                         price = Decimal(str(holding.current_price))

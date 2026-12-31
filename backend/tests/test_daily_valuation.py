@@ -19,6 +19,7 @@ from uuid import uuid4
 
 import pytest
 import pytest_asyncio
+from sqlalchemy import select
 from zoneinfo import ZoneInfo
 
 from app.modules.portfolio.daily_valuation import DailyFx, purchase_day, settled_quote_day
@@ -240,6 +241,26 @@ async def test_wallet_trend_matches_the_calendar_on_every_past_day(async_session
     # Past days at the day's stored rate (32), not today's live one (30).
     assert by_day[_prior_weekday(close_day).isoformat()] == pytest.approx(2 * 40 * 32)
     assert by_day[close_day.isoformat()] == pytest.approx(2 * 55 * 32)
+
+
+@pytest.mark.asyncio
+@pytest.mark.database
+async def test_a_finished_year_closes_on_its_own_prices(async_session, test_user, us_portfolio):
+    """Its last day used to take today's price and rate, so the year kept moving."""
+    from app.modules.dashboard.services import DashboardService
+
+    year = us_portfolio.year - 2
+    holding = (await async_session.execute(select(PortfolioHolding))).scalar_one()
+    holding.purchase_date = datetime(year, 6, 1, tzinfo=UTC)
+    async_session.add(HistoricalPrice(symbol="AAPL", market="US", date=date(year, 12, 30), close=Decimal("25"),
+                                      source="t", currency="USD"))
+    async_session.add(HistoricalPrice(symbol="TWD=X", market="FX", date=date(year, 12, 31), close=Decimal("31"),
+                                      source="t", currency="TWD"))
+    await async_session.commit()
+
+    trend = await DashboardService(async_session).get_wallet_trends(user_id=str(test_user.id), year=year)
+    assert trend.data_points[-1].date == f"{year}-12-31"
+    assert float(trend.data_points[-1].portfolio_wallet) == pytest.approx(2 * 25 * 31)
 
 
 # ── Cost converts at the purchase day's rate everywhere ──────────────────────

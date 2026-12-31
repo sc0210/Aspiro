@@ -74,7 +74,7 @@ class YearReport(BaseModel):
     # Months begun, and months over: they differ while the year runs.
     elapsed: int
     finished: int
-    # The first month (1-12) with anything recorded; the ones before are not zeros.
+    # The first month recorded whole (13 when none is); the ones before are not zeros.
     first_month: int
     # The year the ledger starts in.
     first_year: int

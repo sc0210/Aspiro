@@ -9,6 +9,10 @@ import type { YearReport } from '@/services/reportsService';
 
 const mockYear = jest.fn();
 jest.mock('@/hooks/useYearReview', () => ({ useYearReview: (year: number) => mockYear(year) }));
+const mockReplace = jest.fn();
+const mockMode = { isAuthenticated: true, isDemo: false, isLoading: false };
+jest.mock('@/hooks/useAppMode', () => ({ useAppMode: () => mockMode }));
+jest.mock('next/navigation', () => ({ useRouter: () => ({ replace: mockReplace }) }));
 jest.mock('@/contexts/PrivacyContext', () => ({ usePrivacy: () => ({ isValueVisible: true, maskValue: (v: string) => v }) }));
 jest.mock('@/components/layout/DashboardLayout', () => ({ DashboardLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }));
 jest.mock('@/components/layout/PageHeader', () => ({ PageHeader: () => null }));
@@ -84,4 +88,12 @@ it('says so when the year is empty or would not load', () => {
     unmount();
     show({ report: undefined, isError: true });
     expect(screen.getByText("This year wouldn't load")).toBeInTheDocument();
+});
+
+it('sends a signed-out reader to sign in instead of calling the year empty', () => {
+    mockMode.isAuthenticated = false;
+    show({ report: undefined });
+    mockMode.isAuthenticated = true;
+    expect(mockReplace).toHaveBeenCalledWith('/auth/signin');
+    expect(screen.queryByText('Nothing recorded this year')).not.toBeInTheDocument();
 });

@@ -62,7 +62,7 @@ export function GroupTable({ rows, heads, averaged: [from, to], money, withTotal
           <tr key={r.value}>
             <th scope="row" className="whitespace-nowrap py-2 text-left font-medium text-gray-900 dark:text-white"><span aria-hidden="true">{r.icon} </span>{followsLabel(r.value, t)}</th>
             {r.values.map((v, i) => (
-              <td key={i} className={cn(cell, r.average > 0 && v >= r.average * 1.25 && 'bg-amber-50 font-semibold text-amber-800 dark:bg-amber-900/20 dark:text-amber-300')}>{money(v)}</td>
+              <td key={i} className={cn(cell, to > from && v > 0 && v >= r.average * 1.25 && 'bg-amber-50 font-semibold text-amber-800 dark:bg-amber-900/20 dark:text-amber-300')}>{money(v)}</td>
             ))}
             {withTotal && <td className={cn(cell, 'font-semibold')}>{money(sum(r.values))}</td>}
             <td className={cell}>{money(r.average)}</td>

@@ -80,7 +80,7 @@ export interface YearReport {
     /** Months begun, and months over: they differ while the year runs. */
     elapsed: number;
     finished: number;
-    /** The first month (1-12) with records; the ones before are not zeros. */
+    /** The first month recorded whole (13 when none is); the ones before are not zeros. */
     firstMonth: number;
     /** The year the ledger starts in. */
     firstYear: number;

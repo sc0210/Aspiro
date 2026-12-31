@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { useRouter } from 'next/navigation';
 import dynamic from 'next/dynamic';
 import { useTranslation } from 'react-i18next';
 import { GroupTable, groupRows } from '@/components/budget/BudgetHistory';
@@ -10,6 +11,7 @@ import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { usePrivacy } from '@/contexts/PrivacyContext';
+import { useAppMode } from '@/hooks/useAppMode';
 import { useYearReview } from '@/hooks/useYearReview';
 import {
     YEAR_METRICS, defaultReviewYear, extremes, isWholeYear, monthlyAverage, running, yearFigures, yearPace, type YearMetric,
@@ -31,6 +33,12 @@ const sum = (values: number[]) => values.reduce((total, v) => total + v, 0);
 /** A calendar year, read the way the budget page reads a month: how far it has come, then each month by group. */
 export function YearReview({ viewSwitch, isMobile }: { viewSwitch: ReactNode; isMobile: boolean }) {
     const { t } = useTranslation('common');
+    const { isAuthenticated, isDemo, isLoading: authLoading } = useAppMode();
+    const router = useRouter();
+    const signedOut = !isAuthenticated && !isDemo;
+    useEffect(() => {
+        if (!authLoading && signedOut) router.replace('/auth/signin');
+    }, [authLoading, signedOut, router]);
     const thisYear = new Date().getFullYear();
     const [year, setYear] = useState(() => defaultReviewYear());
     const { report, previous, isLoading, isError, moves, balances } = useYearReview(year);
@@ -51,7 +59,7 @@ export function YearReview({ viewSwitch, isMobile }: { viewSwitch: ReactNode; is
                     {year === thisYear && <p className="text-xs text-gray-500 dark:text-gray-400">{t('review.year.running')}</p>}
                 </PeriodStepper>
 
-                {isLoading ? (
+                {isLoading || signedOut ? (
                     <div className="flex items-center justify-center py-24"><LoadingSpinner /></div>
                 ) : isError ? (
                     <EmptyState icon="⚠️" title={t('review.year.errorTitle')} description={t('review.year.errorBody')} />

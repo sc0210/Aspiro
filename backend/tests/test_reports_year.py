@@ -82,7 +82,7 @@ async def test_a_month_reads_the_same_as_on_the_budget_page(async_session):
 async def test_the_first_year_starts_where_the_ledger_does(async_session):
     user = await _ledger(async_session, [(date(2025, 10, 3), "Dining", OUT, 100)])
     year = await ReportsService(async_session).get_year(user, 2025, today=TODAY)
-    assert (year.elapsed, year.finished, year.first_month) == (12, 12, 10)
+    assert (year.elapsed, year.finished, year.first_month) == (12, 12, 11)  # October is partial
 
 
 @pytest.mark.asyncio
@@ -95,6 +95,13 @@ async def test_large_expenses_leave_out_rent_and_loans(async_session):
     ])
     year = await ReportsService(async_session).get_year(user, 2026, today=TODAY)
     assert [(row.date, row.category, row.amount) for row in year.large] == [("2026-03-03", "Shopping", 40_000)]
+
+
+@pytest.mark.asyncio
+async def test_nothing_is_large_before_a_month_has_finished(async_session):
+    user = await _ledger(async_session, [
+        (date(2025, 1, 1), "Dining", OUT, 1), (date(2026, 1, 2), "Dining", OUT, 150)])
+    assert (await ReportsService(async_session).get_year(user, 2026, today=date(2026, 1, 2))).large == []
 
 
 @pytest.mark.asyncio
@@ -112,6 +119,11 @@ async def test_balances_can_be_read_for_a_calendar_year(async_session):
     trend = await DashboardService(async_session).get_wallet_trends(user_id=user, year=2025)
     assert (len(trend.data_points), trend.data_points[0].date, trend.data_points[-1].date) == (365, "2025-01-01", "2025-12-31")
     assert (float(trend.data_points[0].life_wallet), float(trend.data_points[-1].life_wallet)) == (100, 150)
+
+
+def test_the_report_comes_in_the_standard_envelope(authenticated_client):
+    body = authenticated_client.get("/api/v1/reports/year?year=2025").json()
+    assert body["success"] is True and body["data"]["firstMonth"] >= 1
 
 
 def test_a_year_to_come_is_refused(authenticated_client):

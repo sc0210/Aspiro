@@ -345,8 +345,8 @@ class ReportsService:
     async def get_year(self, user_id: str, year: int, today: Optional[date] = None) -> YearReport:
         """The year month by month: living costs per group, own income per category.
 
-        Reads the ledger the way the budget page does (its repository and groups),
-        so a month reads the same on both.
+        Reads the ledger the way the budget page does (its repository and groups).
+        That page's table leaves one-off plans out; a year counts everything.
         """
         today = today or business_today()
         user_uuid = UUID(user_id)
@@ -369,9 +369,13 @@ class ReportsService:
                 sums[name(row)][row.day.month - 1] += twd(row)
             return {key: [round(v, 2) for v in values] for key, values in sums.items()}
 
-        first_month = first_day.month if first_day.year == year else 1
-        months = max(1, elapsed - first_month + 1)
-        large_from = sum(twd(row) for row in living) / months * LARGE_SHARE_OF_MONTH
+        first_month = 1
+        if first_day.year == year:
+            # The month the ledger starts in is partial, unless it starts on the 1st.
+            first_month = first_day.month + (first_day.day > 1)
+        # Against finished months: one a few days old would make lunch look large.
+        whole = [row for row in living if first_month <= row.day.month <= finished]
+        large_from = sum(twd(row) for row in whole) / max(1, finished - first_month + 1) * LARGE_SHARE_OF_MONTH
         large = sorted(
             (row for row in living if group_of(row.category) not in FIXED_GROUPS and twd(row) >= large_from > 0),
             key=twd, reverse=True)[:MAX_LARGE]
