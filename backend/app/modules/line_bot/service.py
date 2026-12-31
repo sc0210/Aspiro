@@ -63,8 +63,8 @@ from app.modules.line_bot.schemas import (
     SplitInput,
     SplitOut,
 )
-from app.modules.goals.models import Goal, GoalStatus
 from app.modules.portfolio.models import Portfolio, PortfolioHolding
+from app.modules.reports.services import ReportsService
 from app.modules.transactions.models import (
     CategoryType,
     Transaction,
@@ -82,7 +82,7 @@ from app.modules.transactions.services import TransactionService
 from app.modules.users.models import User, UserStatus
 from app.modules.users.security import jwt_manager
 from app.utils.exchange_rate_service import ExchangeRateService
-from app.utils.datetime_helpers import business_day_of, business_now, business_today
+from app.utils.datetime_helpers import business_now, business_today
 
 logger = logging.getLogger(__name__)
 settings = get_settings()
@@ -3175,35 +3175,26 @@ async def handle_goals_command(
         await _reply_flex(reply_token, "Link your Aspiro account", _flex_not_linked())
         return
 
-    currency = await _get_user_currency(db, link.user_id)
-
-    # TODO(repo): reads the goals module's tables — cross-module read, left in service.
-    result = await db.execute(
-        select(Goal)
-        .where(
-            and_(
-                Goal.user_id == link.user_id,
-                Goal.status == GoalStatus.ACTIVE,
-            )
-        )
-        .order_by(Goal.target_date.asc().nullslast())
-        .limit(4)
-    )
-    goals = result.scalars().all()
-
+    # The goals report reads each goal as its card on /goals does: an emergency
+    # fund is its wallet and invested money is at market value, neither of which
+    # is in goal.current_amount. Goals are kept in TWD, so the card says TWD.
     today = business_today()
+    report = await ReportsService(db).get_goals_report(link.user_id, today, today, detailed=False)
+    goals = sorted(
+        report.goal_progress,
+        key=lambda g: (g.days_remaining is None, g.days_remaining or 0, g.title),
+    )
     goal_rows = [
         {
-            # Goals have a title, not a name: g.name raised for anyone with a goal.
             "name": g.title,
-            "current_amount": float(g.current_amount),
-            "target_amount": float(g.target_amount),
-            "days_left": (business_day_of(g.target_date) - today).days if g.target_date else None,
+            "current_amount": g.current_amount,
+            "target_amount": g.target_amount,
+            "days_left": g.days_remaining,
         }
         for g in goals
     ]
 
-    flex = _flex_goals(goal_rows, currency)
+    flex = _flex_goals(goal_rows)
     await _reply_flex(reply_token, "Your Financial Goals", flex, DM_QR)
 
 
