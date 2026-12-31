@@ -53,9 +53,10 @@ class TestTradeLog:
         r = await parse(TRADE_HEADER + "2026/03/05,buy,50,TWD,1,1,\n")
         assert r["holdings"] == [] and "leading zeros" in r["errors"][0]
 
-    async def test_bad_date_is_reported_but_row_is_kept(self):
+    async def test_bad_date_refuses_the_row(self):
+        # Kept without a date it was imported as bought today.
         r = await parse(TRADE_HEADER + "03/05/2026,buy,0050,TWD,1,1,\n")
-        assert r["holdings"][0]["purchaseDate"] is None
+        assert r["holdings"] == []
         assert "Invalid date '03/05/2026'" in r["errors"][0]
 
     async def test_row_numbers_follow_the_sheet(self):
@@ -90,7 +91,7 @@ class TestLegacy:
 
     async def test_sell_skipped_stripped_code_and_bad_date(self):
         r = await parse(LEGACY_HEADER + "A,n,sell,1,1,TWD,,\n50,n,stock,1,1,TWD,,\nB,n,stock,1,1,TWD,,nope\n")
-        assert [h["symbol"] for h in r["holdings"]] == ["B"]
+        assert r["holdings"] == []
         assert len(r["errors"]) == 2
 
 

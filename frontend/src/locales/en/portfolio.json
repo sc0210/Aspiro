@@ -780,6 +780,7 @@
     "importButton_other": "Import {{count}} Lots",
     "cancel": "Cancel",
     "rowError": "{{symbol}} ({{date}}): {{message}}",
+    "rowUnconfirmed": "{{symbol}} ({{date}}): the server did not confirm it, so it may already be saved. Check your holdings before adding it again.",
     "toast": {
       "exported": "Portfolio holdings exported to XLSX",
       "exportFailed": "Export failed: {{message}}",

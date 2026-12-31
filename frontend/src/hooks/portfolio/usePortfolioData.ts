@@ -263,9 +263,10 @@ export function usePortfolioData(filters: PortfolioFilters) {
   const isEmpty = !portfolioData || portfolioData.holdings?.length === 0;
 
   /**
-   * True if portfolio has errors
+   * True if there is no portfolio to show. A failed background refresh keeps the
+   * last one: the error card would take the page, and any open form, with it.
    */
-  const hasError = !!portfolioError;
+  const hasError = !!portfolioError && !portfolioData;
 
   /**
    * Combined error message

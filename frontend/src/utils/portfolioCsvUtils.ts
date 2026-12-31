@@ -154,9 +154,10 @@ export function validatePortfolioImportData(
       return;
     }
     if (row.purchaseDate) {
-      const d = new Date(row.purchaseDate);
-      // new Date also reads 1-3-2025, which the server does not.
-      if (isNaN(d.getTime()) || !/^\d{4}-\d{2}-\d{2}/.test(row.purchaseDate)) {
+      const day = row.purchaseDate.slice(0, 10);
+      const d = new Date(day);
+      // new Date also reads 1-3-2025, and 2025-02-31 as 3 March; the server refuses both.
+      if (isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== day) {
         errors.push(`Row ${rowNum}: Invalid date format. Use YYYY/MM/DD or YYYY-MM-DD`);
         return;
       }

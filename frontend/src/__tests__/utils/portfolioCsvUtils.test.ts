@@ -235,8 +235,8 @@ describe('validatePortfolioImportData', () => {
     expect(errors[0]).toContain('Row 3');
   });
 
-  it('rejects a date the server would refuse', () => {
-    const { errors } = validatePortfolioImportData([{ ...baseRow, purchaseDate: '1-3-2025' }]);
+  it.each(['1-3-2025', '2025-02-31'])('rejects %s, which the server would refuse', (purchaseDate) => {
+    const { errors } = validatePortfolioImportData([{ ...baseRow, purchaseDate }]);
     expect(errors[0]).toContain('Invalid date format');
   });
 

@@ -47,7 +47,7 @@ const existing = [
   { id: 'old-1', symbol: '0050', name: '0050', type: 'etf', quantity: 1, averageCost: 100, currency: 'TWD', exchange: 'TWSE' },
 ];
 
-const open = async () => {
+const open = async (csv = CSV) => {
   const props = { onClose: jest.fn(), onImportSuccess: jest.fn(), onPartialImport: jest.fn() };
   render(
     <I18nextProvider i18n={i18n}>
@@ -56,7 +56,7 @@ const open = async () => {
   );
   const input = document.body.querySelector('input[type="file"]') as HTMLInputElement;
   // jsdom's File has no text(), which the modal reads the upload with.
-  const file = Object.assign(new File([CSV], 'holdings.csv', { type: 'text/csv' }), { text: async () => CSV });
+  const file = Object.assign(new File([csv], 'holdings.csv', { type: 'text/csv' }), { text: async () => csv });
   fireEvent.change(input, { target: { files: [file] } });
   await screen.findByRole('button', { name: 'Import 2 Lots' });
   return props;
@@ -88,6 +88,32 @@ describe('ImportExportModal when the server refuses a row', () => {
     fireEvent.click(retry);
     await waitFor(() => expect(props.onImportSuccess).toHaveBeenCalledTimes(1));
     expect(symbolsSent()).toEqual(['VT', 'QQQ', 'QQQ']);
+  });
+
+  it('never offers a row again when the server may have saved it', async () => {
+    addHolding.mockReset()
+      .mockResolvedValueOnce({ success: false, message: 'Request timeout', unconfirmed: true })
+      .mockResolvedValue({ success: true });
+    const props = await open();
+    fireEvent.click(screen.getByRole('button', { name: 'Import 2 Lots' }));
+
+    // VT may be saved; QQQ was not sent, so it is what is left to import.
+    const rest = await screen.findByRole('button', { name: 'Import 1 Lot' });
+    expect(screen.getByText(/VT \(2026-01-05\): the server did not confirm it/)).toBeInTheDocument();
+    expect(symbolsSent()).toEqual(['VT']);
+
+    fireEvent.click(rest);
+    await waitFor(() => expect(props.onImportSuccess).toHaveBeenCalledTimes(1));
+    expect(symbolsSent()).toEqual(['VT', 'QQQ']);
+  });
+
+  it('keeps listing the rows the file got wrong', async () => {
+    await open(`${CSV}\n2026/1/7,Buy,SPY,USD,0,500,`);
+    fireEvent.click(screen.getByRole('button', { name: 'Import 2 Lots' }));
+
+    await screen.findByRole('button', { name: 'Import 1 Lot' });
+    expect(screen.getByText(/QQQ \(2026-01-06\): No such symbol/)).toBeInTheDocument();
+    expect(screen.getByText(/Row 4:/)).toBeInTheDocument();
   });
 
   it('does not delete the saved rows when a replace is finished off', async () => {
