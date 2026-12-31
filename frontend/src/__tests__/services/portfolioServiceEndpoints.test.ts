@@ -227,11 +227,13 @@ describe('getTimeWeightedReturn', () => {
         total_return_percentage: 40,
         start_date: '2024-01-01',
         data_quality: { real_price_share: 0.9 },
+        period_returns: [{ date: '2024-01-02', return: 0.01 }],
       },
     });
 
     await expect(portfolioService.getTimeWeightedReturn()).resolves.toEqual({
       annualizedReturnPct: 12.5, totalReturnPct: 40, startDate: '2024-01-01', realPriceShare: 0.9,
+      dailyReturns: [{ date: '2024-01-02', return: 0.01 }],
     });
   });
 
@@ -242,7 +244,7 @@ describe('getTimeWeightedReturn', () => {
     });
 
     await expect(portfolioService.getTimeWeightedReturn()).resolves.toEqual({
-      annualizedReturnPct: null, totalReturnPct: null, startDate: null, realPriceShare: null,
+      annualizedReturnPct: null, totalReturnPct: null, startDate: null, realPriceShare: null, dailyReturns: [],
     });
   });
 
@@ -370,7 +372,7 @@ describe('getDailyPerformance', () => {
       success: true,
       data: [
         { date: '2026-10-01', value: '1000', costBasis: '900', change: '10', change_percent: '1.5', capital_added: '50' },
-        { date: '2026-10-02', value: null, change: 'x' },
+        { date: '2026-10-02', value: null, change: 'x', provisional: true },
       ],
     });
 
@@ -382,7 +384,7 @@ describe('getDailyPerformance', () => {
       purchases: [], topHoldings: [],
     });
     // Garbage becomes 0 rather than NaN, which would break the chart scale.
-    expect(result.data![1]).toMatchObject({ value: 0, change: 0, changePercent: 0, capitalAdded: 0 });
+    expect(result.data![1]).toMatchObject({ value: 0, change: 0, changePercent: 0, capitalAdded: 0, provisional: true });
     expect((result.data![1] as { costBasis?: number }).costBasis).toBeUndefined();
   });
 

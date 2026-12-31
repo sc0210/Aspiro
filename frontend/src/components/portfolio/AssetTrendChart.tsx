@@ -129,7 +129,7 @@ export interface AssetTrendDataPoint {
     }>;
     returnAmount?: number;
     returnPercent?: number;
-    periodReturnPct?: number;
+    periodReturnPct?: number | null;
     benchmarkReturnPct?: number;
     fullDate?: Date;
     fullDateStr?: string;
@@ -172,6 +172,12 @@ interface AssetTrendChartProps {
     portfolioStats?: PortfolioOverviewStats;
     /** Benchmark comparison series (normalized % return from period start) */
     benchmark?: BenchmarkSeries | null;
+    /**
+     * Time-weighted return % since the period start, by day: the line drawn against
+     * a benchmark. A day it lacks draws nothing. Omitted only in demo mode, where
+     * the line is compounded from each point's `change` instead.
+     */
+    returnByDay?: Map<string, number>;
     /** Hide the summary stats cards above the chart (useful when parent already shows them) */
     showSummary?: boolean;
     /**
@@ -195,6 +201,7 @@ export const AssetTrendChart = memo(function AssetTrendChart({
     chartClassName = 'flex-1 min-h-[180px]',
     portfolioStats: externalStats,
     benchmark,
+    returnByDay,
     allTimeReturnPercent: allTimeReturnPercentProp,
     showSummary = true,
     showControls = true,
@@ -221,6 +228,7 @@ export const AssetTrendChart = memo(function AssetTrendChart({
         const hasBackendCostBasis = data.some(d => d.costBasis != null && d.costBasis > 0);
 
         let fallbackCumulativeCost = 0;
+        let growth = 1;
         const buyEvents: Array<{ date: string; amount: number; index: number }> = [];
         const sellEvents: Array<{ date: string; amount: number; index: number }> = [];
 
@@ -264,9 +272,11 @@ export const AssetTrendChart = memo(function AssetTrendChart({
 
             const returnAmount = value - costBasis;
             const returnPercent = costBasis > 0 ? (returnAmount / costBasis) * 100 : 0;
-            // Period-normalized return: % gain from first data point's value (same baseline as benchmark)
-            const firstValue = Number(data[0]?.value) || value;
-            const periodReturnPct = firstValue > 0 ? ((value - firstValue) / firstValue) * 100 : 0;
+            // Against a benchmark, new money must not count as gain. `change` already
+            // leaves out the day's buys.
+            const prevValue = index > 0 ? Number(data[index - 1].value) || 0 : 0;
+            if (prevValue > 0) growth *= 1 + (Number(item.change) || 0) / prevValue;
+            const periodReturnPct = returnByDay ? returnByDay.get(item.date) ?? null : (growth - 1) * 100;
 
             return {
                 ...item,
@@ -335,7 +345,7 @@ export const AssetTrendChart = memo(function AssetTrendChart({
             },
             capitalEvents: { buys: buyEvents, sells: sellEvents },
         };
-    }, [data, dateLocale]);
+    }, [data, dateLocale, returnByDay]);
 
     // Merge benchmark returnPct into chartData by date
     const mergedChartData = useMemo(() => {
@@ -351,7 +361,7 @@ export const AssetTrendChart = memo(function AssetTrendChart({
         if (!active || !payload || !payload.length) return null;
 
         const d = payload[0].payload;
-        const isPositive = (d.returnAmount ?? 0) >= 0;
+        const isPositive = ((benchmark ? d.periodReturnPct : d.returnAmount) ?? 0) >= 0;
 
         return (
             <div className="bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-xl shadow-lg p-4 min-w-[260px] max-w-[340px] backdrop-blur-sm bg-opacity-95 dark:bg-opacity-95">
@@ -390,7 +400,7 @@ export const AssetTrendChart = memo(function AssetTrendChart({
                     {/* Return */}
                     <div className="flex justify-between items-center gap-4">
                         <span className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                            {benchmark ? t('portfolio:trend.summaryPeriodReturn') : t('portfolio:trend.summaryReturn')}
+                            {benchmark ? t('portfolio:trend.timeWeightedReturn') : t('portfolio:trend.summaryReturn')}
                         </span>
                         <span className={cn(
                             'text-sm font-bold tabular-nums',
@@ -399,7 +409,7 @@ export const AssetTrendChart = memo(function AssetTrendChart({
                             {isValueVisible ? (
                                 benchmark ? (
                                     // Period-normalized % when benchmark is active
-                                    <>{(d.periodReturnPct ?? 0) >= 0 ? '+' : ''}{d.periodReturnPct?.toFixed(2)}%</>
+                                    d.periodReturnPct == null ? '—' : <>{d.periodReturnPct >= 0 ? '+' : ''}{d.periodReturnPct.toFixed(2)}%</>
                                 ) : (
                                     <>
                                         {isPositive ? '+' : ''}{formatMoney(d.returnAmount ?? 0, currency)}
@@ -702,6 +712,12 @@ export const AssetTrendChart = memo(function AssetTrendChart({
                     <div className="flex items-center gap-1.5">
                         <div className="w-3 h-1.5 rounded-full bg-indigo-500" />
                         <span className="text-gray-500 dark:text-gray-400 font-medium">{t('portfolio:trend.seriesMyPortfolio')}</span>
+                        {benchmark && viewMode === 'return' && (
+                            <InfoHint
+                                label={t('portfolio:trend.infoAbout', { label: t('portfolio:trend.timeWeightedReturn') })}
+                                text={t('portfolio:trend.timeWeightedReturnHint')}
+                            />
+                        )}
                     </div>
                     {viewMode === 'value' && (
                         <div className="flex items-center gap-1.5">
@@ -849,6 +865,7 @@ export const AssetTrendChart = memo(function AssetTrendChart({
                             const yVal = viewMode === 'value'
                                 ? point.value
                                 : benchmark ? point.periodReturnPct : point.returnPercent;
+                            if (yVal == null) return null;
                             return (
                                 <ReferenceDot
                                     key={`buy-${idx}`}
@@ -870,6 +887,7 @@ export const AssetTrendChart = memo(function AssetTrendChart({
                             const yVal = viewMode === 'value'
                                 ? point.value
                                 : benchmark ? point.periodReturnPct : point.returnPercent;
+                            if (yVal == null) return null;
                             return (
                                 <ReferenceDot
                                     key={`sell-${idx}`}

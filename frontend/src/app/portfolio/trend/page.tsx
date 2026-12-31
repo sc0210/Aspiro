@@ -48,8 +48,9 @@ import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
 import { formatAssetTypeLabel } from '@/utils/holdingLabels';
 import { dailyPerformanceKey, DAILY_PERFORMANCE_DAYS_MAX } from '@/lib/queryKeys';
+import { usePortfolioTwr } from '@/hooks/usePortfolioTwr';
 import { usePortfolioSnapshot } from '@/hooks/portfolio/usePortfolioSnapshot';
-import { allTimeReturnPercent, bestAndWorstDay, filterTrendByPreset, type TrendPreset } from '@/lib/portfolio/trendRange';
+import { allTimeReturnPercent, bestAndWorstDay, filterTrendByPreset, returnSinceStart, type TrendPreset } from '@/lib/portfolio/trendRange';
 import { csvCell } from '@/utils/csvCell';
 import { downloadCsv } from '@/utils/downloadCsv';
 
@@ -967,6 +968,17 @@ export default function TrendPage() {
         return { ...rawBenchmarkData, points: renormalized };
     }, [rawBenchmarkData, filteredTrend]);
 
+    // The user's own line beside the benchmark: the backend's time-weighted return.
+    const { data: twr, isFetched: twrFetched } = usePortfolioTwr({ enabled: !!selectedBenchmark });
+    const returnMissing = !!selectedBenchmark && !isDemo && twrFetched && !twr?.dailyReturns.length;
+    useEffect(() => {
+        if (returnMissing) toast.error(t('portfolio:trend.timeWeightedReturnMissing'), { id: 'twr-missing' });
+    }, [returnMissing, t]);
+    const returnByDay = useMemo(
+        () => isDemo ? undefined : returnSinceStart(twr?.dailyReturns ?? [], filteredTrend),
+        [isDemo, twr, filteredTrend],
+    );
+
     // Create a stable key for chart re-rendering when period changes
     const chartKey = useMemo(() => {
         if (preset === 'custom' && customRange.startDate && customRange.endDate) {
@@ -1507,6 +1519,7 @@ export default function TrendPage() {
                                         currency={currency}
                                         isValueVisible={isValueVisible}
                                         benchmark={benchmark}
+                                        returnByDay={returnByDay}
                                         allTimeReturnPercent={allTimeReturnPct}
                                         className="flex-1 min-h-0"
                                         // A set height on phones: the panel there sizes to its content,
