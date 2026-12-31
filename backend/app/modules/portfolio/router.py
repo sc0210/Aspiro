@@ -40,7 +40,6 @@ from .routers._shared import (  # noqa: F401
 from .routers.allocation_analytics import (  # noqa: F401
     BENCHMARK_MAP,
     BENCHMARK_DEMO,
-    _store_benchmark_background,
 )
 
 from .routers.portfolio_root import router as _portfolio_root_router
