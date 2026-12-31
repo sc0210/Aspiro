@@ -27,7 +27,6 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from app.modules.users.models import User
 from .market_data_service import TWSE_LIVE_JOB_ATTEMPTS, get_market_data_service, resolve_symbol_market
 from ...core.config import get_settings
-from app.utils.datetime_helpers import business_today
 from app.utils.market_sessions import last_settled_close
 
 logger = logging.getLogger(__name__)
@@ -173,81 +172,18 @@ class PriceUpdateService:
         )
         self.market_hours_manager = MarketHoursManager()
 
-    async def _get_price_with_fallback(
-        self, symbol: str, market: str,
-        *, prefetched: bool = False, api_price: Optional[Decimal] = None,
-        allow_historical_fallback: bool = True,
-    ) -> Optional[Decimal]:
-        """
-        Get current price with multiple fallback strategies
-
-        Fallback chain:
-        1. Try market data API
-        2. If that fails, a recent historical close (unless disabled)
-        3. Otherwise None
-
-        There is no "reuse the stored price" step any more: handing the lot's own
-        price back as a fresh quote is how a failed fetch got stamped as an update.
-
-        Args:
-            symbol: Stock symbol
-            market: Market type
-            allow_historical_fallback: When False, step 2 is skipped and the
-                caller gets None instead of an old close. Callers that would
-                overwrite an existing, fresher price should pass False.
-
-        Returns:
-            Price as Decimal or None
-        """
-        # Primary: market data API. When ``prefetched`` is set, the call was already
-        # made concurrently by update_portfolio_prices — reuse that result instead of
-        # issuing a second, serial request.
-        if prefetched:
-            new_price = api_price
-        else:
-            try:
-                new_price = await self.market_data_service.get_current_price(symbol, market)
-            except Exception as e:
-                logger.warning(f"⚠️ API error for {symbol}: {str(e)}")
-                new_price = None
-
-        if new_price and new_price.is_finite() and new_price > 0:
-            return new_price
-        if not prefetched:
-            logger.warning(f"⚠️ API returned invalid price for {symbol}: {new_price}")
-
-        # Fallback: a recent historical close
-        if not allow_historical_fallback:
-            logger.warning(
-                f"⚠️ No live price for {symbol}; leaving the stored price alone "
-                f"(historical fallback disabled for this caller)"
-            )
-            return None
-
+    async def _fetch_live_price(self, symbol: str, market: str) -> Optional[Decimal]:
+        """The providers' current price, or None. Never a stored or historical price:
+        handing an old price back as a fresh quote is how a failed fetch got stamped
+        as an update, and how a stale close overwrote a good quote."""
         try:
-            from .historical_price_repository import HistoricalPriceRepository
-            from datetime import timedelta
-
-            repo = HistoricalPriceRepository(self.session)
-            yesterday = business_today() - timedelta(days=1)
-
-            # Try last 5 days to account for weekends
-            for days_back in range(1, 6):
-                check_date = business_today() - timedelta(days=days_back)
-                historical_price = await repo.get_price_on_date(symbol, check_date)
-
-                if historical_price and historical_price.close > 0:
-                    logger.info(
-                        f"📅 Using historical price for {symbol}: {historical_price.close} "
-                        f"(from {check_date})"
-                    )
-                    return historical_price.close
-
+            price = await self.market_data_service.get_current_price(symbol, market)
         except Exception as e:
-            logger.warning(f"⚠️ Historical price fallback failed for {symbol}: {str(e)}")
-
-        # All fallbacks failed
-        logger.error(f"❌ All price sources failed for {symbol}")
+            logger.warning(f"⚠️ API error for {symbol}: {str(e)}")
+            return None
+        if price and price.is_finite() and price > 0:
+            return price
+        logger.warning(f"⚠️ No live price for {symbol} ({price}); leaving the stored price alone")
         return None
 
     async def apply_quote(
@@ -390,10 +326,8 @@ class PriceUpdateService:
         then written with a new timestamp, so a failed fetch looked like a refresh
         and the gate stopped retrying until the next session.
         """
-        price = await self._get_price_with_fallback(
-            symbol=symbol, market=market, allow_historical_fallback=False
-        )
-        if not price or not price.is_finite() or price <= 0:
+        price = await self._fetch_live_price(symbol=symbol, market=market)
+        if price is None:
             return None
         prev = await self.market_data_service.get_previous_close(symbol, market)
         return price, prev
@@ -695,9 +629,6 @@ class PriceUpdateService:
 
             async def _fetch_quote(symbol: str, market: str):
                 async with _sem:
-                    # No historical fallback here: these holdings already carry
-                    # a price, and writing an old close over a good one is
-                    # strictly worse than leaving it until the next run.
                     quote = await self._fetch_live_quote(symbol, market)
                     if quote is None:
                         return symbol, None, None
