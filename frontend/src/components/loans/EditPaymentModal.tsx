@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, FormEvent } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useUpdatePayment } from '@/hooks/useLoans';
 import type { LoanPaymentRecord } from '@/services/loanService';
 import { Modal } from '@/components/ui/Modal';
@@ -13,7 +14,7 @@ interface Props {
 }
 
 export function EditPaymentModal({ loanId, payment, onClose }: Props) {
-
+  const { t } = useTranslation('loans');
   const updatePayment = useUpdatePayment();
 
   const [paymentDate, setPaymentDate] = useState(payment.payment_date);
@@ -25,7 +26,7 @@ export function EditPaymentModal({ loanId, payment, onClose }: Props) {
 
   const splitError =
     principalPortion > 0 && Math.abs(principalPortion + interestPortion - totalAmount) > 0.01
-      ? 'Principal + interest must equal total'
+      ? t('paymentModal.error.splitMismatch', 'Principal + interest must equal total')
       : null;
 
   const isValid = totalAmount > 0 && principalPortion >= 0 && !splitError;
@@ -53,12 +54,12 @@ export function EditPaymentModal({ loanId, payment, onClose }: Props) {
       onClose={onClose}
       size="sm"
       closeOnOverlay={false}
-      title={<>Edit Payment</>}
+      title={t('paymentHistory.editPayment', 'Edit payment')}
       description={payment.payment_date}
     >
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
-          <label htmlFor="ep-date" className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">Payment Date</label>
+          <label htmlFor="ep-date" className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">{t('paymentHistory.colDate', 'Date')}</label>
           <input
             id="ep-date"
             type="date"
@@ -70,7 +71,7 @@ export function EditPaymentModal({ loanId, payment, onClose }: Props) {
         </div>
 
         <div>
-          <label htmlFor="ep-total" className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">Total Amount</label>
+          <label htmlFor="ep-total" className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">{t('paymentHistory.colTotal', 'Total')}</label>
           <AmountInput
             min="1"
             id="ep-total"
@@ -83,7 +84,7 @@ export function EditPaymentModal({ loanId, payment, onClose }: Props) {
 
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label htmlFor="ep-principal" className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">Principal</label>
+            <label htmlFor="ep-principal" className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">{t('paymentHistory.colPrincipal', 'Principal')}</label>
             <AmountInput
               id="ep-principal"
               required
@@ -93,7 +94,7 @@ export function EditPaymentModal({ loanId, payment, onClose }: Props) {
             />
           </div>
           <div>
-            <label htmlFor="ep-interest" className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">Interest (auto)</label>
+            <label htmlFor="ep-interest" className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">{t('editPayment.interestAuto', 'Interest (auto)')}</label>
             <input
               id="ep-interest"
               type="number"
@@ -111,7 +112,7 @@ export function EditPaymentModal({ loanId, payment, onClose }: Props) {
         )}
 
         <div>
-          <label htmlFor="ep-notes" className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">Notes</label>
+          <label htmlFor="ep-notes" className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">{t('editPayment.notes', 'Notes')}</label>
           <textarea
             id="ep-notes"
             rows={2}
@@ -127,14 +128,14 @@ export function EditPaymentModal({ loanId, payment, onClose }: Props) {
             onClick={onClose}
             className="flex-1 py-2.5 rounded-xl border border-gray-300 dark:border-gray-600 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
           >
-            Cancel
+            {t('paymentModal.cancel', 'Cancel')}
           </button>
           <button
             type="submit"
             disabled={!isValid || updatePayment.isPending}
             className="flex-1 py-2.5 rounded-xl bg-primary-700 hover:bg-primary-800 text-sm font-medium text-white transition-colors disabled:opacity-50"
           >
-            {updatePayment.isPending ? 'Saving…' : 'Save Changes'}
+            {updatePayment.isPending ? t('editPayment.saving', 'Saving…') : t('editPayment.save', 'Save Changes')}
           </button>
         </div>
       </form>

@@ -168,5 +168,11 @@
     "colInterest": "利息",
     "editPayment": "編輯還款",
     "deletePayment": "刪除還款"
+  },
+  "editPayment": {
+    "interestAuto": "利息（自動計算）",
+    "notes": "備註",
+    "saving": "儲存中…",
+    "save": "儲存變更"
   }
 }

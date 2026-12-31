@@ -268,7 +268,11 @@
     "today": "今日",
     "trend": "趨勢",
     "tryAnotherWallet": "試試其他錢包分頁，或新增一筆持股。",
-    "value": "價值"
+    "value": "價值",
+    "statusLive": "即時",
+    "statusOffline": "離線",
+    "statusSyncing": "同步中",
+    "buy": "買入"
   },
   "holdingsCountLabel": "項持股",
   "holdingsHeading": "持倉",
@@ -580,7 +584,18 @@
       "syncingHint": "可能需要一點時間，完成後圖表會自動更新。"
     },
     "expandChart": "放大圖表",
-    "collapseChart": "縮小圖表"
+    "collapseChart": "縮小圖表",
+    "exportCsv": "將持股匯出為 CSV",
+    "back": "返回",
+    "clearBenchmark": "清除自訂基準",
+    "emptyPeriod": "這段期間沒有走勢資料",
+    "emptyPeriodHint": "試試較長的期間。",
+    "gaps": {
+      "title": "歷史價格不完整",
+      "fetching": "正在補抓 {{symbols}} 的價格…",
+      "missing": "缺少 {{symbols}} 的價格。",
+      "sync": "立即同步"
+    }
   },
   "types": {
     "all": "所有類型",
@@ -795,5 +810,13 @@
       "importFailed": "匯入失敗：{{message}}",
       "unknownError": "未知錯誤"
     }
+  },
+  "editPage": {
+    "notFound": "找不到這筆持股",
+    "notFoundHint": "這筆持股不存在，可能已經刪除。",
+    "current": "目前持股資訊",
+    "sector": "產業（選填）",
+    "after": "更新後摘要",
+    "save": "儲存變更"
   }
 }

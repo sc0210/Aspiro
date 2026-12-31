@@ -593,7 +593,7 @@
     "paceShort_other": "In a typical month, spending and investing come to {{amount}} more than comes in (median of the last {{count}} months).",
     "streak_one": "{{count}} month saving",
     "streak_other": "{{count}} months in a row saving",
-    "bestMonth": "Best month this year",
+    "bestMonth": "Last month was the best of the past year",
     "toGo": "{{amount}} to go",
     "status": {
       "done": "Funded ✓",

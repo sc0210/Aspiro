@@ -268,7 +268,11 @@
     "today": "today",
     "trend": "Trend",
     "tryAnotherWallet": "Try another wallet tab or add a new holding.",
-    "value": "Value"
+    "value": "Value",
+    "statusLive": "Live",
+    "statusOffline": "Offline",
+    "statusSyncing": "Syncing",
+    "buy": "Buy"
   },
   "holdingsCountLabel": "holdings",
   "holdingsHeading": "Holdings",
@@ -584,7 +588,18 @@
       "syncingHint": "This may take a moment. The chart will update automatically."
     },
     "expandChart": "Expand chart",
-    "collapseChart": "Collapse chart"
+    "collapseChart": "Collapse chart",
+    "exportCsv": "Export holdings to CSV",
+    "back": "Back",
+    "clearBenchmark": "Clear custom benchmark",
+    "emptyPeriod": "No trend data for this period",
+    "emptyPeriodHint": "Try a longer period.",
+    "gaps": {
+      "title": "Incomplete history",
+      "fetching": "Fetching missing price data for {{symbols}}…",
+      "missing": "Missing price data for {{symbols}}.",
+      "sync": "Sync now"
+    }
   },
   "types": {
     "all": "All Types",
@@ -802,5 +817,13 @@
       "importFailed": "Import failed: {{message}}",
       "unknownError": "Unknown error"
     }
+  },
+  "editPage": {
+    "notFound": "Holding not found",
+    "notFoundHint": "The holding you're looking for doesn't exist.",
+    "current": "Current Holding Information",
+    "sector": "Sector (optional)",
+    "after": "Updated Investment Summary",
+    "save": "Update Holding"
   }
 }

@@ -585,7 +585,7 @@
     "paceSaving_other": "典型的一個月能存下 {{amount}}（近 {{count}} 個月中位數）。",
     "paceShort_other": "典型的一個月，支出和投資比收入多 {{amount}}（近 {{count}} 個月中位數）。",
     "streak_other": "連續 {{count}} 個月有存到錢",
-    "bestMonth": "今年存最多的一個月",
+    "bestMonth": "上個月是近一年存最多的一個月",
     "toGo": "還差 {{amount}}",
     "status": {
       "done": "已達成 ✓",
