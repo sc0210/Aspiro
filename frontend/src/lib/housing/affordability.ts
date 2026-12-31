@@ -27,7 +27,7 @@
  * All amounts are base currency (TWD). Pure and unit-testable: no fetching.
  */
 
-import { DEFAULT_TARGETS, type ReadinessTargets } from './readiness';
+import { DEFAULT_TARGETS, expensesAfterBuying, type ReadinessTargets } from './readiness';
 
 /** Which limit is holding the affordable price down. */
 export type BindingConstraint = 'cash' | 'liquid' | 'cashFlow' | 'payment' | 'none';
@@ -44,6 +44,8 @@ export interface AffordabilityInputs {
     monthlyIncome: number;
     /** Average monthly living expenses, excluding future housing cost. */
     monthlyExpenses: number;
+    /** The rent inside `monthlyExpenses`: paid while saving, gone after buying. */
+    monthlyRent?: number;
 
     /** Down-payment share of price, percent (e.g. 30). */
     downPaymentPct: number;
@@ -178,10 +180,11 @@ const nonNeg = (n: number) => (Number.isFinite(n) && n > 0 ? n : 0);
  *
  * Cash-flow side — monthly housing cost is also linear in price:
  *   housing(price) = price · (1 − down%/100) · k + price · ownership%/100/12
- *   ④ income − expenses − housing ≥ min ⇒ price ≤ budget / housingRate
+ *   ④ income − (expenses − rent) − housing ≥ min ⇒ price ≤ budget / housingRate
  *      loan(price) · k ≤ income / 3      ⇒ price ≤ (income / 3) / loanRate
  */
 export function calcAffordability(inputs: AffordabilityInputs): AffordabilityCeiling {
+    // The buffer keeps the rent in: six months of runway still has to house you.
     const t: ReadinessTargets = {
         ...proportionateTargets(inputs.monthlyIncome, inputs.monthlyExpenses),
         ...(inputs.targets ?? {}),
@@ -200,7 +203,7 @@ export function calcAffordability(inputs: AffordabilityInputs): AffordabilityCei
     const liquidCeiling = upfrontRate > 0 ? nonNeg(inputs.liquidFunds / upfrontRate) : Infinity;
 
     // ④ keep a healthy monthly surplus
-    const monthlyBudget = inputs.monthlyIncome - inputs.monthlyExpenses - t.monthlyCashFlowMin;
+    const monthlyBudget = inputs.monthlyIncome - expensesAfterBuying(inputs) - t.monthlyCashFlowMin;
     const cashFlowCeiling = housingRate > 0 ? nonNeg(monthlyBudget / housingRate) : Infinity;
 
     const maxPayment = nonNeg(inputs.monthlyIncome * MAX_PAYMENT_SHARE);
@@ -233,7 +236,7 @@ export function calcAffordability(inputs: AffordabilityInputs): AffordabilityCei
         binding,
         upfrontCash,
         monthlyHousingCost,
-        monthlySurplus: inputs.monthlyIncome - inputs.monthlyExpenses - monthlyHousingCost,
+        monthlySurplus: inputs.monthlyIncome - expensesAfterBuying(inputs) - monthlyHousingCost,
     };
 }
 

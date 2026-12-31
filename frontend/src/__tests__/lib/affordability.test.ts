@@ -20,6 +20,34 @@ const BASE: AffordabilityInputs = {
     mortgageTermYears: 30,
 };
 
+describe('rent', () => {
+    const RENT = 2 * WAN;
+    const TIGHT = { ...BASE, monthlyExpenses: 14 * WAN };
+
+    it('frees the monthly budget once bought, by exactly the rent', () => {
+        const without = calcAffordability({ ...TIGHT, monthlyExpenses: TIGHT.monthlyExpenses - RENT });
+        const withRent = calcAffordability({ ...TIGHT, monthlyRent: RENT });
+        expect(withRent.binding).toBe('cashFlow');
+        expect(withRent.cashFlowCeiling).toBeCloseTo(without.cashFlowCeiling, 0);
+        expect(withRent.cashFlowCeiling).toBeGreaterThan(calcAffordability(TIGHT).cashFlowCeiling);
+    });
+
+    it('is still paid while saving, and still sizes the buffer', () => {
+        const withRent = { ...TIGHT, monthlyRent: RENT };
+        expect(projectAffordability(withRent).monthlySavings).toBe(6 * WAN);
+        expect(calcAffordability(withRent).cashCeiling).toBe(calcAffordability(TIGHT).cashCeiling);
+    });
+
+    it('leaves the scorecard surplus agreeing with the ceiling', () => {
+        const inputs = { ...TIGHT, monthlyRent: RENT };
+        const r = calcAffordability(inputs);
+        expect(evaluateReadiness({
+            ...inputs, debtBalance: 0, refinancedLowRate: false,
+            cashNeededAtPurchase: r.upfrontCash, monthlyHousingCost: r.monthlyHousingCost,
+        }).monthlySurplus).toBeCloseTo(r.monthlySurplus, 6);
+    });
+});
+
 describe('calcAffordability', () => {
     it('returns a positive ceiling for a household with assets and surplus', () => {
         const r = calcAffordability(BASE);

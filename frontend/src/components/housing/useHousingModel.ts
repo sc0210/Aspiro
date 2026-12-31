@@ -89,8 +89,10 @@ export function useHousingModel(derived: SimulatorDerived) {
                     hasLinkedPayments: cashFlow.hasLinkedPayments,
                 }, debt > 0))
                 : num(stats?.monthlyExpenses),
+            // Unknown in the one-month fallback, so it stays counted there too.
+            monthlyRent: cashFlow.hasData ? cashFlow.avgMonthlyRent : 0,
         };
-    }, [stats, cashFlow.hasData, cashFlow.avgMonthlyIncome, cashFlow.avgMonthlyExpense,
+    }, [stats, cashFlow.hasData, cashFlow.avgMonthlyIncome, cashFlow.avgMonthlyExpense, cashFlow.avgMonthlyRent,
         cashFlow.avgMonthlyDebtService, cashFlow.avgMonthlyUnlinkedLoanPayment, cashFlow.hasLinkedPayments]);
 
     const cashFlowBasisMonths = cashFlow.hasData ? cashFlow.monthsAveraged : 0;
@@ -105,6 +107,7 @@ export function useHousingModel(derived: SimulatorDerived) {
             liquidFunds: seed.liquidFunds,
             monthlyIncome: seed.monthlyIncome,
             monthlyExpenses: seed.monthlyExpenses,
+            monthlyRent: seed.monthlyRent,
             ...derived.terms,
         }),
         [seed, derived.terms],

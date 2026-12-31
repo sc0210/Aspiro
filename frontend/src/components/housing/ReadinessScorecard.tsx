@@ -29,6 +29,8 @@ export interface ReadinessSeed {
     financialAssets: number;
     monthlyIncome: number;
     monthlyExpenses: number;
+    /** The rent inside `monthlyExpenses`, which ends after buying. */
+    monthlyRent: number;
 }
 
 interface Props {
@@ -113,9 +115,10 @@ export function ReadinessScorecard({ seed, cashNeededAtPurchase, monthlyHousingC
             cashNeededAtPurchase,
             monthlyIncome: v.monthlyIncome,
             monthlyExpenses: v.monthlyExpenses,
+            monthlyRent: v.monthlyRent,
             monthlyHousingCost,
         }),
-        [v.debtBalance, refinanced, v.liquidFunds, v.financialAssets, cashNeededAtPurchase, v.monthlyIncome, v.monthlyExpenses, monthlyHousingCost],
+        [v.debtBalance, refinanced, v.liquidFunds, v.financialAssets, cashNeededAtPurchase, v.monthlyIncome, v.monthlyExpenses, v.monthlyRent, monthlyHousingCost],
     );
 
     // ETA to close the liquid-funds gap at current net savings.
@@ -325,6 +328,7 @@ export function ReadinessScorecard({ seed, cashNeededAtPurchase, monthlyHousingC
                     <WanField label={t('housing.ready.fDebt', 'Personal-loan balance (信貸)')} value={v.debtBalance} onChange={(n) => setField('debtBalance', n, WAN)} isValueVisible={isValueVisible} />
                     <RawField label={t('housing.ready.fIncome', 'Monthly income')} value={v.monthlyIncome} onChange={(n) => setField('monthlyIncome', n)} isValueVisible={isValueVisible} />
                     <RawField label={t('housing.ready.fExpense', 'Monthly expenses')} value={v.monthlyExpenses} onChange={(n) => setField('monthlyExpenses', n)} isValueVisible={isValueVisible} />
+                    <RawField label={t('housing.ready.fRent', 'Rent within that (ends after buying)')} value={v.monthlyRent} onChange={(n) => setField('monthlyRent', n)} isValueVisible={isValueVisible} />
                     <label className="flex items-center gap-2 text-xs text-gray-600 dark:text-gray-300 self-end pb-1">
                         <input type="checkbox" checked={refinanced} onChange={(e) => setRefinanced(e.target.checked)} className="rounded border-gray-300 dark:border-gray-600 text-indigo-600 focus-visible:ring-indigo-500 cursor-pointer" />
                         {t('housing.ready.refi', 'Debt refinanced to a low rate')}
