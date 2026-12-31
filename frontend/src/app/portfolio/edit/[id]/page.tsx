@@ -73,7 +73,7 @@ export default function EditHoldingPage() {
   const params = useParams();
   const holdingId = params.id as string;
   const { getModeIndicator, getModeMessage, getErrorMessage, isDemo } = useModeAwareUI();
-  const { t } = useTranslation(['portfolio']);
+  const { t, i18n } = useTranslation(['portfolio']);
   const schema = useMemo(() => makeSchema(t), [t]);
   const [isLoading, setIsLoading] = useState(true);
   const [holding, setHolding] = useState<PortfolioHolding | null>(null);
@@ -391,7 +391,7 @@ export default function EditHoldingPage() {
               </div>
               <div>
                 <span className="text-gray-600 dark:text-gray-400">{t('portfolio:fields.lastUpdated', 'Last Updated')}</span>
-                <div className="font-medium text-gray-900 dark:text-gray-100">{new Date(holding.lastUpdated).toLocaleDateString()}</div>
+                <div className="font-medium text-gray-900 dark:text-gray-100">{new Date(holding.lastUpdated).toLocaleDateString(i18n.language)}</div>
               </div>
             </div>
           </div>
@@ -447,7 +447,7 @@ export default function EditHoldingPage() {
                 <Input
                   {...register('symbol')}
                   label={t('portfolio:fields.symbol', 'Symbol')}
-                  placeholder="e.g., AAPL, STI, BTC"
+                  placeholder="AAPL, 0050, BTC"
                   error={errors.symbol?.message}
                   required
                 />
@@ -455,7 +455,7 @@ export default function EditHoldingPage() {
                 <Input
                   {...register('name')}
                   label={t('portfolio:fields.namePlaceholder', 'Investment Name')}
-                  placeholder="e.g., Apple Inc., SPDR STI ETF"
+                  placeholder="Apple Inc."
                   error={errors.name?.message}
                   required
                 />

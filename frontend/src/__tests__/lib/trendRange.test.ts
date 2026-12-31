@@ -212,12 +212,12 @@ describe('returnSinceStart', () => {
 
 describe('benchmark window', () => {
     it('always asks for a length the API takes', () => {
-        expect(benchmarkDaysFrom('2027-01-01', '2027-01-01')).toBe(7);
+        expect(benchmarkDaysFrom('2027-01-01', '2027-01-01')).toBe(14);
         expect(benchmarkDaysFrom('2015-01-01', '2027-01-01')).toBe(1825);
     });
 
     it('counts back from today, not from the end of a past period', () => {
-        expect(benchmarkDaysFrom('2026-03-01', '2026-12-31')).toBe(312);
+        expect(benchmarkDaysFrom('2026-03-01', '2026-12-31')).toBe(319);
     });
 
     it('starts from the last close before a period that opens on a holiday', () => {

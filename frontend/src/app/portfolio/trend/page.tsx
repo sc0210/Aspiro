@@ -933,7 +933,7 @@ export default function TrendPage() {
 
     useEffect(() => {
         if (!isBenchmarkError || !benchmarkError) return;
-        toast.error(`Benchmark "${selectedBenchmark}": ${(benchmarkError as Error).message}`, { id: 'benchmark-error' });
+        toast.error(t('portfolio:trend.benchmarkFailed', { symbol: selectedBenchmark, reason: (benchmarkError as Error).message }), { id: 'benchmark-error' });
         setSelectedBenchmark(null);
         setCustomBenchmarkInput('');
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1285,7 +1285,7 @@ export default function TrendPage() {
                                 isPositivePeriod ? 'text-rise-700 dark:text-rise-400' : 'text-fall-700 dark:text-fall-400',
                             )}
                             title={
-                                t('trend.summaryPeriodReturnTooltip')
+                                t('portfolio:trend.stripReturnTooltip')
                             }
                         >
                             {t('trend.summaryReturn', 'Return')}:&nbsp;
@@ -1326,7 +1326,7 @@ export default function TrendPage() {
                     <div className="flex-shrink-0 flex items-center gap-2 px-4 py-1.5 bg-primary-50 dark:bg-primary-900/20 border-b border-primary-100 dark:border-primary-800/30">
                         <div className="w-3 h-3 rounded-full border-2 border-primary-400 border-t-transparent animate-spin flex-shrink-0" />
                         <span className="text-[11px] text-primary-700 dark:text-primary-400 font-medium">
-                            Refreshing data…
+                            {t('portfolio:header.refreshing')}
                         </span>
                     </div>
                 )}
@@ -1518,10 +1518,10 @@ export default function TrendPage() {
                                             {isFeatureTemporarilyDisabled ? (
                                                 <>
                                                     <p className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                                                        Historical chart coming soon
+                                                        {t('portfolio:trend.unavailable')}
                                                     </p>
                                                     <p className="text-xs text-gray-500 dark:text-gray-400">
-                                                        Portfolio trend data is temporarily unavailable. Please check back soon.
+                                                        {t('portfolio:trend.unavailableHint')}
                                                     </p>
                                                 </>
                                             ) : hasNoHistoricalData ? (

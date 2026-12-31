@@ -177,12 +177,13 @@ export function returnSinceStart(
 
 /**
  * Days of benchmark history to ask for so it reaches back to `from`. The API counts
- * back from today, whatever day the period ends, and takes 7 to 1825. The extra week
- * brings in the close before a period that starts on a weekend or holiday.
+ * back from today, whatever day the period ends, and takes 7 to 1825. The extra two
+ * weeks bring in the close before a period that starts in a market break, Lunar New
+ * Year's included.
  */
 export function benchmarkDaysFrom(from: string, today: string = businessToday()): number {
     const days = (Date.parse(today) - Date.parse(from)) / 86_400_000;
-    return Math.min(1825, Math.max(7, days + 7));
+    return Math.min(1825, Math.max(7, days + 14));
 }
 
 /**

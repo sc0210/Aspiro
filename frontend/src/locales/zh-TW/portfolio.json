@@ -595,7 +595,11 @@
       "fetching": "正在補抓 {{symbols}} 的價格…",
       "missing": "缺少 {{symbols}} 的價格。",
       "sync": "立即同步"
-    }
+    },
+    "benchmarkFailed": "無法載入 {{symbol}}：{{reason}}",
+    "unavailable": "走勢圖暫時無法使用",
+    "unavailableHint": "請稍後再試。",
+    "stripReturnTooltip": "損益 ÷（期初價值 + 本期投入的一半），即 Simple Dietz 算法，會受投入時點影響。"
   },
   "types": {
     "all": "所有類型",

@@ -67,8 +67,9 @@ from app.utils.datetime_helpers import business_today, utc_now
 TWSE_USER_AGENT = "Mozilla/5.0 (compatible; Aspiro/1.0)"
 TWSE_REQUEST_INTERVAL_SECONDS = 2.0
 # The exchanges serve one month per request, so they are asked first only for a
-# window this short: the daily syncs, not a year's backfill.
-OFFICIAL_FIRST_MAX_DAYS = 31
+# window this short: the daily syncs and the trend page's 30 days (which asks for
+# two weeks more, to reach the close before it), not a year's backfill.
+OFFICIAL_FIRST_MAX_DAYS = 45
 # One request at a time: a sync fetches several symbols at once.
 _official_request_lock = asyncio.Lock()
 

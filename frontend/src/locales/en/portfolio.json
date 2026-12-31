@@ -599,7 +599,11 @@
       "fetching": "Fetching missing price data for {{symbols}}…",
       "missing": "Missing price data for {{symbols}}.",
       "sync": "Sync now"
-    }
+    },
+    "benchmarkFailed": "Couldn't load {{symbol}}: {{reason}}",
+    "unavailable": "The trend chart is unavailable right now",
+    "unavailableHint": "Please check back soon.",
+    "stripReturnTooltip": "Gain ÷ (start value + half of the money added), the Simple Dietz method. When you add money changes it."
   },
   "types": {
     "all": "All Types",
