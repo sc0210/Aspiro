@@ -29,10 +29,7 @@ export function yearFigures(report: YearReport): YearFigures {
             .map(([, months]) => months));
     const spending = byMonth(Object.values(report.spending));
     const earned = income(true);
-    // An opening balance booked on 1 January is not income of the year.
-    const other = income(false);
-    if (other.length > 0) other[0] -= total(Object.entries(report.openingIncome).filter(([category]) => !isEarned(category)).map(([, v]) => v));
-    return { spending, earned, kept: earned.map((v, i) => v - spending[i]), other };
+    return { spending, earned, kept: earned.map((v, i) => v - spending[i]), other: income(false) };
 }
 
 export function running(values: number[]): number[] {
@@ -94,12 +91,15 @@ export type BridgeKey = 'kept' | 'other' | 'principal' | 'market' | 'rest';
  * Why net worth changed: what was kept from earnings, other income, loan principal
  * paid off (spending on the way out, but it is owed no longer) and market moves.
  * `rest` is what those leave over: money held for others, holdings without a market
- * price, unlinked sales, and 1 January's own spending, which the opening balance
- * already reflects. Without a market figure it holds that too.
+ * price, unlinked sales. Without a market figure it holds that too. The change is
+ * read from the close of 1 January, so that day's own rows are left out of the lines.
  */
 export function netWorthBridge(report: YearReport, change: number, market: number | null): { key: BridgeKey; amount: number }[] {
     const figures = yearFigures(report);
-    const [kept, other] = [total(figures.kept), total(figures.other)];
+    const opening = (earned: boolean) => total(
+        Object.entries(report.openingIncome).filter(([category]) => isEarned(category) === earned).map(([, amount]) => amount));
+    const kept = total(figures.kept) - opening(true) + report.openingSpending;
+    const other = total(figures.other) - opening(false);
     const rest = change - kept - other - report.principal - (market ?? 0);
     return [
         { key: 'kept' as const, amount: kept }, { key: 'other' as const, amount: other },
@@ -108,11 +108,11 @@ export function netWorthBridge(report: YearReport, change: number, market: numbe
     ].filter((line) => line.key === 'kept' || Math.abs(line.amount) >= 1);
 }
 
-/** The year's time-weighted return in percent, and the day it is measured from. */
-export function yearReturn(daily: { date: string; return: number }[], year: number): { percent: number; from: string } | null {
+/** The year's time-weighted return in percent, over the days something was held. */
+export function yearReturn(daily: { date: string; return: number }[], year: number): { percent: number; from: string; to: string } | null {
     const days = daily.filter((d) => d.date >= `${year}-01-01` && d.date <= `${year}-12-31`);
     if (days.length === 0) return null;
-    return { percent: (days.reduce((growth, d) => growth * (1 + Number(d.return)), 1) - 1) * 100, from: days[0].date };
+    return { percent: (days.reduce((growth, d) => growth * (1 + Number(d.return)), 1) - 1) * 100, from: days[0].date, to: days[days.length - 1].date };
 }
 
 export interface GroupShare {
@@ -151,7 +151,7 @@ export type YearInsight =
     | { kind: 'habit'; tone: 'good'; entries: number; days: number };
 
 /** What stands out, and what to work on next: arithmetic on figures the page shows, nothing guessed. */
-export function yearInsights(report: YearReport): YearInsight[] {
+export function yearInsights(report: YearReport, today: Date = new Date()): YearInsight[] {
     const out: YearInsight[] = [];
     const { spending, earned, kept } = yearFigures(report);
     const from = report.firstMonth - 1;
@@ -167,18 +167,20 @@ export function yearInsights(report: YearReport): YearInsight[] {
             out.push({ kind: 'halves', tone: up ? 'warn' : 'good', first, second, movers });
         }
     }
-    // The last three finished months: what loans take now, not a year's average.
-    const recent = [Math.max(from, report.finished - 3), report.finished] as const;
+    // The last three finished months: what loans take now, so not for a year long past.
+    const current = report.year >= defaultReviewYear(today);
+    const recent = [report.finished - 3, report.finished] as const;
     const recentEarned = total(earned.slice(...recent));
     const loans = total((report.spending['group:loan'] ?? []).slice(...recent));
-    if (recentEarned > 0 && loans / recentEarned > LOAN_SHARE) {
+    if (current && months >= 3 && recentEarned > 0 && loans / recentEarned > LOAN_SHARE) {
         out.push({ kind: 'loans', tone: 'warn', share: (loans / recentEarned) * 100 });
     }
     const [earnedAll, keptAll] = [total(earned.slice(from, report.finished)), total(kept.slice(from, report.finished))];
     if (earnedAll > 0) {
         const rate = (keptAll / earnedAll) * 100;
         if (keptAll < 0) out.push({ kind: 'overspent', tone: 'warn', amount: -keptAll });
-        else if (rate < TARGET_RATE) out.push({ kind: 'saveMore', tone: 'info', rate, monthly: ((TARGET_RATE / 100) * earnedAll - keptAll) / months });
+        // Rounded, as the sentence prints it: "20%, a little more makes it 20%" says nothing.
+        else if (Math.round(rate) < TARGET_RATE) out.push({ kind: 'saveMore', tone: 'info', rate, monthly: ((TARGET_RATE / 100) * earnedAll - keptAll) / months });
         else out.push({ kind: 'saved', tone: 'good', rate });
     }
     const large = total(report.large.map((row) => row.amount));

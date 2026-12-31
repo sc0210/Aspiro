@@ -83,9 +83,10 @@ class YearReport(BaseModel):
     # Own income per category.
     income: Dict[str, List[float]]
     large: List[LargeExpense]
-    # Income dated 1 January, where a ledger books its opening balance: the year's
-    # change in net worth is read from that day's close, so it is already in it.
+    # 1 January's part of the two above: the year's change in net worth is read from
+    # that day's close, where a ledger books its opening balance.
     opening_income: Dict[str, float]
+    opening_spending: float
     # What payments took off loans after that day.
     principal: float
     # Rows recorded, and days with at least one.

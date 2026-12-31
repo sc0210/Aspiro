@@ -1709,7 +1709,7 @@
       "drift": "下半年每月比上半年 {{amount}}",
       "bridge": {
         "title": "淨資產為什麼變化",
-        "summary": "從 {{open}} 到 {{close}}，{{change}}。",
+        "summary": "從 1 月 1 日結束時的 {{open}} 到 {{close}}，{{change}}。",
         "kept": "靠自己存下的",
         "other": "其他收入（家人、紅包等）",
         "principal": "還掉的貸款本金",
@@ -1719,7 +1719,7 @@
       },
       "performance": {
         "title": "投資和大盤比",
-        "hint": "時間加權報酬，不受投入金額和時點影響，不含股利。",
+        "hint": "時間加權報酬，都換算成台幣，不受投入金額和時點影響，不含股利。",
         "link": "看完整走勢"
       },
       "insight": {

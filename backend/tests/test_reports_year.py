@@ -115,9 +115,18 @@ async def test_what_moved_net_worth_starts_after_new_years_day(async_session):
         (date(2026, 3, 1), "Dining", OUT, 50),
     ])
     year = await ReportsService(async_session).get_year(user, 2026, today=TODAY)
-    assert year.opening_income == {"Others": 500_000}
+    assert (year.opening_income, year.opening_spending) == ({"Others": 500_000}, 900)
     assert year.principal == 1_700  # no split stored: the whole payment came off
     assert (year.entries, year.days) == (5, 3)
+
+
+@pytest.mark.asyncio
+async def test_a_transfer_is_one_entry(async_session):
+    move = {"transfer_group_id": uuid_module.uuid4()}
+    user = await _ledger(async_session, [
+        (date(2026, 2, 1), "Transfer", OUT, 10, move), (date(2026, 2, 1), "Move in", IN, 10, move), (date(2026, 2, 2), "Dining", OUT, 5)])
+    year = await ReportsService(async_session).get_year(user, 2026, today=TODAY)
+    assert (year.entries, year.days) == (2, 2)
 
 
 @pytest.mark.asyncio

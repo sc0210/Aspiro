@@ -255,7 +255,7 @@ export function demoYearReport(year: number, today: Date = new Date()): YearRepo
     return {
         year, elapsed, finished: running ? elapsed - 1 : 12, firstYear: first.getFullYear(),
         firstMonth: first.getFullYear() === year ? first.getMonth() + 1 : 1, spending, income, large: [],
-        openingIncome: {}, principal: 0,
+        openingIncome: {}, openingSpending: 0, principal: 0,
         entries: months.reduce((n, m) => n + (m?.categoryBreakdown.reduce((c, r) => c + r.transactionCount, 0) ?? 0), 0), days: 0,
     };
 }

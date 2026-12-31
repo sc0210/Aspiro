@@ -1713,7 +1713,7 @@
       "drift": "{{amount}} a month against the first half",
       "bridge": {
         "title": "Why net worth changed",
-        "summary": "{{open}} to {{close}}, {{change}}.",
+        "summary": "{{open}} at the close of 1 January to {{close}}, {{change}}.",
         "kept": "Kept from earnings",
         "other": "Other income (family, gifts)",
         "principal": "Loan principal paid off",
@@ -1723,7 +1723,7 @@
       },
       "performance": {
         "title": "Investments against the market",
-        "hint": "Time-weighted: leaves out when and how much you added. Without dividends.",
+        "hint": "Time-weighted and in TWD: leaves out when and how much you added. Without dividends.",
         "link": "See the trend"
       },
       "insight": {

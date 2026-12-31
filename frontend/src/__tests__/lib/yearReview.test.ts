@@ -7,7 +7,7 @@ import type { YearReport } from '@/services/reportsService';
 
 const report = (over: Partial<YearReport> = {}): YearReport => ({
     year: 2026, elapsed: 4, finished: 3, firstMonth: 1, firstYear: 2025, large: [],
-    openingIncome: {}, principal: 0, entries: 0, days: 0,
+    openingIncome: {}, openingSpending: 0, principal: 0, entries: 0, days: 0,
     spending: { 'group:food': [10, 20, 30, 5], 'group:housing': [100, 100, 100, 100] },
     income: { Salary: [200, 200, 200, 0], Dividends: [0, 10, 0, 0], Gift: [0, 0, 9_000, 0] },
     ...over,
@@ -69,10 +69,10 @@ describe('why the year went as it did', () => {
     });
 
     it('splits the change so that the lines add up to it, from the close of 1 January', () => {
-        const lines = netWorthBridge(whole({ openingIncome: { Gift: 900 }, principal: 240 }), 2_000, 500);
-        // The gift is the opening balance, booked on 1 January.
+        const lines = netWorthBridge(whole({ openingIncome: { Gift: 900, Salary: 30 }, openingSpending: 4, principal: 240 }), 2_000, 500);
+        // What was dated 1 January is in the opening balance already: the gift, 30 of salary, 4 spent.
         expect(lines).toEqual([
-            { key: 'kept', amount: 780 }, { key: 'principal', amount: 240 }, { key: 'market', amount: 500 }, { key: 'rest', amount: 480 },
+            { key: 'kept', amount: 754 }, { key: 'principal', amount: 240 }, { key: 'market', amount: 500 }, { key: 'rest', amount: 506 },
         ]);
         expect(lines.reduce((sum, line) => sum + line.amount, 0)).toBe(2_000);
         expect(netWorthBridge(whole(), 2_000, null).map((line) => line.key)).toEqual(['kept', 'other', 'rest']);
@@ -88,7 +88,7 @@ describe('why the year went as it did', () => {
 
     it('compounds the days of that year only', () => {
         const got = yearReturn([{ date: '2025-12-31', return: 1 }, { date: '2026-01-02', return: 0.1 }, { date: '2026-12-31', return: 0.1 }], 2026);
-        expect(got?.from).toBe('2026-01-02');
+        expect([got?.from, got?.to]).toEqual(['2026-01-02', '2026-12-31']);
         expect(got?.percent).toBeCloseTo(21, 6);
         expect(yearReturn([], 2026)).toBeNull();
     });
@@ -99,13 +99,16 @@ describe('why the year went as it did', () => {
     });
 
     it('names what stands out', () => {
-        const kinds = (r: YearReport) => yearInsights(r).map((i) => i.kind);
+        const kinds = (r: YearReport) => yearInsights(r, new Date(2027, 0, 5)).map((i) => i.kind);
         const large = [{ date: '2026-03-01', description: '', category: 'Shopping', amount: 60 }];
         expect(kinds(whole({ large, days: 200 }))).toEqual(['halves', 'loans', 'saved', 'large', 'habit']);
         expect(yearInsights(whole())[0]).toMatchObject({ first: 10, second: 60, tone: 'warn', movers: [{ group: 'group:loan' }] });
         const tight = yearInsights(whole({ spending: { 'group:food': Array(12).fill(90) } }));
         expect(tight).toEqual([{ kind: 'saveMore', tone: 'info', rate: 10, monthly: 10 }]);
         expect(kinds(whole({ spending: { 'group:food': Array(12).fill(120) } }))).toEqual(['overspent']);
+        expect(kinds(whole({ spending: { 'group:food': [...Array(11).fill(80), 83] } }))).toEqual(['saved']); // 19.75% prints as 20%
         expect(kinds(report({ elapsed: 1, finished: 0 }))).toEqual([]);
+        // Read years later, loans that were a burden then are not advice now.
+        expect(yearInsights(whole(), new Date(2028, 5, 1)).map((i) => i.kind)).not.toContain('loans');
     });
 });

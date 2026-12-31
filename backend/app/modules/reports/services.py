@@ -14,7 +14,6 @@ import calendar
 from collections import defaultdict
 
 from app.modules.transactions.models import (
-    loan_principal,
     Transaction,
     TransactionType,
 )
@@ -385,14 +384,8 @@ class ReportsService:
         for row in income:
             if row.day == start:
                 opening_income[row.category or "Others"] += twd(row)
-        in_year = and_(*TransactionRepository.counted_conditions(user_uuid), Transaction.transaction_date.between(start, end))
-        entries, days = (await self.db.execute(
-            select(func.count(Transaction.id), func.count(func.distinct(Transaction.transaction_date))).where(in_year)
-        )).one()
-        payments = (await self.db.execute(select(Transaction).where(
-            in_year, Transaction.transaction_date > start,
-            Transaction.loan_id.isnot(None), Transaction.type == TransactionType.EXPENSE,
-        ))).scalars()
+        rows_repo = TransactionRepository(self.db)
+        entries, days = await rows_repo.logged_between(user_uuid, start, end)
         return YearReport(
             year=year,
             elapsed=elapsed,
@@ -404,7 +397,8 @@ class ReportsService:
             large=[LargeExpense(date=row.day.isoformat(), description=row.description or "",
                                 category=row.category or "Others", amount=round(twd(row), 2)) for row in large],
             opening_income=opening_income,
-            principal=float(sum((loan_principal(row) for row in payments), Decimal("0"))),
+            opening_spending=round(sum(twd(row) for row in living if row.day == start), 2),
+            principal=float(await rows_repo.principal_paid(user_uuid, start + timedelta(days=1), end)),
             entries=entries,
             days=days,
         )

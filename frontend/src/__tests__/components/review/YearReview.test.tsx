@@ -32,7 +32,7 @@ const report: YearReport = {
     spending: { 'group:food': [...Array(11).fill(1_000), 13_000], 'group:housing': Array(12).fill(2_000) },
     income: { Salary: Array(12).fill(5_000), Gift: [...Array(11).fill(0), 700_000] },
     large: [{ date: '2026-12-05', description: 'Oven', category: 'Shopping', amount: 12_000 }],
-    openingIncome: {}, principal: 6_000, entries: 1_234, days: 300,
+    openingIncome: {}, openingSpending: 0, principal: 6_000, entries: 1_234, days: 300,
 };
 const show = (over: Record<string, unknown> = {}, isMobile = false) => {
     mockYear.mockReturnValue({ report, previous: null, isLoading: false, isError: false, moves: {}, balances: { isLoading: false, isError: false }, ...over });
