@@ -472,7 +472,7 @@ describe('SharedSpendingTab cancel requests', () => {
 describe('SharedSpendingTab repeating bills', () => {
   const rule = (over: Record<string, unknown> = {}) => ({
     id: 'r1', connection_id: 'conn-1', partner_name: 'Bob', description: 'Rent', total_amount: 30000,
-    currency: 'TWD', frequency: 'monthly', next_occurrence: '2026-12-07', method: 'equal',
+    currency: 'TWD', frequency: 'monthly', next_occurrence: `${new Date().getFullYear()}-12-07`, method: 'equal',
     my_share: 15000, partner_share: 15000, ...over,
   });
 
