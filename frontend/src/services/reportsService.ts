@@ -74,6 +74,24 @@ export interface SpendingReport {
     };
 }
 
+/** A calendar year by month, in TWD (backend `YearReport`). Lists run from January to the last month begun. */
+export interface YearReport {
+    year: number;
+    /** Months begun, and months over: they differ while the year runs. */
+    elapsed: number;
+    finished: number;
+    /** The first month recorded whole (13 when none is); the ones before are not zeros. */
+    firstMonth: number;
+    /** The year the ledger starts in. */
+    firstYear: number;
+    /** Living costs per group ("group:food"). */
+    spending: Record<string, number[]>;
+    /** Own income per category. */
+    income: Record<string, number[]>;
+    /** Single expenses big enough to bend the year, without rent and loans. */
+    large: { date: string; description: string; category: string; amount: number }[];
+}
+
 export interface GoalsReport {
     totalGoals: number;
     activeGoals: number;
@@ -148,6 +166,10 @@ class ReportsService {
 
         log.debug('Monthly trends fetched from backend', response, 'ReportsService');
         return response as ApiResponse<MonthlyTrend[]>;
+    }
+
+    async getYearReport(year: number): Promise<ApiResponse<YearReport>> {
+        return apiClient.get<YearReport>(`/reports/year?year=${year}`) as Promise<ApiResponse<YearReport>>;
     }
 
     /**

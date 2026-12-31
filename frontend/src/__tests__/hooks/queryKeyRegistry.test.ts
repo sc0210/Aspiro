@@ -145,6 +145,7 @@ describe('query key registry', () => {
             ['review-goals', '/review'],
             ['review-context', '/review'],
             ['review-top-transactions', '/review'],
+            ['review-year', '/review'],
             ['portfolio-risk-metrics', 'portfolio analytics'],
             ['portfolio-realized-pnl', 'portfolio analytics'],
             ['portfolio-dividend-income', 'portfolio analytics'],

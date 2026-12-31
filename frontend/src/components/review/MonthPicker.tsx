@@ -1,10 +1,9 @@
 'use client';
 
 import { useTranslation } from 'react-i18next';
-import { ChevronLeftIcon, ChevronRightIcon } from '@heroicons/react/24/outline';
-import { Card } from '@/components/ui/Card';
 import { cn } from '@/utils/cn';
 import { monthLabel, shiftMonth, type MonthRange } from '@/lib/review';
+import { PeriodStepper } from './PeriodStepper';
 
 interface MonthPickerProps {
     range: MonthRange;
@@ -30,56 +29,30 @@ export function MonthPicker({ range, onChange }: MonthPickerProps) {
     const thisMonth = range.today.slice(0, 7);
     const atLatest = next > thisMonth;
 
-    const step =
-        'p-2 rounded-lg min-w-[44px] min-h-[44px] flex items-center justify-center transition-colors ' +
-        'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-gray-900 dark:hover:text-white ' +
-        'focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ' +
-        'disabled:opacity-40 disabled:hover:bg-transparent disabled:cursor-not-allowed';
-
     return (
-        <Card padding="sm" className="flex items-center justify-between gap-3">
-            <button
-                type="button"
-                onClick={() => onChange(previous)}
-                aria-label={t('review.previousMonth', 'Previous month')}
-                className={step}
-            >
-                <ChevronLeftIcon className="w-5 h-5" />
-            </button>
-
-            <div className="min-w-0 text-center">
-                <p className="text-base font-semibold text-gray-900 dark:text-white truncate">
-                    {monthLabel(range.key, i18n.language)}
+        <PeriodStepper
+            label={monthLabel(range.key, i18n.language)}
+            previous={{ label: t('review.previousMonth', 'Previous month'), onClick: () => onChange(previous) }}
+            next={{ label: t('review.nextMonth', 'Next month'), onClick: () => onChange(next), disabled: atLatest }}
+        >
+            {range.partial ? (
+                <p className="text-xs text-gray-500 dark:text-gray-400">
+                    {t('review.soFar', 'Day {{days}} — the month is still running', { days: range.days })}
                 </p>
-                {range.partial ? (
-                    <p className="text-xs text-gray-500 dark:text-gray-400">
-                        {t('review.soFar', 'Day {{days}} — the month is still running', { days: range.days })}
-                    </p>
-                ) : (
-                    range.key !== thisMonth && (
-                        <button
-                            type="button"
-                            onClick={() => onChange(thisMonth)}
-                            className={cn(
-                                'text-xs text-primary-700 dark:text-primary-400 hover:underline',
-                                'focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 rounded',
-                            )}
-                        >
-                            {t('review.backToThisMonth', 'Back to this month')}
-                        </button>
-                    )
-                )}
-            </div>
-
-            <button
-                type="button"
-                onClick={() => onChange(next)}
-                disabled={atLatest}
-                aria-label={t('review.nextMonth', 'Next month')}
-                className={step}
-            >
-                <ChevronRightIcon className="w-5 h-5" />
-            </button>
-        </Card>
+            ) : (
+                range.key !== thisMonth && (
+                    <button
+                        type="button"
+                        onClick={() => onChange(thisMonth)}
+                        className={cn(
+                            'text-xs text-primary-700 dark:text-primary-400 hover:underline',
+                            'focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 rounded',
+                        )}
+                    >
+                        {t('review.backToThisMonth', 'Back to this month')}
+                    </button>
+                )
+            )}
+        </PeriodStepper>
     );
 }

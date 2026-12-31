@@ -1,0 +1,99 @@
+import React from 'react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import i18next from 'i18next';
+import { I18nextProvider } from 'react-i18next';
+import en from '@/locales/en/common.json';
+import transactions from '@/locales/en/transactions.json';
+import { YearReview } from '@/components/review/YearReview';
+import type { YearReport } from '@/services/reportsService';
+
+const mockYear = jest.fn();
+jest.mock('@/hooks/useYearReview', () => ({ useYearReview: (year: number) => mockYear(year) }));
+const mockReplace = jest.fn();
+const mockMode = { isAuthenticated: true, isDemo: false, isLoading: false };
+jest.mock('@/hooks/useAppMode', () => ({ useAppMode: () => mockMode }));
+jest.mock('next/navigation', () => ({ useRouter: () => ({ replace: mockReplace }) }));
+jest.mock('@/contexts/PrivacyContext', () => ({ usePrivacy: () => ({ isValueVisible: true, maskValue: (v: string) => v }) }));
+jest.mock('@/components/layout/DashboardLayout', () => ({ DashboardLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }));
+jest.mock('@/components/layout/PageHeader', () => ({ PageHeader: () => null }));
+
+const i18n = i18next.createInstance();
+i18n.init({
+    lng: 'en', ns: ['common', 'transactions'], defaultNS: 'common', resources: { en: { common: en, transactions } },
+    interpolation: { escapeValue: false }, react: { useSuspense: false },
+});
+
+const YEAR = 2026;
+const report: YearReport = {
+    year: YEAR, elapsed: 12, finished: 12, firstMonth: 1, firstYear: 2025,
+    spending: { 'group:food': [...Array(11).fill(1_000), 13_000], 'group:housing': Array(12).fill(2_000) },
+    income: { Salary: Array(12).fill(5_000), Gift: [...Array(11).fill(0), 700_000] },
+    large: [{ date: '2026-12-05', description: 'Oven', category: 'Shopping', amount: 12_000 }],
+};
+const show = (over: Record<string, unknown> = {}, isMobile = false) => {
+    mockYear.mockReturnValue({ report, previous: null, isLoading: false, isError: false, moves: {}, balances: { isLoading: false, isError: false }, ...over });
+    return render(<I18nextProvider i18n={i18n}><YearReview viewSwitch={null} isMobile={isMobile} /></I18nextProvider>);
+};
+
+beforeEach(() => jest.useFakeTimers({ now: new Date(YEAR, 11, 31, 12) }));
+afterEach(() => jest.useRealTimers());
+
+it('totals the year and keeps a gift apart from what was earned', () => {
+    show();
+    expect(screen.getByRole('button', { name: /^Spent/ })).toHaveTextContent('NT$48,000');
+    expect(screen.getByRole('button', { name: /^Earned/ })).toHaveTextContent('NT$60,000');
+    const kept = screen.getByRole('button', { name: /^Kept/ });
+    expect(kept).toHaveTextContent('NT$12,000');
+    fireEvent.click(kept);
+    expect(screen.getByText(/20% of what you earned/)).toHaveTextContent('NT$700,000 of other income');
+});
+
+it('says what a month costs without the large expenses', () => {
+    show();
+    expect(screen.getByText('Oven')).toBeInTheDocument();
+    expect(screen.getByText(/Without them, a month averages NT\$3,000/)).toBeInTheDocument();
+});
+
+it('lists every month by group on a computer, not on a phone', () => {
+    const { unmount } = show();
+    const food = within(screen.getByRole('table')).getByRole('row', { name: /Food/ });
+    expect(within(food).getAllByRole('cell')).toHaveLength(14);
+    expect(food).toHaveTextContent('24,000');
+    expect(food).not.toHaveTextContent('NT$'); // the unit is in the caption
+    unmount();
+    show({}, true);
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+});
+
+it('compares with last year only when it was recorded whole', () => {
+    const previous = { ...report, year: 2025, spending: { 'group:food': Array(12).fill(3_000) } };
+    const { unmount } = show({ previous });
+    expect(screen.getByText(/NT\$12,000 more than last year/)).toBeInTheDocument();
+    unmount();
+    show({ previous: { ...previous, firstMonth: 10 } });
+    expect(screen.queryByText(/than last year/)).not.toBeInTheDocument();
+});
+
+it('stops at the first year on record and at this one', () => {
+    show();
+    expect(screen.getByRole('button', { name: 'Next year' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Previous year' }));
+    expect(mockYear).toHaveBeenLastCalledWith(2025);
+    expect(screen.getByRole('button', { name: 'Previous year' })).toBeDisabled();
+});
+
+it('says so when the year is empty or would not load', () => {
+    const { unmount } = show({ report: { ...report, spending: {}, income: {} } });
+    expect(screen.getByText('Nothing recorded this year')).toBeInTheDocument();
+    unmount();
+    show({ report: undefined, isError: true });
+    expect(screen.getByText("This year wouldn't load")).toBeInTheDocument();
+});
+
+it('sends a signed-out reader to sign in instead of calling the year empty', () => {
+    mockMode.isAuthenticated = false;
+    show({ report: undefined });
+    mockMode.isAuthenticated = true;
+    expect(mockReplace).toHaveBeenCalledWith('/auth/signin');
+    expect(screen.queryByText('Nothing recorded this year')).not.toBeInTheDocument();
+});

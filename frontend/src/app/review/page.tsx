@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslation } from 'react-i18next';
 import Link from 'next/link';
@@ -21,6 +21,8 @@ import { GoalsTodayCard } from '@/components/review/GoalsTodayCard';
 import { MobileReview } from '@/components/review/MobileReview';
 import { NextMonthCard } from '@/components/review/NextMonthCard';
 import { TopTransactionsCard } from '@/components/review/TopTransactionsCard';
+import { ReviewViewSwitch, type ReviewView } from '@/components/review/ReviewViewSwitch';
+import { YearReview } from '@/components/review/YearReview';
 import { useIsMobile } from '@/hooks/useMediaQuery';
 import { ArrowDownTrayIcon } from '@heroicons/react/24/outline';
 import toast from 'react-hot-toast';
@@ -35,7 +37,7 @@ import { transactionService } from '@/services/transactionService';
  * /reports (retired 2026-09-17), which read the same endpoints for a range you
  * picked; the difference was entirely in what gets left out.
  */
-function DesktopReviewPage() {
+function DesktopReviewPage({ viewSwitch }: { viewSwitch: ReactNode }) {
     const { t } = useTranslation('common');
     const { isAuthenticated, isDemo, isLoading: authLoading } = useAppMode();
     const router = useRouter();
@@ -103,6 +105,7 @@ function DesktopReviewPage() {
                     accent="primary"
                 />
 
+                {viewSwitch}
                 <div data-tour="rev-month"><MonthPicker range={review.range} onChange={setMonthKey} /></div>
 
                 {showSpinner ? (
@@ -185,6 +188,7 @@ function DesktopReviewPage() {
  */
 export default function ReviewPage() {
     const isMobile = useIsMobile();
+    const [view, setView] = useState<ReviewView>('month');
     if (isMobile === null) {
         return (
             <DashboardLayout>
@@ -192,5 +196,7 @@ export default function ReviewPage() {
             </DashboardLayout>
         );
     }
-    return isMobile ? <MobileReview /> : <DesktopReviewPage />;
+    const viewSwitch = <ReviewViewSwitch view={view} onChange={setView} />;
+    if (view === 'year') return <YearReview viewSwitch={viewSwitch} isMobile={isMobile} />;
+    return isMobile ? <MobileReview viewSwitch={viewSwitch} /> : <DesktopReviewPage viewSwitch={viewSwitch} />;
 }

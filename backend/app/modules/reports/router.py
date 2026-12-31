@@ -11,6 +11,7 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, Query, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.common.schemas import ApiResponse
 from app.core.database import get_db
 from app.modules.users.dependencies import get_current_active_user
 from app.modules.users.models import User
@@ -20,6 +21,7 @@ from .schemas import (
     SpendingReport,
     MonthlyTrend,
     GoalsReport,
+    YearReport,
 )
 from .services import ReportsService
 from app.utils.datetime_helpers import business_today
@@ -137,6 +139,18 @@ async def get_monthly_trends(
     return await service.get_monthly_trends(
         str(current_user.id), date_from_parsed, date_to_parsed
     )
+
+
+@router.get("/year", response_model=ApiResponse[YearReport])
+async def get_year_report(
+    year: int = Query(..., ge=2000, le=2100),
+    current_user: User = Depends(get_current_active_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """A calendar year by month: living costs per group and own income per category, in TWD."""
+    if year > business_today().year:
+        raise HTTPException(status_code=422, detail="That year has not begun")
+    return ApiResponse.success_response(data=await ReportsService(db).get_year(str(current_user.id), year))
 
 
 @router.get("/goals", response_model=GoalsReport)

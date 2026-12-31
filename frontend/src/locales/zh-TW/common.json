@@ -1668,7 +1668,46 @@
       "transfer": "轉帳",
       "holding": "投資"
     },
-    "sideSwitch": "支出或收入"
+    "sideSwitch": "支出或收入",
+    "viewSwitch": "看一個月或一年",
+    "view": {
+      "month": "月",
+      "year": "年"
+    },
+    "year": {
+      "pageTitle": "年度回顧",
+      "pageSubtitle": "這一年怎麼累積起來，每個月各占多少。",
+      "label": "{{year}} 年",
+      "previous": "前一年",
+      "next": "後一年",
+      "running": "今年還沒結束",
+      "metric": {
+        "earned": "自己賺的",
+        "spending": "支出",
+        "kept": "靠自己存下的"
+      },
+      "chartOf": "圖表顯示哪個累積金額",
+      "average": "平均每月 {{amount}}。",
+      "extremes": "最高是 {{high}} {{highAmount}}，最低是 {{low}} {{lowAmount}}。",
+      "moreThanLast": "到 {{month}} 為止，比去年同期多 {{amount}}。",
+      "lessThanLast": "到 {{month}} 為止，比去年同期少 {{amount}}。",
+      "rate": "占自己賺的 {{rate}}%。",
+      "other": "另有其他收入 {{amount}}（紅包、家人資助、退款、餘額調整等），不算在這裡。",
+      "evenPace": "平均步調",
+      "through": "累積到 {{month}}",
+      "large": "大筆支出",
+      "noLarge": "今年沒有特別大筆的支出。",
+      "largeTotal": "合計 {{amount}}，不含房租和貸款。",
+      "largeWithout": "扣掉這些，平均每月支出 {{amount}}。",
+      "table": "各大分類 × 每個月",
+      "tableHint": "單位為新台幣，含一次性計畫。標色的月份比該分類月平均高出 25% 以上。",
+      "opened": "從 1 月 1 日結束時起算，不含之後已賣出的持股。",
+      "noBalances": "這一年沒有每日餘額記錄。",
+      "emptyTitle": "這一年沒有任何記錄",
+      "emptyBody": "這一年沒有收入或支出記錄。",
+      "errorTitle": "這一年的資料載入失敗",
+      "errorBody": "請重試或選擇其他年份。"
+    }
   },
   "analyticsConsent": {
     "title": "隱私與使用分析",

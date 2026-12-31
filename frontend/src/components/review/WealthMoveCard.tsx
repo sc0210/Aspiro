@@ -20,6 +20,8 @@ interface WealthMoveCardProps {
     outOfRange?: boolean;
     /** The fetch failed. The account's balances are unknown, not absent. */
     error?: boolean;
+    /** What the balances are read over; a year opens at the close of 1 January. */
+    period?: 'month' | 'year';
 }
 
 /**
@@ -40,6 +42,7 @@ export function WealthMoveCard({
     loading,
     outOfRange,
     error,
+    period = 'month',
 }: WealthMoveCardProps) {
     const { t } = useTranslation('common');
     const moves = [netWorth, portfolio, life, emergency];
@@ -75,6 +78,8 @@ export function WealthMoveCard({
                               'review.balancesOutOfRange',
                               'This page keeps a year of daily balances on hand, and this month is further back than that.',
                           )
+                        : period === 'year'
+                        ? t('review.year.noBalances')
                         : t(
                               'review.noSnapshots',
                               'No daily balances were recorded for this month, so there is nothing to compare.',
@@ -114,6 +119,7 @@ export function WealthMoveCard({
                     'review.balancesNote',
                     'These are balances, not returns — money moved between wallets, invested or earned all counts toward the change.',
                 )}
+                {period === 'year' && ` ${t('review.year.opened')}`}
                 {short && (
                     <>
                         {' '}

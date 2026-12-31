@@ -88,7 +88,8 @@ class DashboardService {
     return apiClient.get(`/dashboard/historical-trends?period=${period}`);
   }
 
-  async getWalletTrends(period: '7d' | '14d' | 'month' | '30d' | '90d' | '6m' | '1y' | 'ytd' = '30d'): Promise<ApiResponse<{
+  /** `year` asks for that calendar year instead of the period. */
+  async getWalletTrends(period: '7d' | '14d' | 'month' | '30d' | '90d' | '6m' | '1y' | 'ytd' = '30d', year?: number): Promise<ApiResponse<{
     /** Balances at the close of the day before startDate — where the period
      *  opened. N daily points span N-1 days, so a caller taking last - first
      *  without this measures a day less than the period it asked for. */
@@ -117,7 +118,7 @@ class DashboardService {
     currency: string;
     lastUpdated: string;
   }>> {
-    return apiClient.get(`/dashboard/wallet-trends?period=${period}`);
+    return apiClient.get(`/dashboard/wallet-trends?period=${period}${year ? `&year=${year}` : ''}`);
   }
 }
 

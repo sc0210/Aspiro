@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useTranslation } from 'react-i18next';
@@ -29,7 +29,7 @@ import { PageHeader } from '@/components/layout/PageHeader';
  * desktop's two columns stacked. The year around it closes the page. Wealth
  * moves and goals are the "and also" of the month; they stay on the full page.
  */
-export function MobileReview() {
+export function MobileReview({ viewSwitch }: { viewSwitch?: ReactNode }) {
     const { t } = useTranslation(['common', 'dashboard']);
     const { isAuthenticated, isDemo, isLoading: authLoading } = useAppMode();
     const router = useRouter();
@@ -52,6 +52,7 @@ export function MobileReview() {
 
                 <BiggerScreenHint />
 
+                {viewSwitch}
                 <div data-tour="rev-month"><MonthPicker range={review.range} onChange={setMonthKey} /></div>
 
                 {showSpinner ? (
