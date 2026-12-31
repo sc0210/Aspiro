@@ -10,9 +10,9 @@ from ._shared import (  # noqa: F401  explicit re-import for underscore-prefixed
     _mc,
     fetch_historical_data_background,
 )
+from ..market_data_service import resolve_symbol_market
 from ..symbols import canonical_symbol
 from app.utils.datetime_helpers import business_today
-from app.utils.market_sessions import session_closed
 from app.core.exceptions import AspiroException
 from app.utils.fx_sql import to_twd, twd_rates_for
 from ..models import HoldingWalletType
@@ -549,56 +549,22 @@ BENCHMARK_DEMO = {
 }
 
 
-async def _store_benchmark_background(yahoo_symbol: str, market: str, raw_data: list):
-    """Store fetched benchmark prices to DB in the background for future cache hits."""
-    try:
-        from app.core.database import async_session
-        from ..historical_price_repository import HistoricalPriceRepository
+# How far the stored closes may fall short of the asked window at either end: a long
+# weekend, or a listing holiday. Past that they are a leftover, not the series.
+_BENCHMARK_GAP = timedelta(days=5)
 
-        price_records = []
-        for d in raw_data:
-            try:
-                price_date = datetime.fromisoformat(d["date"].replace("Z", "+00:00")).date() if isinstance(d["date"], str) else d["date"]
-                close = d.get("close")
-                if not close:
-                    continue
-                # Shared history: a bar from a session still trading is a price so
-                # far, not a close. The nightly sync already holds this rule; this
-                # writer skipped it, so one user's mid-session request stored a
-                # provisional SPY close for everyone until the next sync.
-                if not session_closed(market, price_date):
-                    continue
-                price_records.append({
-                    "symbol": yahoo_symbol.upper(),
-                    "market": market,
-                    "date": price_date,
-                    "open": d.get("open"),
-                    "high": d.get("high"),
-                    "low": d.get("low"),
-                    "close": float(close),
-                    "volume": d.get("volume"),
-                    "adjusted_close": d.get("adjusted_close"),
-                    "source": d.get("source", "yahoo"),
-                    "currency": "TWD" if market == "TW" else "USD",
-                    "exchange": d.get("exchange"),
-                })
-            except Exception:
-                continue
 
-        if price_records:
-            async with async_session() as bg_session:
-                repo = HistoricalPriceRepository(bg_session)
-                await repo.bulk_upsert_prices(price_records)
-                await bg_session.commit()
-                logger.debug(f"Stored {len(price_records)} benchmark prices for {yahoo_symbol}")
-    except Exception as e:
-        logger.warning(f"Background benchmark storage failed for {yahoo_symbol}: {e}")
+def _covers_window(prices: List[Dict[str, Any]], start: date, end: date) -> bool:
+    days = [str(p["date"])[:10] for p in prices]
+    return bool(days) and (
+        min(days) <= (start + _BENCHMARK_GAP).isoformat()
+        and max(days) >= (end - _BENCHMARK_GAP).isoformat()
+    )
 
 
 @router.get("/benchmark")
 @rate_limit_market_data
 async def get_benchmark_data(
-    background_tasks: BackgroundTasks,
     symbol: str = Query("SPY", description="Benchmark symbol — any valid Yahoo Finance ticker (SPY, QQQ, VTI, 0050.TW, or custom)"),
     days: int = Query(365, ge=7, le=1825, description="Number of days"),
     current_user=Depends(get_optional_current_user),
@@ -608,8 +574,10 @@ async def get_benchmark_data(
     Get benchmark historical price data normalized to % return from period start.
 
     Accepts any valid Yahoo Finance ticker, not just preset benchmarks.
-    Tries DB cache first; falls back to direct Yahoo Finance fetch.
-    Stores fresh data to DB in background for subsequent cache hits.
+    Uses the stored closes when they span the window, else asks Yahoo Finance. What
+    Yahoo answers is not stored: the nightly sync only follows held symbols, so a
+    stored benchmark stopped at the day it was first drawn, and its days counted
+    towards the trading calendar every holding is judged by.
     """
     symbol = symbol.upper().strip().replace("%2E", ".").replace("%2F", "/")
 
@@ -620,9 +588,9 @@ async def get_benchmark_data(
     if symbol in BENCHMARK_MAP:
         yahoo_symbol, market = BENCHMARK_MAP[symbol]
     else:
-        # Unknown/custom symbol — pass through directly; infer market from suffix
+        # Unknown/custom symbol — pass through directly
         yahoo_symbol = symbol
-        market = "TW" if symbol.endswith(".TW") else "US"
+        market = resolve_symbol_market(symbol, ["US"])
 
     meta = BENCHMARK_DEMO.get(symbol, {"name": symbol, "color": "#6b7280"})
 
@@ -662,7 +630,7 @@ async def get_benchmark_data(
 
         historical_service = get_historical_price_service(session)
 
-        # 1. Try DB cache first (fast path)
+        # 1. Stored closes first (fast path)
         # Yahoo's ticker is what the provider is asked for; the canonical form
         # is what the table stores, so the cache has to be read under that one.
         prices = await historical_service.get_historical_prices_for_symbol(
@@ -671,15 +639,14 @@ async def get_benchmark_data(
             end_date=end_date,
         )
 
-        raw_yahoo_data = None
-        if not prices:
-            # 2. Fetch directly from Yahoo Finance (bypasses the broken async-for-break pattern)
+        if not _covers_window(prices, start_date, end_date):
+            # 2. Ask Yahoo; if it has nothing, a partial line still beats none.
             raw_yahoo_data = await historical_service.market_data.get_historical_data(
                 symbol=yahoo_symbol, market=market, days=days
             )
             if raw_yahoo_data:
                 # Convert to the same format as DB prices
-                prices = []
+                fetched = []
                 for d in raw_yahoo_data:
                     close = d.get("close")
                     if not close:
@@ -687,10 +654,10 @@ async def get_benchmark_data(
                     dt = d.get("date", "")
                     if not isinstance(dt, str):
                         dt = dt.isoformat() if hasattr(dt, "isoformat") else str(dt)
-                    prices.append({"date": dt, "close": float(close)})
-                # 3. Store to DB in background so next request hits cache
-                if prices:
-                    background_tasks.add_task(_store_benchmark_background, yahoo_symbol, market, raw_yahoo_data)
+                    # The day alone, as the stored rows have it: the chart matches on it,
+                    # and Yahoo's "2026-10-01T00:00:00-04:00" matched no day.
+                    fetched.append({"date": dt[:10], "close": float(close)})
+                prices = fetched or prices
 
         if not prices:
             return JSONResponse(

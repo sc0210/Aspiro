@@ -241,31 +241,23 @@ class TestBenchmark:
 
         monkeypatch.setattr(MarketDataService, "get_historical_data", no_network)
         data = authenticated_client.get(
-            f"{BASE}/benchmark", params={"symbol": "spy", "days": 30}
+            f"{BASE}/benchmark", params={"symbol": "spy", "days": 7}
         ).json()["data"]
 
         assert data["name"] == "S&P 500 ETF"
         assert [p["returnPct"] for p in data["points"]][:2] == [0.0, 10.0]
         assert data["points"][-1]["returnPct"] == -10.0
 
-    async def test_falls_back_to_provider_and_stores_in_background(
-        self, authenticated_client, monkeypatch
-    ):
+    async def test_falls_back_to_provider(self, authenticated_client, monkeypatch):
         async def fake_history(self, symbol, market, days):
             assert (symbol, market) == ("2330.TW", "TW")
             return [
-                {"date": "2026-10-02", "close": 200},
-                {"date": "2026-10-01", "close": 100},
-                {"date": "2026-10-03", "close": None},
+                {"date": "2026-10-02T00:00:00+08:00", "close": 200},
+                {"date": "2026-10-01T00:00:00+08:00", "close": 100},
+                {"date": "2026-10-03T00:00:00+08:00", "close": None},
             ]
 
-        stored = []
-
-        async def fake_store(yahoo_symbol, market, raw):
-            stored.append((yahoo_symbol, market, len(raw)))
-
         monkeypatch.setattr(MarketDataService, "get_historical_data", fake_history)
-        monkeypatch.setattr(allocation_analytics, "_store_benchmark_background", fake_store)
 
         body = authenticated_client.get(
             f"{BASE}/benchmark", params={"symbol": "2330.TW", "days": 30}
@@ -274,8 +266,36 @@ class TestBenchmark:
         assert body["success"] is True
         # Custom ticker: grey, named after itself, sorted by date.
         assert body["data"]["color"] == "#6b7280"
-        assert [p["returnPct"] for p in body["data"]["points"]] == [0.0, 100.0]
-        assert stored == [("2330.TW", "TW", 3)]
+        # Plain days, as the portfolio's own trend has them: the chart joins on the string.
+        assert [(p["date"], p["returnPct"]) for p in body["data"]["points"]] == [
+            ("2026-10-01", 0.0), ("2026-10-02", 100.0),
+        ]
+
+    @pytest.mark.parametrize("provider_has_it", [True, False])
+    @pytest.mark.parametrize("newest_age, days", [
+        (60, 90),   # nobody holds it, so it stopped being synced
+        (0, 365),   # first drawn for a shorter window
+    ])
+    async def test_stored_rows_short_of_the_window_are_not_the_line(
+        self, authenticated_client, async_session, monkeypatch, newest_age, days, provider_has_it
+    ):
+        for age in range(newest_age, newest_age + 35):
+            async_session.add(HistoricalPrice(
+                symbol="QQQ", market="US", date=business_today() - timedelta(days=age),
+                close=Decimal("100"), currency="USD", source="yahoo",
+            ))
+        await async_session.commit()
+
+        async def fake_history(self, symbol, market, days):
+            return [{"date": "2026-10-01", "close": 50}] if provider_has_it else []
+
+        monkeypatch.setattr(MarketDataService, "get_historical_data", fake_history)
+        points = authenticated_client.get(
+            f"{BASE}/benchmark", params={"symbol": "QQQ", "days": days}
+        ).json()["data"]["points"]
+
+        # With the provider down, the partial line is still better than none.
+        assert {p["close"] for p in points} == ({50.0} if provider_has_it else {100.0})
 
     async def test_no_data_anywhere(self, authenticated_client, monkeypatch):
         async def empty(*_a, **_kw):
@@ -285,58 +305,3 @@ class TestBenchmark:
         body = authenticated_client.get(f"{BASE}/benchmark", params={"symbol": "VTI"}).json()
         assert body["success"] is False
         assert "VTI" in body["message"]
-
-
-class TestStoreBenchmarkBackground:
-    async def test_converts_rows_and_skips_unusable_ones(self, monkeypatch):
-        written = []
-
-        class FakeRepo:
-            def __init__(self, session):
-                pass
-
-            async def bulk_upsert_prices(self, records):
-                written.extend(records)
-                return len(records)
-
-        class FakeSession:
-            async def __aenter__(self):
-                return self
-
-            async def __aexit__(self, *exc):
-                return False
-
-            async def commit(self):
-                pass
-
-        import app.core.database as database
-        from app.modules.portfolio import historical_price_repository
-
-        monkeypatch.setattr(database, "async_session", FakeSession)
-        monkeypatch.setattr(historical_price_repository, "HistoricalPriceRepository", FakeRepo)
-
-        await allocation_analytics._store_benchmark_background(
-            "0050.tw",
-            "TW",
-            [
-                {"date": "2026-10-01T00:00:00Z", "close": 150, "volume": 5},
-                {"date": "2026-10-02", "close": 0},
-                {"date": "not-a-date", "close": 1},
-            ],
-        )
-
-        assert len(written) == 1
-        assert written[0]["symbol"] == "0050.TW"
-        assert written[0]["currency"] == "TWD"
-        assert written[0]["date"].isoformat() == "2026-10-01"
-
-    async def test_failure_is_swallowed(self, monkeypatch):
-        import app.core.database as database
-
-        def broken():
-            raise RuntimeError("no db")
-
-        monkeypatch.setattr(database, "async_session", broken)
-        await allocation_analytics._store_benchmark_background(
-            "SPY", "US", [{"date": "2026-10-01", "close": 1}]
-        )
