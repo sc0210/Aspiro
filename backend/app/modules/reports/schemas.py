@@ -55,6 +55,40 @@ class MonthlyTrend(BaseModel):
     )
 
 
+class LargeExpense(BaseModel):
+    """One expense big enough to bend the year's trend"""
+
+    date: str
+    description: str
+    category: str
+    amount: float
+
+
+class YearReport(BaseModel):
+    """A calendar year on the user's own money, in TWD, by month.
+
+    Every list runs from January to the last month begun, so a finished year has 12.
+    """
+
+    year: int
+    # Months begun, and months over: they differ while the year runs.
+    elapsed: int
+    finished: int
+    # The first month (1-12) with anything recorded; the ones before are not zeros.
+    first_month: int
+    # The year the ledger starts in.
+    first_year: int
+    # Living costs per group, keyed as the budget page's ("group:food").
+    spending: Dict[str, List[float]]
+    # Own income per category.
+    income: Dict[str, List[float]]
+    large: List[LargeExpense]
+
+    model_config = ConfigDict(
+        from_attributes=True, populate_by_name=True, alias_generator=to_camel
+    )
+
+
 class SpendingInsight(BaseModel):
     """Spending insight or recommendation"""
 

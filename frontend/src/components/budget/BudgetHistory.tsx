@@ -29,51 +29,72 @@ export function LineHistory({ line, money }: { line: BudgetLine; money: (v: numb
   );
 }
 
-/** What each group cost in the last months, the dearest first. A month well above the group's average stands out. */
-export function GroupHistory({ overview: o, money }: { overview: BudgetOverview; money: (v: number) => string }) {
-  const { t, i18n } = useTranslation(['common', 'transactions']);
-  const rows = BUDGET_GROUPS.flatMap((g) => {
-    const values = o.group_months[g.value] ?? [];
-    return values.some((v) => v > 0) ? [{ ...g, values, average: average(values.slice(0, -1)) }] : [];
+type GroupRow = (typeof BUDGET_GROUPS)[number] & { values: number[]; average: number };
+
+/** The groups with any spending, the dearest first, averaged over columns `from` up to `to`. */
+export function groupRows(groupMonths: Record<string, number[]>, from: number, to: number): GroupRow[] {
+  return BUDGET_GROUPS.flatMap((g) => {
+    const values = groupMonths[g.value] ?? [];
+    return values.some((v) => v > 0) ? [{ ...g, values, average: to > from ? average(values.slice(from, to)) : 0 }] : [];
   }).sort((a, b) => b.average - a.average);
+}
+
+/** Groups down, months across. A month well above the group's average stands out. */
+export function GroupTable({ rows, heads, averaged: [from, to], money, withTotal = false }: {
+  rows: GroupRow[]; heads: string[]; averaged: [number, number]; money: (v: number) => string; withTotal?: boolean;
+}) {
+  const { t } = useTranslation(['common', 'transactions']);
+  const months = rows[0].values.map((_, i) => rows.reduce((sum, r) => sum + r.values[i], 0));
+  const cell = 'py-2 pl-3 text-right tabular-nums';
+  const sum = (values: number[]) => values.reduce((total, v) => total + v, 0);
+  return (
+    <table className="w-full text-sm text-gray-700 dark:text-gray-300">
+      <thead className={CAPTION}>
+        <tr>
+          <th scope="col" className="py-2 text-left font-medium">{t('budget.history.group')}</th>
+          {heads.map((head) => <th key={head} scope="col" className={cn(cell, 'font-medium')}>{head}</th>)}
+          {withTotal && <th scope="col" className={cn(cell, 'font-medium')}>{t('budget.history.total')}</th>}
+          <th scope="col" className={cn(cell, 'font-medium')}>{t('budget.history.averageHead')}</th>
+        </tr>
+      </thead>
+      <tbody className="divide-y divide-gray-100 border-y border-gray-100 dark:divide-gray-700 dark:border-gray-700">
+        {rows.map((r) => (
+          <tr key={r.value}>
+            <th scope="row" className="whitespace-nowrap py-2 text-left font-medium text-gray-900 dark:text-white"><span aria-hidden="true">{r.icon} </span>{followsLabel(r.value, t)}</th>
+            {r.values.map((v, i) => (
+              <td key={i} className={cn(cell, r.average > 0 && v >= r.average * 1.25 && 'bg-amber-50 font-semibold text-amber-800 dark:bg-amber-900/20 dark:text-amber-300')}>{money(v)}</td>
+            ))}
+            {withTotal && <td className={cn(cell, 'font-semibold')}>{money(sum(r.values))}</td>}
+            <td className={cell}>{money(r.average)}</td>
+          </tr>
+        ))}
+      </tbody>
+      <tfoot className="font-semibold text-gray-900 dark:text-white">
+        <tr>
+          <th scope="row" className="py-2 text-left">{t('budget.history.total')}</th>
+          {months.map((v, i) => <td key={i} className={cell}>{money(v)}</td>)}
+          {withTotal && <td className={cell}>{money(sum(months))}</td>}
+          <td className={cell}>{money(to > from ? average(months.slice(from, to)) : 0)}</td>
+        </tr>
+      </tfoot>
+    </table>
+  );
+}
+
+/** What each group cost in the last months, against its average. */
+export function GroupHistory({ overview: o, money }: { overview: BudgetOverview; money: (v: number) => string }) {
+  const { t, i18n } = useTranslation('common');
+  const past = o.past_months.length;
+  const rows = groupRows(o.group_months, 0, past);
   if (rows.length === 0) return null;
   const month = (m: string) => new Date(`${m}-01T00:00:00Z`).toLocaleDateString(i18n?.language || 'en', { month: 'short', timeZone: 'UTC' });
-  const total = rows[0].values.map((_, i) => rows.reduce((sum, r) => sum + r.values[i], 0));
-  const cell = 'py-2 pl-3 text-right tabular-nums';
   return (
     <Card className="col-span-3 space-y-3">
       <div>
         <h2 className="text-base font-semibold text-gray-900 dark:text-white">{t('budget.history.title')}</h2>
         <p className="text-sm text-gray-500 dark:text-gray-400">{t('budget.history.hint')}</p>
       </div>
-      <table className="w-full text-sm text-gray-700 dark:text-gray-300">
-        <thead className={CAPTION}>
-          <tr>
-            <th scope="col" className="py-2 text-left font-medium">{t('budget.history.group')}</th>
-            {o.past_months.map((m) => <th key={m} scope="col" className={cn(cell, 'font-medium')}>{month(m)}</th>)}
-            <th scope="col" className={cn(cell, 'font-medium')}>{t('budget.history.thisMonth')}</th>
-            <th scope="col" className={cn(cell, 'font-medium')}>{t('budget.history.averageHead')}</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-gray-100 border-y border-gray-100 dark:divide-gray-700 dark:border-gray-700">
-          {rows.map((r) => (
-            <tr key={r.value}>
-              <th scope="row" className="whitespace-nowrap py-2 text-left font-medium text-gray-900 dark:text-white"><span aria-hidden="true">{r.icon} </span>{followsLabel(r.value, t)}</th>
-              {r.values.map((v, i) => (
-                <td key={i} className={cn(cell, v > 0 && v >= r.average * 1.25 && 'bg-amber-50 font-semibold text-amber-800 dark:bg-amber-900/20 dark:text-amber-300')}>{money(v)}</td>
-              ))}
-              <td className={cell}>{money(r.average)}</td>
-            </tr>
-          ))}
-        </tbody>
-        <tfoot className="font-semibold text-gray-900 dark:text-white">
-          <tr>
-            <th scope="row" className="py-2 text-left">{t('budget.history.total')}</th>
-            {total.map((v, i) => <td key={i} className={cell}>{money(v)}</td>)}
-            <td className={cell}>{money(average(total.slice(0, -1)))}</td>
-          </tr>
-        </tfoot>
-      </table>
+      <GroupTable rows={rows} heads={[...o.past_months.map(month), t('budget.history.thisMonth')]} averaged={[0, past]} money={money} />
     </Card>
   );
 }

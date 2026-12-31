@@ -626,10 +626,14 @@ async def get_income_by_category(
 async def get_wallet_trends(
     request: Request,
     period: str = Query("30d", description="Time period for wallet trends"),
+    year: Optional[int] = Query(None, ge=2000, le=2100, description="A calendar year instead of a period"),
     current_user: Optional[User] = Depends(get_real_optional_user),
     db: AsyncSession = Depends(get_db),
 ):
     """Get daily wallet balance trends for all three wallets"""
+
+    if year and year > business_today().year:
+        raise HTTPException(status_code=422, detail="That year has not begun")
 
     if current_user:
         # Authenticated user - fetch real wallet trend data
@@ -660,6 +664,7 @@ async def get_wallet_trends(
                 user_id=str(current_user.id),
                 period=period_enum,
                 force_refresh=False,
+                year=year,
             )
 
             # Convert Pydantic model to dict for response

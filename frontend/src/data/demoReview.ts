@@ -1,7 +1,8 @@
 // Demo-mode fixtures for the /review page: one calendar month, and the month
 // before it, at the demo story's monthly scale: income NT$78,000 a month.
 
-import type { SpendingReport } from '@/services/reportsService';
+import { budgetGroupOf } from '@/lib/budget/groups';
+import type { SpendingReport, YearReport } from '@/services/reportsService';
 import type { ReviewTopRow, ReviewTopTransactions } from '@/hooks/useReviewTopTransactions';
 
 const MONTHLY_INCOME = 78_000;
@@ -234,4 +235,25 @@ export function demoReviewForMonth(monthKey: string, today: Date = new Date()): 
 /** Top rows only for months that have a demo report; an empty month has none. */
 export function demoReviewTopTransactionsForMonth(range: { key: string; days: number }, today: Date = new Date()): ReviewTopTransactions {
     return demoReviewForMonth(range.key, today) ? demoReviewTopTransactions(range) : { expenses: [], income: [] };
+}
+
+/** The demo's year, added up from the same months the month view shows. */
+export function demoYearReport(year: number, today: Date = new Date()): YearReport {
+    const running = year === today.getFullYear();
+    const elapsed = running ? today.getMonth() + 1 : 12;
+    const months = Array.from({ length: elapsed }, (_, i) => demoReviewForMonth(`${year}-${String(i + 1).padStart(2, '0')}`, today));
+    const add = (into: Record<string, number[]>, key: string, month: number, amount: number) => {
+        (into[key] ??= Array(elapsed).fill(0))[month] += amount;
+    };
+    const spending: Record<string, number[]> = {};
+    const income: Record<string, number[]> = {};
+    months.forEach((month, i) => {
+        month?.categoryBreakdown.forEach((row) => add(spending, budgetGroupOf(row.category), i, row.amount));
+        month?.incomeBreakdown?.forEach((row) => add(income, row.category, i, row.amount));
+    });
+    const first = new Date(today.getFullYear(), today.getMonth() - TRAILING_EXPENSES.length + 1, 1);
+    return {
+        year, elapsed, finished: running ? elapsed - 1 : 12, firstYear: first.getFullYear(),
+        firstMonth: first.getFullYear() === year ? first.getMonth() + 1 : 1, spending, income, large: [],
+    };
 }

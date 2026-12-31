@@ -11,6 +11,7 @@ from sqlalchemy.orm import selectinload
 from sqlalchemy.ext.asyncio import AsyncSession
 import re
 import calendar
+from collections import defaultdict
 
 from app.modules.transactions.models import (
     Transaction,
@@ -18,11 +19,15 @@ from app.modules.transactions.models import (
 )
 from app.modules.portfolio.models import Portfolio, PortfolioHolding
 from app.utils.exchange_rate_service import get_exchange_rate_service
-from app.utils.fx_sql import BASE_CURRENCY, in_twd, twd_rates_for
+from app.utils.fx_sql import BASE_CURRENCY, in_twd, to_twd, twd_rates_for
 from app.modules.transactions.repositories import TransactionRepository
+from app.modules.budgets.models import GROUP, group_of
+from app.modules.budgets.repositories import BudgetRepository
 from app.modules.goals.models import Goal, GoalStatus, GoalCategory
 from app.core.logger import get_logger
 from .schemas import (
+    LargeExpense,
+    YearReport,
     SpendingReport,
     CategoryBreakdown,
     ComparisonPeriod,
@@ -36,6 +41,13 @@ from app.utils.datetime_helpers import business_today
 
 
 logger = get_logger(__name__)
+
+
+# One expense this share of an average month's spending bends the year's trend.
+LARGE_SHARE_OF_MONTH = 0.15
+MAX_LARGE = 10
+# Bills that come every month are never a one-off, whatever their size.
+FIXED_GROUPS = {GROUP + "housing", GROUP + "loan"}
 
 
 def _real_transactions():
@@ -329,6 +341,51 @@ class ReportsService:
         merchants and a previous-year comparison, all to be discarded.
         """
         return await self._get_monthly_trends(user_id, date_from, date_to)
+
+    async def get_year(self, user_id: str, year: int, today: Optional[date] = None) -> YearReport:
+        """The year month by month: living costs per group, own income per category.
+
+        Reads the ledger the way the budget page does (its repository and groups),
+        so a month reads the same on both.
+        """
+        today = today or business_today()
+        user_uuid = UUID(user_id)
+        elapsed = today.month if year == today.year else 12
+        finished = today.month - 1 if year == today.year else 12
+        start, end = date(year, 1, 1), min(date(year, 12, 31), today)
+
+        ledger = BudgetRepository(self.db)
+        first_day = await ledger.first_day(user_uuid) or today
+        living = await ledger.living(user_uuid, start, end, tagged_before=False)
+        income = await ledger.income(user_uuid, start, end)
+        rates = await twd_rates_for(self.db, {row.currency for row in [*living, *income]})
+
+        def twd(row) -> float:
+            return float(to_twd(row.amount, row.currency, rates))
+
+        def by_month(rows, name) -> Dict[str, List[float]]:
+            sums: Dict[str, List[float]] = defaultdict(lambda: [0.0] * elapsed)
+            for row in rows:
+                sums[name(row)][row.day.month - 1] += twd(row)
+            return {key: [round(v, 2) for v in values] for key, values in sums.items()}
+
+        first_month = first_day.month if first_day.year == year else 1
+        months = max(1, elapsed - first_month + 1)
+        large_from = sum(twd(row) for row in living) / months * LARGE_SHARE_OF_MONTH
+        large = sorted(
+            (row for row in living if group_of(row.category) not in FIXED_GROUPS and twd(row) >= large_from > 0),
+            key=twd, reverse=True)[:MAX_LARGE]
+        return YearReport(
+            year=year,
+            elapsed=elapsed,
+            finished=finished,
+            first_month=first_month,
+            first_year=first_day.year,
+            spending=by_month(living, lambda row: group_of(row.category)),
+            income=by_month(income, lambda row: row.category or "Others"),
+            large=[LargeExpense(date=row.day.isoformat(), description=row.description or "",
+                                category=row.category or "Others", amount=round(twd(row), 2)) for row in large],
+        )
 
     async def _get_monthly_trends(
         self,

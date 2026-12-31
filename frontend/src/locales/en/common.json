@@ -1672,7 +1672,46 @@
       "transfer": "Transfer",
       "holding": "Investment"
     },
-    "sideSwitch": "Spending or income"
+    "sideSwitch": "Spending or income",
+    "viewSwitch": "Month or year",
+    "view": {
+      "month": "Month",
+      "year": "Year"
+    },
+    "year": {
+      "pageTitle": "Year in Review",
+      "pageSubtitle": "How the year added up, month by month.",
+      "label": "{{year}}",
+      "previous": "Previous year",
+      "next": "Next year",
+      "running": "The year is still running",
+      "metric": {
+        "earned": "Earned",
+        "spending": "Spent",
+        "kept": "Kept from earnings"
+      },
+      "chartOf": "Which total the chart shows",
+      "average": "{{amount}} a month on average.",
+      "extremes": "Highest in {{high}} ({{highAmount}}), lowest in {{low}} ({{lowAmount}}).",
+      "moreThanLast": "Through {{month}}, {{amount}} more than last year.",
+      "lessThanLast": "Through {{month}}, {{amount}} less than last year.",
+      "rate": "{{rate}}% of what you earned.",
+      "other": "Not counted here: {{amount}} of other income, such as gifts, family help, refunds and balance corrections.",
+      "evenPace": "Even pace",
+      "through": "Through {{month}}",
+      "large": "Large one-off expenses",
+      "noLarge": "No single expense stood out this year.",
+      "largeTotal": "{{amount}} in all, without rent and loans.",
+      "largeWithout": "Without them, a month averages {{amount}}.",
+      "table": "Every month by group",
+      "tableHint": "TWD. Coloured months are at least 25% above the group's average.",
+      "opened": "Measured from the close of 1 January.",
+      "noBalances": "No daily balances are on record for this year.",
+      "emptyTitle": "Nothing recorded this year",
+      "emptyBody": "No income or spending was logged in this year.",
+      "errorTitle": "This year wouldn't load",
+      "errorBody": "Try again, or pick another year."
+    }
   },
   "analyticsConsent": {
     "title": "Privacy & Analytics",

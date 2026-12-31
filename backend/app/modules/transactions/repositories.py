@@ -889,11 +889,18 @@ class TransactionRepository:
 
         Every expense except investment purchases, wallet transfers and
         pass-through money; see `living_expenses` in get_summary for why each
-        comes out. Loan payments stay in.
+        comes out. Loan payments stay in. An older buy has no link to its
+        holding, only the category.
         """
         return and_(
             Transaction.type == TransactionType.EXPENSE,
             Transaction.holding_id.is_(None),
+            or_(
+                Transaction.category_id.is_(None),
+                Transaction.category_id.not_in(
+                    select(TransactionCategory.id).where(
+                        TransactionCategory.name == TransactionRepository.PURCHASE_CATEGORY)),
+            ),
             ~TransactionRepository.transfer_leg(),
             Transaction.pass_through == False,  # noqa: E712
         )
@@ -923,6 +930,7 @@ class TransactionRepository:
     # The category the sell path books proceeds under (portfolio/services.py
     # credit_sale_proceeds_to_life), which carry no holding_id.
     SALE_CATEGORY = "Investment Sale"
+    PURCHASE_CATEGORY = "Investment Purchase"
 
     @staticmethod
     def sale_proceeds():

@@ -13,8 +13,6 @@ from app.modules.transactions.repositories import TransactionRepository
 
 from .models import Budget
 
-INVESTMENT_PURCHASE = "Investment Purchase"
-
 
 class BudgetRepository(BaseRepository[Budget]):
     def __init__(self, db: AsyncSession):
@@ -39,7 +37,7 @@ class BudgetRepository(BaseRepository[Budget]):
         return (await self.db.execute(
             select(Transaction.transaction_date.label("day"), Transaction.type, Transaction.amount,
                    Transaction.currency, TransactionCategory.name.label("category"),
-                   Transaction.subcategory, Transaction.tags)
+                   Transaction.subcategory, Transaction.tags, Transaction.description)
             .outerjoin(TransactionCategory, TransactionCategory.id == Transaction.category_id)
             .where(*TransactionRepository.counted_conditions(user_id), *conditions)
         )).all()
@@ -51,9 +49,7 @@ class BudgetRepository(BaseRepository[Budget]):
             tags = cast(Transaction.tags, String)
             in_range = or_(in_range, and_(
                 Transaction.transaction_date < start, Transaction.tags.isnot(None), tags.notin_(["[]", "null"])))
-        rows = await self._rows(user_id, TransactionRepository.living_expense(), in_range)
-        # An older buy has no link to its holding, only the category.
-        return [row for row in rows if row.category != INVESTMENT_PURCHASE]
+        return await self._rows(user_id, TransactionRepository.living_expense(), in_range)
 
     async def income(self, user_id: UUID, start: date, end: date):
         return await self._rows(
@@ -65,4 +61,4 @@ class BudgetRepository(BaseRepository[Budget]):
         return await self._rows(
             user_id, Transaction.transaction_date.between(start, end),
             or_(TransactionRepository.sale_proceeds(),
-                and_(Transaction.type == TransactionType.EXPENSE, TransactionCategory.name == INVESTMENT_PURCHASE)))
+                and_(Transaction.type == TransactionType.EXPENSE, TransactionCategory.name == TransactionRepository.PURCHASE_CATEGORY)))

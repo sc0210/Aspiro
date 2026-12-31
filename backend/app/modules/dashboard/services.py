@@ -889,8 +889,12 @@ class DashboardService:
         user_id: str,
         period: PeriodEnum = PeriodEnum.THIRTY_DAYS,
         force_refresh: bool = False,
+        year: Optional[int] = None,
     ) -> WalletTrendResponse:
-        """Get daily wallet balance trends for all three wallets"""
+        """Get daily wallet balance trends for all three wallets.
+
+        ``year`` asks for that calendar year instead of ``period``, through today at most.
+        """
 
         logger.debug(f"Fetching wallet trends for user {user_id}, period {period.value}")
 
@@ -901,7 +905,12 @@ class DashboardService:
             user_uuid = UUID(user_id)
 
             # Calculate date range
-            date_from, date_to = self._get_date_range(period)
+            if year:
+                from app.utils.datetime_helpers import business_today
+
+                date_from, date_to = date(year, 1, 1), min(date(year, 12, 31), business_today())
+            else:
+                date_from, date_to = self._get_date_range(period)
             # Both ends are normalised to plain dates: the day keys are built
             # with date.isoformat(), which on a datetime would yield
             # "…T00:00:00" instead of "YYYY-MM-DD" and silently break every
