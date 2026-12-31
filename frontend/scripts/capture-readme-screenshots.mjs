@@ -54,6 +54,7 @@ const PAGES = [
   { name: 'rebalancing', path: '/rebalancing', label: 'Rebalancing' },
   { name: 'goals', path: '/goals', label: 'Goals' },
   { name: 'shared-spending', path: '/savings?tab=splits', label: 'Shared spending' },
+  { name: 'budget', path: '/budget', label: 'Budget' },
   { name: 'review', path: '/review', label: 'Month in Review' },
   { name: 'lifecycle', path: '/lifecycle', label: 'Lifecycle' },
 ];

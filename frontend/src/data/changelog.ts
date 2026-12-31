@@ -26,6 +26,139 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
     {
+        version: '2027.01',
+        date: '2027-01-01',
+        title: { zh: '年度回顧', en: 'Year in Review' },
+        highlights: [
+            {
+                emoji: '🗓️',
+                text: {
+                    zh: '「本月回顧」上方可以切到「年」：全年收入、支出和存下的錢怎麼累積、12 個月 × 各大分類、大筆支出，以及資產從年初到年底的變化。',
+                    en: 'Month in Review has a Year view: how earnings, spending and savings added up, every month by group, your largest expenses, and your balances from January to December.',
+                },
+            },
+            {
+                emoji: '🎁',
+                text: {
+                    zh: '家人資助、紅包和退款會和「自己賺的」分開列，看得出這一年靠自己存了多少。',
+                    en: 'Family help, gifts and refunds are listed apart from what you earned, so you can see what you saved yourself.',
+                },
+            },
+            {
+                emoji: '📈',
+                text: {
+                    zh: '「資產走勢」和 SPY、0050 比較時，新投入的錢不再算成報酬；年初和過去的區間也都能比較。',
+                    en: 'Compared with SPY or 0050, the portfolio trend no longer counts money you added as return, and it works for past and very short periods.',
+                },
+            },
+            {
+                emoji: '🏠',
+                text: {
+                    zh: '「買房規劃」不再把現在的房租疊在房貸上，可負擔的總價會更接近實際（進階）。',
+                    en: 'Home planning no longer adds today’s rent on top of a mortgage, so the price you can afford is closer to the truth (premium).',
+                },
+            },
+            {
+                emoji: '🔎',
+                text: {
+                    zh: '早期沒有連結持股的買股紀錄，不再算成生活支出。部分月份的支出會變少，存下的錢會變多。',
+                    en: 'Older stock purchases without a linked holding no longer count as spending, so some past months now show less spent and more saved.',
+                },
+            },
+        ],
+    },
+    {
+        version: '2026.12',
+        date: '2026-12-30',
+        title: { zh: '先看見下個月', en: 'See next month coming' },
+        highlights: [
+            {
+                emoji: '🧮',
+                text: {
+                    zh: '全新「預算規劃」：依大分類設定每月和年度預算，看到本月還能花多少，以及照計畫一年後剩多少現金。',
+                    en: 'New Budget page: set monthly and yearly limits by group, see what is left this month, and how much cash the plan leaves in a year.',
+                },
+            },
+            {
+                emoji: '🏦',
+                text: {
+                    zh: '定存可以記到期日和它屬於哪個目標，到期前會提醒，也能直接續存或取回。',
+                    en: 'Fixed deposits keep their maturity day and the goal they belong to, remind you before they mature, and can be renewed or returned.',
+                },
+            },
+            {
+                emoji: '✅',
+                text: {
+                    zh: '「現金對帳」（在交易記錄裡）比對銀行餘額和帳上現金，幫你找出漏記或重複的紀錄。',
+                    en: 'Check your cash, from Transactions, compares bank balances with your books to find missing or repeated entries.',
+                },
+            },
+            {
+                emoji: '🏡',
+                text: {
+                    zh: '「買房規劃」加入房價所得比、房貸負擔率，和用實價登錄做的房價地圖（進階）。',
+                    en: 'Home planning adds price-to-income, mortgage burden, and a price map built on actual sale records (premium).',
+                },
+            },
+            {
+                emoji: '📱',
+                text: {
+                    zh: '手機版重新設計：首頁直接告訴你今天還能花多少、有什麼待處理。',
+                    en: 'The phone app is redesigned: home tells you what you can spend today and what is waiting for you.',
+                },
+            },
+            {
+                emoji: '⏱️',
+                text: {
+                    zh: '台股收盤價改用證交所和櫃買中心的官方價格，交易時間每 15 分鐘更新一次。',
+                    en: 'Taiwan closing prices now come from the exchanges themselves, and prices refresh every 15 minutes in trading hours.',
+                },
+            },
+        ],
+    },
+    {
+        version: '2026.11.2',
+        date: '2026-11-30',
+        title: { zh: '每筆錢都有用途', en: 'Every dollar has a job' },
+        highlights: [
+            {
+                emoji: '🎯',
+                text: {
+                    zh: '可以為目標預留生活錢包裡的錢，「可用」會扣掉它。之後從目標付款或投資，進度都會跟著算。',
+                    en: 'Set aside Life Wallet cash for a goal and Available leaves it out. Pay or invest from the goal later and its progress follows.',
+                },
+            },
+            {
+                emoji: '🔁',
+                text: {
+                    zh: '共同支出可以設定每週、每月或每年自動分攤，修改要對方同意，也能提醒對方結清（進階）。',
+                    en: 'Shared bills can repeat weekly, monthly or yearly, change only with your partner’s approval, and remind them to settle up (premium).',
+                },
+            },
+            {
+                emoji: '🏷️',
+                text: {
+                    zh: '記帳先選六個大分類，想細分再選細項；也能設定帳單提醒，並標記代墊的錢。',
+                    en: 'Pick one of six groups first and a finer detail only if you want it. Bill reminders and money you paid for others are supported too.',
+                },
+            },
+            {
+                emoji: '🌡️',
+                text: {
+                    zh: '儀表板新增台股估值（席勒本益比），看現在相對過去是貴還是便宜。',
+                    en: 'The dashboard shows how expensive Taiwan stocks are against their own history (Shiller P/E).',
+                },
+            },
+            {
+                emoji: '❔',
+                text: {
+                    zh: '主要頁面右上角的「？」會帶你認識每個區塊。',
+                    en: 'The ? at the top of the main pages walks you through each section.',
+                },
+            },
+        ],
+    },
+    {
         version: '2026.11',
         date: '2026-11-07',
         title: { zh: '和伴侶分帳', en: 'Split bills with your partner' },
