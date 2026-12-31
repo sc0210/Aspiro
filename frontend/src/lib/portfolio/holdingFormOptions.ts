@@ -17,17 +17,17 @@ export const INVESTMENT_TYPES = ['stock', 'etf', 'crypto', 'cryptocurrency', 'bo
 type InvestmentType = (typeof INVESTMENT_TYPES)[number];
 
 export const investmentTypes = [
-  { value: 'stock', label: 'Stock', description: 'Individual company shares' },
-  { value: 'etf', label: 'ETF', description: 'Exchange-traded funds' },
-  { value: 'crypto', label: 'Cryptocurrency', description: 'Digital assets' },
-  { value: 'bond', label: 'Bond', description: 'Government or corporate bonds' },
-  { value: 'mutual_fund', label: 'Mutual Fund', description: 'Managed investment funds' },
-  { value: 'reit', label: 'REIT', description: 'Real Estate Investment Trust' },
-  { value: 'commodity', label: 'Commodity', description: 'Raw materials and commodities' },
-  { value: 'cash', label: 'Cash/Savings', description: 'Cash holdings and savings accounts' },
+  { value: 'stock', label: 'Stock' },
+  { value: 'etf', label: 'ETF' },
+  { value: 'crypto', label: 'Cryptocurrency' },
+  { value: 'bond', label: 'Bond' },
+  { value: 'mutual_fund', label: 'Mutual Fund' },
+  { value: 'reit', label: 'REIT' },
+  { value: 'commodity', label: 'Commodity' },
+  { value: 'cash', label: 'Cash/Savings' },
   // Manually priced: the backend skips the market fetch and starts it at cost.
-  { value: 'lending', label: 'Lending', description: 'Interest-earning lending positions' },
-] satisfies { value: InvestmentType; label: string; description: string }[];
+  { value: 'lending', label: 'Lending' },
+] satisfies { value: InvestmentType; label: string }[];
 
 export const currencies = [
   { value: 'TWD', label: 'TWD - Taiwan Dollar' },

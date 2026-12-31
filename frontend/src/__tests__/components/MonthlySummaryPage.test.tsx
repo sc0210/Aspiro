@@ -192,6 +192,11 @@ describe('formatMonth', () => {
 });
 
 describe('formatMonthShort', () => {
+    it('follows the given language', () => {
+        expect(formatMonthShort('2024-01', 'zh-TW')).toBe('1月');
+        expect(formatMonth('2024-01', 'zh-TW')).toBe('2024年1月');
+    });
+
     it('formats January as Jan', () => {
         expect(formatMonthShort('2024-01')).toBe('Jan');
     });

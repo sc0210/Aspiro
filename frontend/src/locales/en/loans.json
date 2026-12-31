@@ -168,5 +168,11 @@
     "colInterest": "Interest",
     "editPayment": "Edit payment",
     "deletePayment": "Delete payment"
+  },
+  "editPayment": {
+    "interestAuto": "Interest (auto)",
+    "notes": "Notes",
+    "saving": "Saving…",
+    "save": "Save Changes"
   }
 }

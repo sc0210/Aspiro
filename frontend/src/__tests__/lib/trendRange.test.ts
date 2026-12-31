@@ -1,9 +1,11 @@
 import {
     allTimeReturnPercent,
     bestAndWorstDay,
+    benchmarkDaysFrom,
     businessToday,
     filterTrendByPreset,
     presetStartDay,
+    rebaseBenchmark,
     returnSinceStart,
     shiftDays,
     shiftYears,
@@ -205,5 +207,25 @@ describe('returnSinceStart', () => {
     it('has nothing to say without daily returns or points', () => {
         expect(returnSinceStart([], [point('2026-01-02')]).size).toBe(0);
         expect(returnSinceStart(daily, []).size).toBe(0);
+    });
+});
+
+describe('benchmark window', () => {
+    it('always asks for a length the API takes', () => {
+        expect(benchmarkDaysFrom('2027-01-01', '2027-01-01')).toBe(14);
+        expect(benchmarkDaysFrom('2015-01-01', '2027-01-01')).toBe(1825);
+    });
+
+    it('counts back from today, not from the end of a past period', () => {
+        expect(benchmarkDaysFrom('2026-03-01', '2026-12-31')).toBe(319);
+    });
+
+    it('starts from the last close before a period that opens on a holiday', () => {
+        const points = [{ date: '2026-12-31', close: 100 }, { date: '2027-01-04', close: 110 }, { date: '2027-01-05', close: 121 }];
+        const got = rebaseBenchmark(points, '2027-01-01', '2027-01-04');
+        expect(got.map((p) => p.date)).toEqual(['2027-01-04']);
+        expect(got[0].returnPct).toBeCloseTo(10, 6);
+        expect(rebaseBenchmark(points.slice(1), '2027-01-01', '2027-01-05')[0].returnPct).toBe(0);
+        expect(rebaseBenchmark(points, '2027-02-01', '2027-02-02')).toEqual([]);
     });
 });

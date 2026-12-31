@@ -17,6 +17,7 @@ import toast from 'react-hot-toast';
 import { cn } from '@/utils/cn';
 import { formatTWD } from '@/utils/formatters';
 import { formatMonth, formatMonthShort } from '@/utils/monthFormat';
+import { getLocaleByLanguage } from '@/lib/i18n';
 import dynamic from 'next/dynamic';
 import { Card } from '@/components/ui/Card';
 import { MobileMonthlySummary } from '@/components/transactions/MobileMonthlySummary';
@@ -44,7 +45,8 @@ const PIE_CATEGORIES = SUMMARY_BUCKETS;
 
 
 export default function MonthlySummaryPage() {
-    const { t } = useTranslation(['common', 'transactions']);
+    const { t, i18n } = useTranslation(['common', 'transactions']);
+    const locale = getLocaleByLanguage(i18n?.language ?? 'en');
     const { user, isAuthenticated } = useAppMode();
     const { getModeIndicator, isDemo } = useModeAwareUI();
     const { isValueVisible } = usePrivacy();
@@ -102,7 +104,7 @@ export default function MonthlySummaryPage() {
     const chartData = useMemo(() => {
         if (!monthlySummaries) return [];
         return monthlySummaries.map(month => ({
-            month: formatMonthShort(month.month),
+            month: formatMonthShort(month.month, locale),
             Housing: month.housing,
             Eat: month.eat,
             Investment: month.investment || 0,
@@ -112,7 +114,7 @@ export default function MonthlySummaryPage() {
             Total: month.total,
             Income: month.income || 0,
         }));
-    }, [monthlySummaries]);
+    }, [monthlySummaries, locale]);
 
     const yearOptions = useMemo(() => {
         const currentYear = new Date().getFullYear();
@@ -392,7 +394,7 @@ export default function MonthlySummaryPage() {
                                                 )}
                                             >
                                                 <td className="sticky left-0 z-[1] bg-white dark:bg-gray-800 px-3 sm:px-6 py-3 text-sm font-semibold text-gray-900 dark:text-white">
-                                                    {formatMonth(month.month)}
+                                                    {formatMonth(month.month, locale)}
                                                 </td>
                                                 <td className="px-3 sm:px-6 py-3 text-sm text-right">
                                                     <span className="font-semibold text-income-700 dark:text-income-400">

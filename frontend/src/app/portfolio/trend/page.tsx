@@ -50,7 +50,7 @@ import { formatAssetTypeLabel } from '@/utils/holdingLabels';
 import { dailyPerformanceKey, DAILY_PERFORMANCE_DAYS_MAX } from '@/lib/queryKeys';
 import { usePortfolioTwr } from '@/hooks/usePortfolioTwr';
 import { usePortfolioSnapshot } from '@/hooks/portfolio/usePortfolioSnapshot';
-import { allTimeReturnPercent, bestAndWorstDay, filterTrendByPreset, returnSinceStart, type TrendPreset } from '@/lib/portfolio/trendRange';
+import { allTimeReturnPercent, benchmarkDaysFrom, bestAndWorstDay, filterTrendByPreset, rebaseBenchmark, returnSinceStart, type TrendPreset } from '@/lib/portfolio/trendRange';
 import { csvCell } from '@/utils/csvCell';
 import { downloadCsv } from '@/utils/downloadCsv';
 
@@ -823,25 +823,25 @@ export default function TrendPage() {
     const handleSyncHistorical = useCallback(async () => {
         if (isSyncingHistory) return;
         setIsSyncingHistory(true);
-        toast.loading('Fetching price history…', { id: 'sync-history' });
+        toast.loading(t('portfolio:trend.noHistory.syncing'), { id: 'sync-history' });
         try {
             const result = await portfolioService.syncHistoricalPrices(365);
             if (result.success) {
-                toast.success('Price history updated', { id: 'sync-history' });
+                toast.success(t('portfolio:holdingDetail.syncDone'), { id: 'sync-history' });
                 await queryClient.invalidateQueries({ queryKey: ['portfolio-daily-performance'] });
                 setHasDataGaps(false);
                 setGapSymbols([]);
                 setHasNoHistoricalData(false);
                 autoSyncFiredRef.current = false;
             } else {
-                toast.error('Failed to sync price history', { id: 'sync-history' });
+                toast.error(t('portfolio:holdingDetail.syncFailed'), { id: 'sync-history' });
             }
         } catch {
-            toast.error('Failed to sync price history', { id: 'sync-history' });
+            toast.error(t('portfolio:holdingDetail.syncFailed'), { id: 'sync-history' });
         } finally {
             setIsSyncingHistory(false);
         }
-    }, [isSyncingHistory, queryClient]);
+    }, [isSyncingHistory, queryClient, t]);
 
     // Auto-sync once when gaps or zero historical data are detected on first load.
     // Do NOT auto-sync when the feature is explicitly disabled on the backend (503).
@@ -914,17 +914,8 @@ export default function TrendPage() {
 
     // ─── Benchmark data ──────────────────────────────────────────────────────────
 
-    const benchmarkDays = useMemo(() => {
-        if (typeof preset === 'number') return preset;
-        if (preset === 'ytd') return Math.ceil((Date.now() - new Date(new Date().getFullYear(), 0, 1).getTime()) / 86400000);
-        if (preset === '3y') return 365 * 3;
-        if (preset === '5y') return 365 * 5;
-        if (preset === 'max') return 365 * 5;
-        if (preset === 'custom' && customRange.startDate && customRange.endDate) {
-            return Math.ceil((customRange.endDate.getTime() - customRange.startDate.getTime()) / 86400000);
-        }
-        return 365;
-    }, [preset, customRange]);
+    const periodStart = filteredTrend[0]?.date;
+    const benchmarkDays = periodStart ? benchmarkDaysFrom(periodStart) : 365;
 
     const { data: rawBenchmarkData, isError: isBenchmarkError, error: benchmarkError } = useQuery({
         queryKey: ['benchmark', selectedBenchmark, benchmarkDays],
@@ -942,7 +933,7 @@ export default function TrendPage() {
 
     useEffect(() => {
         if (!isBenchmarkError || !benchmarkError) return;
-        toast.error(`Benchmark "${selectedBenchmark}": ${(benchmarkError as Error).message}`, { id: 'benchmark-error' });
+        toast.error(t('portfolio:trend.benchmarkFailed', { symbol: selectedBenchmark, reason: (benchmarkError as Error).message }), { id: 'benchmark-error' });
         setSelectedBenchmark(null);
         setCustomBenchmarkInput('');
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -953,19 +944,8 @@ export default function TrendPage() {
         if (!rawBenchmarkData || !rawBenchmarkData.points.length) return null;
         if (!filteredTrend.length) return rawBenchmarkData as BenchmarkSeries;
 
-        const periodStart = filteredTrend[0].date;
-        const periodEnd = filteredTrend[filteredTrend.length - 1].date;
-
-        const filtered = rawBenchmarkData.points.filter(p => p.date >= periodStart && p.date <= periodEnd);
-        if (filtered.length === 0) return null;
-
-        const baseClose = filtered[0].close;
-        const renormalized = filtered.map(p => ({
-            ...p,
-            returnPct: ((p.close - baseClose) / baseClose) * 100,
-        }));
-
-        return { ...rawBenchmarkData, points: renormalized };
+        const points = rebaseBenchmark(rawBenchmarkData.points, filteredTrend[0].date, filteredTrend[filteredTrend.length - 1].date);
+        return points.length > 0 ? { ...rawBenchmarkData, points } : null;
     }, [rawBenchmarkData, filteredTrend]);
 
     // The user's own line beside the benchmark: the backend's time-weighted return.
@@ -1116,26 +1096,26 @@ export default function TrendPage() {
                         onClick={handleRefreshPrices}
                         disabled={isRefreshing}
                         className={TOP_BAR_BUTTON}
-                        title="Refresh prices and update trend data"
+                        title={t('portfolio:header.refreshTitle')}
                     >
                         <ArrowPathIcon className={cn('w-4 h-4', isRefreshing && 'animate-spin')} />
-                        {isRefreshing ? 'Updating' : 'Prices'}
+                        {isRefreshing ? t('portfolio:actions.updatingPrices') : t('portfolio:actions.prices')}
                     </button>
                 )}
                 <button
                     onClick={handleExport}
                     className={TOP_BAR_BUTTON}
-                    title="Export holdings table to CSV"
+                    title={t('portfolio:trend.exportCsv')}
                 >
                     <ArrowDownTrayIcon className="w-4 h-4" />
-                    Export
+                    {t('portfolio:actions.export')}
                 </button>
                 <Link
                     href="/portfolio"
                     className={TOP_BAR_BUTTON}
                 >
                     <ArrowLeftIcon className="w-4 h-4" />
-                    Back
+                    {t('portfolio:trend.back')}
                 </Link>
             </div>
         }>
@@ -1149,7 +1129,7 @@ export default function TrendPage() {
                             <Link
                                 href="/portfolio"
                                 className="p-2 rounded-lg text-gray-600 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors flex-shrink-0 min-w-[44px] min-h-[44px] flex items-center justify-center"
-                                aria-label="Back to Portfolio"
+                                aria-label={t('portfolio:addHolding.back')}
                             >
                                 <ArrowLeftIcon className="w-5 h-5" />
                             </Link>
@@ -1165,8 +1145,8 @@ export default function TrendPage() {
                                     onClick={handleRefreshPrices}
                                     disabled={isRefreshing}
                                     className="flex items-center gap-1.5 px-2.5 py-2 text-xs font-semibold rounded-xl bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 border border-gray-200 dark:border-gray-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed min-h-[44px] min-w-[44px] justify-center sm:min-h-[36px] sm:min-w-0"
-                                    title="Refresh prices and update trend data"
-                                    aria-label={isRefreshing ? 'Updating prices' : 'Refresh prices'}
+                                    title={t('portfolio:header.refreshTitle')}
+                                    aria-label={isRefreshing ? t('portfolio:header.refreshing') : t('portfolio:header.refreshTitle')}
                                 >
                                     <ArrowPathIcon className={cn('w-4 h-4', isRefreshing && 'animate-spin')} />
                                 </button>
@@ -1174,8 +1154,8 @@ export default function TrendPage() {
                             <button
                                 onClick={handleExport}
                                 className="flex items-center gap-1.5 px-2.5 py-2 text-xs font-semibold rounded-xl bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 border border-gray-200 dark:border-gray-700 transition-colors min-h-[44px] min-w-[44px] justify-center sm:min-h-[36px] sm:min-w-0"
-                                title="Export holdings table to CSV"
-                                aria-label="Export to CSV"
+                                title={t('portfolio:trend.exportCsv')}
+                                aria-label={t('portfolio:trend.exportCsv')}
                             >
                                 <ArrowDownTrayIcon className="w-4 h-4" />
                             </button>
@@ -1241,18 +1221,18 @@ export default function TrendPage() {
                 {/* ── Data gap warning banner ── */}
                 {hasDataGaps && isAuthenticated && (
                     <div className="flex-shrink-0 flex items-center gap-3 px-4 sm:px-6 py-2 bg-amber-50 dark:bg-amber-900/20 border-b border-amber-200 dark:border-amber-700/50 text-xs text-amber-800 dark:text-amber-300">
-                        <span className="font-semibold">⚠ Incomplete history</span>
+                        <span className="font-semibold">⚠ {t('portfolio:trend.gaps.title')}</span>
                         <span className="text-amber-700 dark:text-amber-400">
                             {isSyncingHistory
-                                ? `Fetching missing price data for ${gapSymbols.join(', ')}…`
-                                : `Missing price data for ${gapSymbols.join(', ')}.`}
+                                ? t('portfolio:trend.gaps.fetching', { symbols: gapSymbols.join(', ') })
+                                : t('portfolio:trend.gaps.missing', { symbols: gapSymbols.join(', ') })}
                         </span>
                         <button
                             onClick={handleSyncHistorical}
                             disabled={isSyncingHistory}
                             className="ml-auto px-2.5 py-1 rounded-md bg-amber-200 dark:bg-amber-800 hover:bg-amber-300 dark:hover:bg-amber-700 font-semibold transition-colors disabled:opacity-50"
                         >
-                            {isSyncingHistory ? 'Syncing…' : 'Sync now'}
+                            {isSyncingHistory ? t('portfolio:actions.syncing') : t('portfolio:trend.gaps.sync')}
                         </button>
                     </div>
                 )}
@@ -1305,9 +1285,7 @@ export default function TrendPage() {
                                 isPositivePeriod ? 'text-rise-700 dark:text-rise-400' : 'text-fall-700 dark:text-fall-400',
                             )}
                             title={
-                                periodStats.capitalAdded > 0
-                                    ? `Return excludes ${isValueVisible ? formatMoney(periodStats.capitalAdded, currency) : 'deposits'} of net contributions (Simple Dietz method)`
-                                    : 'Investment return over the period'
+                                t('portfolio:trend.stripReturnTooltip')
                             }
                         >
                             {t('trend.summaryReturn', 'Return')}:&nbsp;
@@ -1348,7 +1326,7 @@ export default function TrendPage() {
                     <div className="flex-shrink-0 flex items-center gap-2 px-4 py-1.5 bg-primary-50 dark:bg-primary-900/20 border-b border-primary-100 dark:border-primary-800/30">
                         <div className="w-3 h-3 rounded-full border-2 border-primary-400 border-t-transparent animate-spin flex-shrink-0" />
                         <span className="text-[11px] text-primary-700 dark:text-primary-400 font-medium">
-                            Refreshing data…
+                            {t('portfolio:header.refreshing')}
                         </span>
                     </div>
                 )}
@@ -1387,7 +1365,7 @@ export default function TrendPage() {
                                     )}
                                 >
                                     <ChartBarSquareIcon className="w-3.5 h-3.5" />
-                                    <span className="hidden sm:inline">Chart</span>
+                                    <span className="hidden sm:inline">{t('portfolio:trend.view.chart')}</span>
                                 </button>
                                 <button
                                     type="button"
@@ -1402,7 +1380,7 @@ export default function TrendPage() {
                                     )}
                                 >
                                     <CalendarDaysIcon className="w-3.5 h-3.5" />
-                                    <span className="hidden sm:inline">Calendar</span>
+                                    <span className="hidden sm:inline">{t('portfolio:trend.view.calendar')}</span>
                                 </button>
                             </div>
 
@@ -1456,7 +1434,7 @@ export default function TrendPage() {
                                             <button
                                                 onClick={() => { setSelectedBenchmark(null); setCustomBenchmarkInput(''); }}
                                                 className="text-gray-600 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 leading-none"
-                                                title="Clear custom benchmark"
+                                                title={t('portfolio:trend.clearBenchmark')}
                                             >
                                                 ×
                                             </button>
@@ -1540,10 +1518,10 @@ export default function TrendPage() {
                                             {isFeatureTemporarilyDisabled ? (
                                                 <>
                                                     <p className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                                                        Historical chart coming soon
+                                                        {t('portfolio:trend.unavailable')}
                                                     </p>
                                                     <p className="text-xs text-gray-500 dark:text-gray-400">
-                                                        Portfolio trend data is temporarily unavailable. Please check back soon.
+                                                        {t('portfolio:trend.unavailableHint')}
                                                     </p>
                                                 </>
                                             ) : hasNoHistoricalData ? (
@@ -1569,14 +1547,14 @@ export default function TrendPage() {
                                                     {isSyncingHistory && (
                                                         <div className="flex items-center justify-center gap-2 text-xs text-primary-700 dark:text-primary-400">
                                                             <ArrowPathIcon className="w-4 h-4 animate-spin" />
-                                                            <span>Syncing…</span>
+                                                            <span>{t('portfolio:actions.syncing')}</span>
                                                         </div>
                                                     )}
                                                 </>
                                             ) : (
                                                 <>
-                                                    <p className="text-sm font-medium text-gray-700 dark:text-gray-300">No trend data for this period</p>
-                                                    <p className="text-xs text-gray-500 dark:text-gray-400">Try a different period or add holdings.</p>
+                                                    <p className="text-sm font-medium text-gray-700 dark:text-gray-300">{t('portfolio:trend.emptyPeriod')}</p>
+                                                    <p className="text-xs text-gray-500 dark:text-gray-400">{t('portfolio:trend.emptyPeriodHint')}</p>
                                                 </>
                                             )}
                                         </div>

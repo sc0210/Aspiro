@@ -144,7 +144,7 @@ describe('the holding edit page and the purchase date', () => {
         // default pin. At Asia/Taipei it is 2026-09-01 against a UTC day of 08-31;
         // under JEST_TZ it follows the override instead of failing.
         const viewersDay = new Intl.DateTimeFormat('en-CA').format(new Date(PURCHASE));
-        expect(screen.getByLabelText(/Purchase Date/)).toHaveValue(viewersDay);
+        expect(screen.getByLabelText(/Purchase date/i)).toHaveValue(viewersDay);
         if (!process.env.JEST_TZ) {
             expect(viewersDay).toBe('2026-09-01');
             expect(new Date(PURCHASE).toISOString().slice(0, 10)).toBe('2026-08-31');
@@ -170,7 +170,7 @@ describe('the holding edit page and the purchase date', () => {
     it('sends the purchase date when the user changes it', async () => {
         await renderPage();
 
-        fireEvent.change(screen.getByLabelText(/Purchase Date/), {
+        fireEvent.change(screen.getByLabelText(/Purchase date/i), {
             target: { value: '2026-09-05' },
         });
         save();
@@ -184,7 +184,7 @@ describe('the holding edit page and the purchase date', () => {
     it('sends nothing when the user changes the date and puts it back', async () => {
         await renderPage();
 
-        const input = screen.getByLabelText(/Purchase Date/) as HTMLInputElement;
+        const input = screen.getByLabelText(/Purchase date/i) as HTMLInputElement;
         // Read the prefill rather than restating it: the day depends on the runner's
         // zone, and hardcoding it would make this case fail under
         // `JEST_TZ=America/Los_Angeles`, which is exactly the offset the knob exists
@@ -207,7 +207,7 @@ describe('the holding edit page and the purchase date', () => {
     it('invalidates what a moved ledger leg feeds, not just the portfolio', async () => {
         const { invalidated } = await renderPage();
 
-        fireEvent.change(screen.getByLabelText(/Purchase Date/), {
+        fireEvent.change(screen.getByLabelText(/Purchase date/i), {
             target: { value: '2026-09-05' },
         });
         save();

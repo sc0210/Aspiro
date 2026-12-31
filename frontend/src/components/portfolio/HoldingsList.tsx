@@ -299,9 +299,9 @@ export function HoldingsList({
                     apiStatus === 'disconnected' && 'text-rose-600 dark:text-rose-400',
                     apiStatus === 'loading' && 'text-yellow-700 dark:text-yellow-400'
                   )}>
-                    {apiStatus === 'connected' && 'Live'}
-                    {apiStatus === 'disconnected' && 'Offline'}
-                    {apiStatus === 'loading' && 'Syncing'}
+                    {apiStatus === 'connected' && t('portfolio:holdings.statusLive', 'Live')}
+                    {apiStatus === 'disconnected' && t('portfolio:holdings.statusOffline', 'Offline')}
+                    {apiStatus === 'loading' && t('portfolio:holdings.statusSyncing', 'Syncing')}
                   </p>
                 </div>
 
@@ -325,20 +325,20 @@ export function HoldingsList({
                   <button
                     onClick={onAddInvestment}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-primary-700 hover:bg-primary-800 text-white text-xs font-semibold rounded-lg shadow-sm hover:shadow-md transition-all duration-200 active:scale-[0.98]"
-                    title="Buy Investment"
+                    title={t('portfolio:holdings.buy', 'Buy')}
                   >
                     <PlusIcon className="w-3.5 h-3.5" />
-                    <span>Buy</span>
+                    <span>{t('portfolio:holdings.buy', 'Buy')}</span>
                   </button>
                 )}
                 {onSellFromWallet && (
                   <button
                     onClick={onSellFromWallet}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-green-700 hover:bg-green-800 text-white text-xs font-semibold rounded-lg shadow-sm hover:shadow-md transition-all duration-200 active:scale-[0.98]"
-                    title="Sell Investment"
+                    title={t('portfolio:holdingModal.sell', 'Sell')}
                   >
                     <ArrowDownTrayIcon className="w-3.5 h-3.5" />
-                    <span>Sell</span>
+                    <span>{t('portfolio:holdingModal.sell', 'Sell')}</span>
                   </button>
                 )}
               </div>

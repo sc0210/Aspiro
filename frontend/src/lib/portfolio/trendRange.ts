@@ -174,3 +174,27 @@ export function returnSinceStart(
     });
     return out;
 }
+
+/**
+ * Days of benchmark history to ask for so it reaches back to `from`. The API counts
+ * back from today, whatever day the period ends, and takes 7 to 1825. The extra two
+ * weeks bring in the close before a period that starts in a market break, Lunar New
+ * Year's included.
+ */
+export function benchmarkDaysFrom(from: string, today: string = businessToday()): number {
+    const days = (Date.parse(today) - Date.parse(from)) / 86_400_000;
+    return Math.min(1825, Math.max(7, days + 14));
+}
+
+/**
+ * The benchmark's points within [start, end] as return % since its last close on or
+ * before `start` (its first close in the period when there is none).
+ */
+export function rebaseBenchmark<T extends { date: string; close: number }>(
+    points: T[], start: string, end: string,
+): Array<T & { returnPct: number }> {
+    const within = points.filter((p) => p.date >= start && p.date <= end);
+    if (within.length === 0) return [];
+    const base = (points.filter((p) => p.date <= start).pop() ?? within[0]).close;
+    return within.map((p) => ({ ...p, returnPct: (p.close / base - 1) * 100 }));
+}

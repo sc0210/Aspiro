@@ -73,7 +73,7 @@ export default function EditHoldingPage() {
   const params = useParams();
   const holdingId = params.id as string;
   const { getModeIndicator, getModeMessage, getErrorMessage, isDemo } = useModeAwareUI();
-  const { t } = useTranslation(['portfolio']);
+  const { t, i18n } = useTranslation(['portfolio']);
   const schema = useMemo(() => makeSchema(t), [t]);
   const [isLoading, setIsLoading] = useState(true);
   const [holding, setHolding] = useState<PortfolioHolding | null>(null);
@@ -299,7 +299,7 @@ export default function EditHoldingPage() {
   const watchedType = watch('type');
   // A stored value the shared lists don't offer still shows, as its own choice.
   const typeOptions = holding?.type && !investmentTypes.some((o) => o.value === holding.type)
-    ? [...investmentTypes, { value: holding.type, label: holding.type, description: 'Current type' }]
+    ? [...investmentTypes, { value: holding.type, label: holding.type }]
     : investmentTypes;
   const sectorOptions = holding?.sector && !sectors.includes(holding.sector)
     ? [...sectors, holding.sector]
@@ -322,10 +322,10 @@ export default function EditHoldingPage() {
       <DashboardLayout>
         <div className="max-w-4xl mx-auto sm:px-6 lg:px-8 py-8">
           <div className="text-center">
-            <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">Holding not found</h2>
-            <p className="text-gray-600 dark:text-gray-400 mb-4">The holding you&apos;re looking for doesn&apos;t exist.</p>
+            <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">{t('portfolio:editPage.notFound', 'Holding not found')}</h2>
+            <p className="text-gray-600 dark:text-gray-400 mb-4">{t('portfolio:editPage.notFoundHint')}</p>
             <Link href="/portfolio" className="inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg font-medium bg-primary-700 text-white hover:bg-primary-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500">
-              Back to Portfolio
+              {t('portfolio:addHolding.back', 'Back to Portfolio')}
             </Link>
           </div>
         </div>
@@ -343,7 +343,7 @@ export default function EditHoldingPage() {
             className="flex items-center text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 transition-colors mr-4"
           >
             <ArrowLeftIcon className="w-5 h-5 mr-2" />
-            Back to Portfolio
+            {t('portfolio:addHolding.back', 'Back to Portfolio')}
           </Link>
         </div>
 
@@ -354,7 +354,7 @@ export default function EditHoldingPage() {
             </div>
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-3">
-                <h1 className="md:hidden text-lg sm:text-xl font-bold text-gray-900 dark:text-white">Edit Holding</h1>
+                <h1 className="md:hidden text-lg sm:text-xl font-bold text-gray-900 dark:text-white">{t('portfolio:edit', 'Edit Holding')}</h1>
                 {/* Mode Indicator */}
                 <span className={`px-2 py-1 text-xs font-medium rounded-full ${getModeIndicator().className}`}>
                   {getModeIndicator().text}
@@ -372,26 +372,26 @@ export default function EditHoldingPage() {
 
           {/* Current holding info */}
           <div className="mb-6 p-4 bg-gray-50 dark:bg-gray-800 rounded-lg">
-            <h3 className="font-medium text-gray-900 dark:text-white mb-2">Current Holding Information</h3>
+            <h3 className="font-medium text-gray-900 dark:text-white mb-2">{t('portfolio:editPage.current', 'Current Holding Information')}</h3>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
               <div>
-                <span className="text-gray-600 dark:text-gray-400">Current Price:</span>
+                <span className="text-gray-600 dark:text-gray-400">{t('portfolio:fields.currentPrice', 'Current Price')}</span>
                 <div className="font-medium text-gray-900 dark:text-gray-100">{holding.currency} {holding.currentPrice?.toLocaleString()}</div>
               </div>
               <div>
-                <span className="text-gray-600 dark:text-gray-400">Total Value:</span>
+                <span className="text-gray-600 dark:text-gray-400">{t('portfolio:fields.totalValue', 'Total Value')}</span>
                 <div className="font-medium text-gray-900 dark:text-gray-100">{holding.currency} {holding.totalValue?.toLocaleString()}</div>
               </div>
               <div>
-                <span className="text-gray-600 dark:text-gray-400">Gain/Loss:</span>
+                <span className="text-gray-600 dark:text-gray-400">{t('portfolio:fields.gainLoss', 'Gain/Loss')}</span>
                 <div className={`font-medium ${holding.gainLoss >= 0 ? 'text-rise-700 dark:text-rise-400' : 'text-fall-700 dark:text-fall-400'}`}>
                   {holding.gainLoss >= 0 ? '+' : ''}{holding.currency} {holding.gainLoss?.toLocaleString()}{' '}
                   <span className="whitespace-nowrap">({holding.gainLossPercentage?.toFixed(2)}%)</span>
                 </div>
               </div>
               <div>
-                <span className="text-gray-600 dark:text-gray-400">Last Updated:</span>
-                <div className="font-medium text-gray-900 dark:text-gray-100">{new Date(holding.lastUpdated).toLocaleDateString()}</div>
+                <span className="text-gray-600 dark:text-gray-400">{t('portfolio:fields.lastUpdated', 'Last Updated')}</span>
+                <div className="font-medium text-gray-900 dark:text-gray-100">{new Date(holding.lastUpdated).toLocaleDateString(i18n.language)}</div>
               </div>
             </div>
           </div>
@@ -408,7 +408,7 @@ export default function EditHoldingPage() {
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
             {/* Investment Type */}
             <div>
-              <span id="page-investment-type" className="label">Investment Type</span>
+              <span id="page-investment-type" className="label">{t('portfolio:fields.type', 'Investment Type')}</span>
               <div
                 role="radiogroup"
                 aria-labelledby="page-investment-type"
@@ -429,8 +429,7 @@ export default function EditHoldingPage() {
                       className="sr-only"
                     />
                     <div className="flex flex-col">
-                      <span className="font-medium text-gray-900 dark:text-gray-100">{type.label}</span>
-                      <span className="text-sm text-gray-500 dark:text-gray-400">{type.description}</span>
+                      <span className="font-medium text-gray-900 dark:text-gray-100">{t(`portfolio:addHolding.typeOptions.${type.value}`, type.label)}</span>
                     </div>
                   </label>
                 ))}
@@ -447,23 +446,23 @@ export default function EditHoldingPage() {
               <div className="space-y-6">
                 <Input
                   {...register('symbol')}
-                  label="Symbol"
-                  placeholder="e.g., AAPL, STI, BTC"
+                  label={t('portfolio:fields.symbol', 'Symbol')}
+                  placeholder="AAPL, 0050, BTC"
                   error={errors.symbol?.message}
                   required
                 />
 
                 <Input
                   {...register('name')}
-                  label="Investment Name"
-                  placeholder="e.g., Apple Inc., SPDR STI ETF"
+                  label={t('portfolio:fields.namePlaceholder', 'Investment Name')}
+                  placeholder="Apple Inc."
                   error={errors.name?.message}
                   required
                 />
 
                 <div>
                   <label htmlFor="currency" className="label">
-                    Currency <span className="text-error-700 dark:text-error-500">*</span>
+                    {t('portfolio:fields.currency', 'Currency')} <span className="text-error-700 dark:text-error-500">*</span>
                   </label>
                   <select
                     aria-invalid={!!errors.currency}
@@ -485,7 +484,7 @@ export default function EditHoldingPage() {
 
                 <div>
                   <label htmlFor="exchange" className="label">
-                    Exchange <span className="text-error-700 dark:text-error-500">*</span>
+                    {t('portfolio:fields.exchange', 'Exchange')} <span className="text-error-700 dark:text-error-500">*</span>
                   </label>
                   <select
                     aria-invalid={!!errors.exchange}
@@ -514,7 +513,7 @@ export default function EditHoldingPage() {
                   inputMode="decimal"
                   onWheel={(e) => e.currentTarget.blur()}
                   step="0.001"
-                  label="Quantity"
+                  label={t('portfolio:fields.quantity', 'Quantity')}
                   placeholder={t('portfolio:fields.quantityPlaceholder', 'Number of shares/units')}
                   error={errors.quantity?.message}
                   required
@@ -526,7 +525,7 @@ export default function EditHoldingPage() {
                   inputMode="decimal"
                   onWheel={(e) => e.currentTarget.blur()}
                   step="0.01"
-                  label="Average Cost Per Unit"
+                  label={t('portfolio:fields.averageCost', 'Average Cost')}
                   placeholder={t('portfolio:fields.averageCostPlaceholder', 'Cost per share/unit')}
                   error={errors.averageCost?.message}
                   leftIcon={<CurrencyDollarIcon className="w-5 h-5 text-gray-500 dark:text-gray-400" />}
@@ -536,20 +535,20 @@ export default function EditHoldingPage() {
                 <Input
                   {...register('purchaseDate')}
                   type="date"
-                  label="Purchase Date"
+                  label={t('portfolio:fields.purchaseDate', 'Purchase Date')}
                   error={errors.purchaseDate?.message}
                 />
 
                 <div>
                   <label htmlFor="sector" className="label">
-                    Sector (optional)
+                    {t('portfolio:editPage.sector', 'Sector (optional)')}
                   </label>
                   <select
                     id="sector"
                     {...register('sector')}
                     className="input"
                   >
-                    <option value="">Select sector</option>
+                    <option value="">{t('portfolio:addHolding.selectSector', 'Select sector')}</option>
                     {sectorOptions.map((sector) => (
                       <option key={sector} value={sector}>
                         {sector}
@@ -561,18 +560,18 @@ export default function EditHoldingPage() {
                 {/* Investment Summary */}
                 {watch('quantity') && watch('averageCost') && (
                   <div className="p-4 bg-gray-50 dark:bg-gray-800 rounded-lg">
-                    <h4 className="font-medium text-gray-900 dark:text-white mb-2">Updated Investment Summary</h4>
+                    <h4 className="font-medium text-gray-900 dark:text-white mb-2">{t('portfolio:editPage.after', 'Updated Investment Summary')}</h4>
                     <div className="space-y-1 text-sm">
                       <div className="flex justify-between">
-                        <span className="text-gray-600 dark:text-gray-400">Quantity:</span>
+                        <span className="text-gray-600 dark:text-gray-400">{t('portfolio:fields.quantity', 'Quantity')}</span>
                         <span className="text-gray-900 dark:text-gray-100">{parseFloat(String(watch('quantity') || 0)).toLocaleString()}</span>
                       </div>
                       <div className="flex justify-between">
-                        <span className="text-gray-600 dark:text-gray-400">Avg Cost:</span>
+                        <span className="text-gray-600 dark:text-gray-400">{t('portfolio:fields.averageCost', 'Average Cost')}</span>
                         <span className="text-gray-900 dark:text-gray-100">{watch('currency')} {parseFloat(String(watch('averageCost') || 0)).toFixed(2)}</span>
                       </div>
                       <div className="flex justify-between font-semibold border-t border-gray-200 dark:border-gray-600 pt-1">
-                        <span className="text-gray-900 dark:text-gray-100">Total Cost:</span>
+                        <span className="text-gray-900 dark:text-gray-100">{t('portfolio:fields.totalCost', 'Total Cost')}</span>
                         <span className="text-gray-900 dark:text-gray-100">
                           {watch('currency')} {(
                             parseFloat(String(watch('quantity') || 0)) *
@@ -582,7 +581,7 @@ export default function EditHoldingPage() {
                       </div>
                       {holding.currentPrice && (
                         <div className="flex justify-between font-semibold">
-                          <span className="text-gray-900 dark:text-gray-100">Current Value:</span>
+                          <span className="text-gray-900 dark:text-gray-100">{t('portfolio:fields.currentValue', 'Current Value')}</span>
                           <span className="text-gray-900 dark:text-gray-100">
                             {watch('currency')} {(
                               parseFloat(String(watch('quantity') || 0)) *
@@ -605,14 +604,14 @@ export default function EditHoldingPage() {
                 onClick={() => router.back()}
                 className="sm:w-auto"
               >
-                Cancel
+                {t('portfolio:editModal.cancel', 'Cancel')}
               </Button>
               <Button
                 type="submit"
                 isLoading={updateMutation.isPending}
                 className="sm:flex-1"
               >
-                Update Holding
+                {t('portfolio:editPage.save', 'Update Holding')}
               </Button>
             </div>
           </form>
