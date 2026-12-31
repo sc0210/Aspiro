@@ -20,7 +20,7 @@ import {
     type AffordabilityInputs,
     type BindingConstraint,
 } from '@/lib/housing/affordability';
-import { WAN } from '@/lib/housing/readiness';
+import { WAN, expensesAfterBuying } from '@/lib/housing/readiness';
 import { Card } from '@/components/ui/Card';
 import { WanField, RawField } from '@/components/housing/MoneyFields';
 
@@ -243,7 +243,7 @@ export function AffordabilityPanel({ inputs, cashFlowBasisMonths, termsOwnedBySi
     const bindsLabel = t('housing.afford.binds', 'sets the limit');
 
     // Monthly cash actually available for housing — the numerator of limit ③.
-    const housingBudget = Math.max(0, draft.monthlyIncome - draft.monthlyExpenses - targets.monthlyCashFlowMin);
+    const housingBudget = Math.max(0, draft.monthlyIncome - expensesAfterBuying(draft) - targets.monthlyCashFlowMin);
 
     const plateaus =
         !withRaises &&
@@ -422,6 +422,12 @@ export function AffordabilityPanel({ inputs, cashFlowBasisMonths, termsOwnedBySi
                             label={t('housing.afford.fieldExpenses', 'Monthly spending')}
                             value={draft.monthlyExpenses}
                             onChange={(v) => set('monthlyExpenses', v)}
+                            isValueVisible={isValueVisible}
+                        />
+                        <RawField
+                            label={t('housing.ready.fRent', 'Rent within that (ends after buying)')}
+                            value={draft.monthlyRent ?? 0}
+                            onChange={(v) => set('monthlyRent', v)}
                             isValueVisible={isValueVisible}
                         />
                         <WanField

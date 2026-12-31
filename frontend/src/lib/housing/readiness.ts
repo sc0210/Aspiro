@@ -49,6 +49,8 @@ interface ReadinessInputs {
     monthlyIncome: number;
     /** Real monthly living expenses (excluding the new housing cost). */
     monthlyExpenses: number;
+    /** The rent inside `monthlyExpenses`, which ends with the purchase. */
+    monthlyRent?: number;
     /** Projected monthly housing cost after buying (mortgage + ownership). */
     monthlyHousingCost: number;
     /** Thresholds (defaults follow the 2,500–3,000萬 advisory framework). */
@@ -80,11 +82,15 @@ interface Readiness {
     allClear: boolean;
     /** Post-purchase financial buffer (financialAssets − cashNeededAtPurchase). */
     postPurchaseBuffer: number;
-    /** Monthly surplus after housing (income − expenses − housing). */
+    /** Monthly surplus after housing (income − expenses without rent − housing). */
     monthlySurplus: number;
     /** The single biggest gap (largest shortfall), or null when all clear. */
     biggestGap: ReadinessCondition | null;
 }
+
+/** Monthly spending once the user owns the home: today's, without the rent. */
+export const expensesAfterBuying = (i: { monthlyExpenses: number; monthlyRent?: number }) =>
+    Math.max(0, i.monthlyExpenses - (i.monthlyRent ?? 0));
 
 const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
 
@@ -137,7 +143,7 @@ export function evaluateReadiness(inputs: ReadinessInputs): Readiness {
     };
 
     // ④ Monthly surplus after housing.
-    const monthlySurplus = inputs.monthlyIncome - inputs.monthlyExpenses - inputs.monthlyHousingCost;
+    const monthlySurplus = inputs.monthlyIncome - expensesAfterBuying(inputs) - inputs.monthlyHousingCost;
     const cashFlowProgress = clamp01(monthlySurplus / t.monthlyCashFlowMin);
     const cashFlowMet = monthlySurplus >= t.monthlyCashFlowMin;
     const cashFlow: ReadinessCondition = {

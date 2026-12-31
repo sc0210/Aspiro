@@ -177,6 +177,24 @@ describe('useAnnualCashFlow', () => {
         expect(result.current.avgMonthlyExpense).toBe(0);
     });
 
+    it('reports rent apart from utilities, which outlast a move', () => {
+        setTx([
+            row({ amount: 9_000, category: 'Housing' }),
+            row({ amount: 2_000, category: 'Utilities' }),
+            row({ amount: 10_000 }),
+        ]);
+        const { result } = renderHook(() => useAnnualCashFlow());
+        expect(result.current.avgMonthlyExpense).toBe(21_000);
+        expect(result.current.avgMonthlyRent).toBe(9_000);
+    });
+
+    it('counts a loan-linked housing row as debt service only, never as rent too', () => {
+        setTx([{ ...row({ amount: 20_000, category: 'Housing' }), loanId: 'loan-1' } as Row, row({ amount: 30_000 })]);
+        const { result } = renderHook(() => useAnnualCashFlow());
+        expect(result.current.avgMonthlyDebtService).toBe(20_000);
+        expect(result.current.avgMonthlyRent).toBe(0);
+    });
+
     it('ignores the incomplete current month', () => {
         setTx([
             row({ type: 'income', category: 'Salary', amount: 80_000, transaction_date: monthsAgo(0) }),

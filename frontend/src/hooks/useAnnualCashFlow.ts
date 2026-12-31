@@ -3,7 +3,7 @@
 import { useMemo } from 'react';
 import { useTransactions } from './useTransactions';
 import { toTWD } from '@/utils/formatters';
-import { getExpenseGroupKey, isEarnedIncome, isPassThrough, isWalletTransfer } from '@/utils/expenseGroups';
+import { getExpenseGroupKey, isEarnedIncome, isPassThrough, isRent, isWalletTransfer } from '@/utils/expenseGroups';
 
 /**
  * Trailing 12-month average of monthly EARNED income and real living expenses,
@@ -37,6 +37,8 @@ interface AnnualCashFlow {
     avgMonthlyIncome: number;
     /** Average monthly living expense over the trailing window (TWD). */
     avgMonthlyExpense: number;
+    /** The rent share of `avgMonthlyExpense`; never overlaps the loan-linked share. */
+    avgMonthlyRent: number;
     /**
      * The loan-linked share of `avgMonthlyExpense` (rows with a `loanId`).
      * Payments change when a loan is taken or cleared, so an average over the
@@ -75,6 +77,7 @@ export function useAnnualCashFlow(): AnnualCashFlow {
 
         let incomeTotal = 0;
         let expenseTotal = 0;
+        let rentTotal = 0;
         let debtServiceTotal = 0;
         let unlinkedLoanPaymentTotal = 0;
         const now = new Date();
@@ -116,6 +119,7 @@ export function useAnnualCashFlow(): AnnualCashFlow {
             if (getExpenseGroupKey(t.category)) {
                 expenseTotal += twd;
                 if (t.loanId) debtServiceTotal += twd;
+                else if (isRent(t.category)) rentTotal += twd;
                 else if (t.category === 'Loan Payment') unlinkedLoanPaymentTotal += twd;
                 widenSpan(monthIdx);
             }
@@ -128,6 +132,7 @@ export function useAnnualCashFlow(): AnnualCashFlow {
         return {
             avgMonthlyIncome: Math.round(incomeTotal / monthsAveraged),
             avgMonthlyExpense: Math.round(expenseTotal / monthsAveraged),
+            avgMonthlyRent: Math.round(rentTotal / monthsAveraged),
             avgMonthlyDebtService: Math.round(debtServiceTotal / monthsAveraged),
             avgMonthlyUnlinkedLoanPayment: Math.round(unlinkedLoanPaymentTotal / monthsAveraged),
             hasLinkedPayments: debtServiceTotal > 0,

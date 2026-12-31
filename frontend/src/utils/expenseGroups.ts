@@ -39,9 +39,9 @@ export const FOOD_CATEGORIES = [
 export const TRANSPORT_CATEGORIES = [
     '交通', '運輸', 'Transportation', 'Transport', 'transit', 'transportation', 'transport',
 ];
-export const HOUSING_CATEGORIES = [
-    '住房', '房租', '水電費', 'Housing', 'Rent', 'Utilities', 'housing', 'rent', 'utilities',
-];
+// 'Housing' is what the transaction form stores when the user picks "Rent".
+const RENT_CATEGORIES = ['住房', '房租', 'Housing', 'Rent', 'housing', 'rent'];
+export const HOUSING_CATEGORIES = [...RENT_CATEGORIES, '水電費', 'Utilities', 'utilities'];
 // The categories the Transactions quick-filter offers first, when the current
 // result set actually contains them. These are stored category VALUES, not
 // display text — they are matched against `transaction.category`, so they stay
@@ -83,6 +83,11 @@ export const INVESTMENT_CATEGORIES = [
     'Crypto', 'Cryptocurrency', 'investing', 'investment', 'stocks', 'etf', 'bonds',
     'crypto', 'securities',
 ];
+
+/** True for rent, which stops once the user lives in a home of their own; utilities do not. */
+export function isRent(category: string | null | undefined): boolean {
+    return RENT_CATEGORIES.includes((category ?? '').trim());
+}
 
 /** Returns the spending bucket for a category, or `null` for investment (excluded). */
 export function getExpenseGroupKey(category: string | null | undefined): ExpenseGroupKey | null {

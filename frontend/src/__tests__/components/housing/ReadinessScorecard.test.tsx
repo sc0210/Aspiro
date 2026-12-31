@@ -38,6 +38,7 @@ const seed: ReadinessSeed = {
     financialAssets: 5_000_000,
     monthlyIncome: 85_000,
     monthlyExpenses: 60_000,
+    monthlyRent: 0,
 };
 
 function renderCard(over: Partial<ReadinessSeed> = {}) {

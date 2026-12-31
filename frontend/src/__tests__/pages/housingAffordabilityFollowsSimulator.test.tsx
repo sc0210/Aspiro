@@ -63,6 +63,7 @@ jest.mock('@/hooks/useAnnualCashFlow', () => ({
     useAnnualCashFlow: () => ({
         avgMonthlyIncome: 150_000,
         avgMonthlyExpense: 60_000,
+        avgMonthlyRent: 0,
         avgMonthlyDebtService: 0,
         avgMonthlyUnlinkedLoanPayment: 0,
         hasLinkedPayments: false,
