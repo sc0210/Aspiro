@@ -399,7 +399,7 @@ class TestSchedulerTotalsSync:
         service = PriceUpdateService(async_session)
         from app.modules.portfolio.services import PortfolioService
 
-        with patch.object(service, "_get_price_with_fallback", new_callable=AsyncMock,
+        with patch.object(service, "_fetch_live_price", new_callable=AsyncMock,
                           return_value=Decimal("120")), \
              patch.object(service.market_data_service, "get_previous_close",
                           new_callable=AsyncMock, return_value=None), \
@@ -515,7 +515,7 @@ class TestUpdateAllSymbolsPrices:
 
         service = PriceUpdateService(mock_session)
 
-        with patch.object(service, '_get_price_with_fallback', new_callable=AsyncMock) as mock_price:
+        with patch.object(service, '_fetch_live_price', new_callable=AsyncMock) as mock_price:
             mock_price.return_value = Decimal("100.0")
 
             await service.update_all_symbols_prices(force=True)
@@ -536,7 +536,7 @@ class TestUpdateAllSymbolsPrices:
 
         service = PriceUpdateService(mock_session)
 
-        with patch.object(service, '_get_price_with_fallback', return_value=Decimal("600.0")):
+        with patch.object(service, '_fetch_live_price', return_value=Decimal("600.0")):
             stats = await service.update_all_symbols_prices(force=True)
 
         assert stats["updated"] == 1
@@ -554,7 +554,7 @@ class TestUpdateAllSymbolsPrices:
 
         service = PriceUpdateService(mock_session)
 
-        with patch.object(service, '_get_price_with_fallback', return_value=None):
+        with patch.object(service, '_fetch_live_price', return_value=None):
             stats = await service.update_all_symbols_prices(force=True)
 
         assert stats["failed"] == 1
@@ -570,7 +570,7 @@ class TestUpdateAllSymbolsPrices:
 
         service = PriceUpdateService(mock_session)
 
-        with patch.object(service, '_get_price_with_fallback') as mock_price:
+        with patch.object(service, '_fetch_live_price') as mock_price:
             stats = await service.update_all_symbols_prices(force=True)
             assert mock_price.call_count == 0
 
@@ -593,7 +593,7 @@ class TestUpdateAllSymbolsPrices:
         service = PriceUpdateService(mock_session)
 
         with patch.object(service.market_hours_manager, 'should_update_price', return_value=False):
-            with patch.object(service, '_get_price_with_fallback') as mock_price:
+            with patch.object(service, '_fetch_live_price') as mock_price:
                 stats = await service.update_all_symbols_prices(force=False)
                 assert mock_price.call_count == 0
 
@@ -612,7 +612,7 @@ class TestUpdateAllSymbolsPrices:
 
         service = PriceUpdateService(mock_session)
 
-        with patch.object(service, '_get_price_with_fallback', return_value=Decimal("150.0")):
+        with patch.object(service, '_fetch_live_price', return_value=Decimal("150.0")):
             stats = await service.update_all_symbols_prices(force=True)
 
         assert mock_session.rollback.called == True
@@ -641,7 +641,7 @@ class TestUpdateAllSymbolsPrices:
                 raise Exception("API error")
             return Decimal("200.0")
 
-        with patch.object(service, '_get_price_with_fallback', side_effect=price_side_effect):
+        with patch.object(service, '_fetch_live_price', side_effect=price_side_effect):
             stats = await service.update_all_symbols_prices(force=True)
 
         assert stats["failed"] == 1
@@ -671,11 +671,35 @@ class TestHistoricalFallbackGuard:
         with patch.object(
             service.market_data_service, "get_current_price", return_value=None
         ):
-            price = await service._get_price_with_fallback(
-                symbol="0050", market="US", allow_historical_fallback=False
-            )
+            price = await service._fetch_live_price(symbol="0050", market="US")
 
         assert price is None, "must not surface a historical close to this caller"
+        mock_session.execute.assert_not_called()
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("answer", [Decimal("0"), Decimal("-1"), Decimal("NaN"), Decimal("Infinity")])
+    async def test_an_unusable_price_is_no_price(self, mock_session, answer):
+        service = PriceUpdateService(mock_session)
+
+        with patch.object(service.market_data_service, "get_current_price", return_value=answer):
+            assert await service._fetch_live_quote("0050", "TW") is None
+
+    @pytest.mark.asyncio
+    async def test_a_provider_error_is_no_price(self, mock_session):
+        service = PriceUpdateService(mock_session)
+
+        with patch.object(service.market_data_service, "get_current_price",
+                          side_effect=RuntimeError("provider down")):
+            assert await service._fetch_live_price(symbol="0050", market="TW") is None
+
+    @pytest.mark.asyncio
+    async def test_a_live_price_comes_with_its_previous_close(self, mock_session):
+        service = PriceUpdateService(mock_session)
+
+        with patch.object(service.market_data_service, "get_current_price", return_value=Decimal("106.4")), \
+             patch.object(service.market_data_service, "get_previous_close",
+                          new_callable=AsyncMock, return_value=Decimal("105.2")):
+            assert await service._fetch_live_quote("0050", "TW") == (Decimal("106.4"), Decimal("105.2"))
 
 
 class TestSymbolBatchConcurrency:
@@ -724,7 +748,7 @@ class TestSymbolBatchConcurrency:
         session.execute = AsyncMock(side_effect=_execute)
 
     def _tracking_fetch(self, tracker, delay=0.05, price=Decimal("150.0")):
-        async def _fetch(symbol, market, allow_historical_fallback=True, **kwargs):
+        async def _fetch(symbol, market, **kwargs):
             tracker["inflight"] += 1
             tracker["max"] = max(tracker["max"], tracker["inflight"])
             tracker["symbols"].append(symbol)
@@ -744,7 +768,7 @@ class TestSymbolBatchConcurrency:
         self._wire_session(mock_session, symbols)
         tracker = {"inflight": 0, "max": 0, "symbols": []}
 
-        with patch.object(service, "_get_price_with_fallback", self._tracking_fetch(tracker)), \
+        with patch.object(service, "_fetch_live_price", self._tracking_fetch(tracker)), \
              patch.object(service.market_data_service, "get_previous_close",
                           new_callable=AsyncMock, return_value=Decimal("149.0")):
             stats = await service.update_all_symbols_prices(force=True)
@@ -761,7 +785,7 @@ class TestSymbolBatchConcurrency:
         self._wire_session(mock_session, symbols)
         tracker = {"inflight": 0, "max": 0, "symbols": []}
 
-        with patch.object(service, "_get_price_with_fallback", self._tracking_fetch(tracker)), \
+        with patch.object(service, "_fetch_live_price", self._tracking_fetch(tracker)), \
              patch.object(service.market_data_service, "get_previous_close",
                           new_callable=AsyncMock, return_value=None):
             await service.update_all_symbols_prices(force=True)
@@ -775,7 +799,7 @@ class TestSymbolBatchConcurrency:
         self._wire_session(mock_session, symbols)
         tracker = {"inflight": 0, "max": 0, "symbols": []}
 
-        with patch.object(service, "_get_price_with_fallback", self._tracking_fetch(tracker, delay=0)), \
+        with patch.object(service, "_fetch_live_price", self._tracking_fetch(tracker, delay=0)), \
              patch.object(service.market_data_service, "get_previous_close",
                           new_callable=AsyncMock, return_value=None):
             stats = await service.update_all_symbols_prices(force=True)
@@ -796,7 +820,7 @@ class TestSymbolBatchConcurrency:
             return False
 
         with patch.object(service.market_hours_manager, "should_update_price", _should_update), \
-             patch.object(service, "_get_price_with_fallback", self._tracking_fetch(tracker)), \
+             patch.object(service, "_fetch_live_price", self._tracking_fetch(tracker)), \
              patch.object(service.market_data_service, "get_previous_close",
                           new_callable=AsyncMock, return_value=None):
             stats = await service.update_all_symbols_prices(force=False)
@@ -812,12 +836,12 @@ class TestSymbolBatchConcurrency:
         symbols = [("GOOD1", "TW"), ("BOOM", "TW"), ("GOOD2", "TW")]
         self._wire_session(mock_session, symbols)
 
-        async def _fetch(symbol, market, allow_historical_fallback=True, **kwargs):
+        async def _fetch(symbol, market, **kwargs):
             if symbol == "BOOM":
                 raise RuntimeError("provider exploded")
             return Decimal("150.0")
 
-        with patch.object(service, "_get_price_with_fallback", _fetch), \
+        with patch.object(service, "_fetch_live_price", _fetch), \
              patch.object(service.market_data_service, "get_previous_close",
                           new_callable=AsyncMock, return_value=None):
             stats = await service.update_all_symbols_prices(force=True)
@@ -832,10 +856,10 @@ class TestSymbolBatchConcurrency:
         symbols = [("0050", "TW"), ("2330", "TW")]
         self._wire_session(mock_session, symbols)
 
-        async def _fetch(symbol, market, allow_historical_fallback=True, **kwargs):
+        async def _fetch(symbol, market, **kwargs):
             return None if symbol == "0050" else Decimal("150.0")
 
-        with patch.object(service, "_get_price_with_fallback", _fetch), \
+        with patch.object(service, "_fetch_live_price", _fetch), \
              patch.object(service.market_data_service, "get_previous_close",
                           new_callable=AsyncMock, return_value=None):
             stats = await service.update_all_symbols_prices(force=True)
@@ -861,7 +885,7 @@ class TestSymbolBatchConcurrency:
             finally:
                 prev["inflight"] -= 1
 
-        with patch.object(service, "_get_price_with_fallback",
+        with patch.object(service, "_fetch_live_price",
                           self._tracking_fetch({"inflight": 0, "max": 0, "symbols": []}, delay=0)), \
              patch.object(service.market_data_service, "get_previous_close", _prev_close):
             await service.update_all_symbols_prices(force=True)
@@ -911,12 +935,12 @@ class TestScheduledMarketJob:
 
         fetched = []
 
-        async def fake_price(self, symbol, market, allow_historical_fallback=True):
+        async def fake_price(self, symbol, market):
             fetched.append(symbol)
             return Decimal("100")
 
         with patch.object(scheduler, "async_session", same_session), \
-             patch.object(PriceUpdateService, "_get_price_with_fallback", fake_price), \
+             patch.object(PriceUpdateService, "_fetch_live_price", fake_price), \
              patch.object(MarketHoursManager, "should_update_price", return_value=True), \
              patch("app.modules.portfolio.price_update_service.get_market_data_service") as mds:
             mds.return_value.get_previous_close = AsyncMock(return_value=None)
@@ -1018,7 +1042,7 @@ class TestSharedQuotes:
         await service.store_quote("0050", Decimal("123"), Decimal("120"), now, market="TW", currency="TWD")
         await async_session.commit()
 
-        with patch.object(service, "_get_price_with_fallback", new_callable=AsyncMock) as fetch, \
+        with patch.object(service, "_fetch_live_price", new_callable=AsyncMock) as fetch, \
              patch.object(service.market_hours_manager, "should_update_price", return_value=False):
             stats = await service.update_all_symbols_prices()
 
