@@ -12,10 +12,11 @@ import pytest
 import pytest_asyncio
 from sqlalchemy import select
 
-from app.modules.goals.models import Goal, GoalStatus
+from app.modules.goals.models import Goal, GoalCategory, GoalStatus
 from app.modules.line_bot import service as svc
 from app.modules.line_bot.models import ExpenseSplit, LineGroup, LineGroupMember, LineUserLink, SharedExpense
 from app.modules.portfolio.models import HoldingWalletType, Portfolio, PortfolioHolding
+from app.modules.transactions.models import Transaction, TransactionStatus, TransactionType, TransactionWalletType
 from app.modules.users.models import PreferredCurrency, User, UserRole, UserStatus
 
 pytestmark = [pytest.mark.asyncio, pytest.mark.database]
@@ -218,6 +219,18 @@ class TestPortfolio:
         assert "GONE" not in payload  # a sold-out lot is not a holding
 
 
+def goal(user, title, target, current, **fields):
+    return Goal(user_id=user.id, title=title, target_amount=Decimal(target), current_amount=Decimal(current),
+                status=GoalStatus.ACTIVE, **fields)
+
+
+def emergency_deposit(user, category, amount):
+    return Transaction(id=uuid.uuid4(), user_id=user.id, type=TransactionType.INCOME, amount=Decimal(amount),
+                       currency="TWD", description="Set aside", category_id=category.id,
+                       wallet_type=TransactionWalletType.EMERGENCY,
+                       transaction_date=datetime(2026, 6, 1).date(), status=TransactionStatus.COMPLETED)
+
+
 class TestGoals:
     async def test_lists_active_goals(self, async_session, alice, sent):
         async_session.add_all([
@@ -230,6 +243,50 @@ class TestGoals:
         await svc.handle_goals_command(async_session, "Ualice", RT)
         alt, payload = sent[0]
         assert alt == "Your Financial Goals" and "Japan trip" in payload and "Done goal" not in payload
+
+    async def test_amounts_are_labelled_twd_whatever_the_display_currency(self, async_session, alice, sent):
+        alice.preferred_currency = PreferredCurrency.USD
+        async_session.add(goal(alice, "Japan trip", "60000", "15000"))
+        await async_session.flush()
+        await svc.handle_goals_command(async_session, "Ualice", RT)
+        assert "TWD 15,000 / 60,000" in sent[0][1] and "USD" not in sent[0][1]
+
+    async def test_an_emergency_fund_shows_its_wallet(self, async_session, alice, test_category, sent):
+        fund = goal(alice, "Cushion", "100000", "0", category=GoalCategory.EMERGENCY_FUND)
+        async_session.add_all([fund, emergency_deposit(alice, test_category, "40000")])
+        await async_session.flush()
+        await svc.handle_goals_command(async_session, "Ualice", RT)
+        assert "TWD 40,000 / 100,000" in sent[0][1] and '"40%"' in sent[0][1]
+
+    async def test_a_fund_its_wallet_covers_is_not_active(self, async_session, alice, test_category, sent):
+        fund = goal(alice, "Cushion", "100000", "0", category=GoalCategory.EMERGENCY_FUND)
+        async_session.add_all([fund, emergency_deposit(alice, test_category, "100000")])
+        await async_session.flush()
+        await svc.handle_goals_command(async_session, "Ualice", RT)
+        assert "No Active Goals" in sent[0][1]
+
+    async def test_invested_money_counts_at_market_value(self, async_session, alice, sent):
+        g = goal(alice, "House", "100000", "10000")
+        pf = Portfolio(id=uuid.uuid4(), user_id=alice.id, name="P", currency="TWD", is_active=True, is_default=True)
+        async_session.add_all([g, pf])
+        await async_session.flush()
+        lot = holding(pf, alice, "0050", "25000", "10000")
+        lot.goal_id = g.id
+        async_session.add(lot)
+        await async_session.flush()
+        await svc.handle_goals_command(async_session, "Ualice", RT)
+        assert "TWD 25,000 / 100,000" in sent[0][1]
+
+    async def test_nearest_deadlines_first_and_every_goal_counted(self, async_session, alice, sent):
+        async_session.add(goal(alice, "Someday", "100", "1"))
+        async_session.add_all([goal(alice, f"In{year}", "100", "1", target_date=datetime(year, 1, 1, tzinfo=timezone.utc))
+                               for year in (2094, 2091, 2093, 2092)])
+        await async_session.flush()
+        await svc.handle_goals_command(async_session, "Ualice", RT)
+        payload = sent[0][1]
+        shown = [payload.index(f"In{year}") for year in (2091, 2092, 2093, 2094)]
+        assert shown == sorted(shown) and "Someday" not in payload
+        assert "5 active goals" in payload  # the card lists four, the heading counts all
 
 
 class TestRate:
