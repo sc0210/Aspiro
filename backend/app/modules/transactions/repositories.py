@@ -30,6 +30,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql import Select
 
 from .models import (
+    loan_principal,
     Transaction,
     TransactionCategory,
     Currency,
@@ -1009,6 +1010,22 @@ class TransactionRepository:
             rates = await self.twd_rates_for_conditions(conditions)
         amount = in_twd(Transaction.amount, Transaction.currency, rates)
         return case((Transaction.type == TransactionType.INCOME, amount), else_=-amount)
+
+    async def logged_between(self, user_id, start: date, end: date) -> Tuple[int, int]:
+        """How many entries were recorded, a transfer's two rows as one, and on how many days."""
+        entry = func.coalesce(Transaction.transfer_group_id, Transaction.id)
+        row = (await self.db.execute(
+            select(func.count(func.distinct(entry)), func.count(func.distinct(Transaction.transaction_date)))
+            .where(*self.counted_conditions(user_id), Transaction.transaction_date.between(start, end))
+        )).one()
+        return row[0], row[1]
+
+    async def principal_paid(self, user_id, start: date, end: date) -> Decimal:
+        """What payments took off the user's loans."""
+        rows = await self.db.execute(select(Transaction).where(
+            *self.counted_conditions(user_id), Transaction.transaction_date.between(start, end),
+            Transaction.loan_id.isnot(None), Transaction.type == TransactionType.EXPENSE))
+        return sum((loan_principal(row) for row in rows.scalars()), Decimal("0"))
 
     async def cash_balances_twd(
         self, user_id, *extra_conditions, rates: Optional[Dict[str, Decimal]] = None

@@ -224,7 +224,7 @@ export function ComprehensiveDashboard() {
   const quickActions = useMemo(() => [
     { label: t('dashboard:quickActions.addTransaction.title', 'Add Transaction'), href: '/transactions/add', icon: PlusIcon },
     { label: t('dashboard:quickActions.portfolio.title',      'Portfolio'),        href: '/portfolio',        icon: ChartBarIcon },
-    { label: t('dashboard:quickActions.review.title',         'Month in Review'),  href: '/review',           icon: CalendarDaysIcon },
+    { label: t('dashboard:quickActions.review.title',         'Review'),  href: '/review',           icon: CalendarDaysIcon },
   ], [t]);
 
   const isNewUser = !isLoading && (memoizedDashboardData.stats.total_asset === 0) && (memoizedDashboardData.recentTransactions.length === 0) && (goalsData.length === 0);

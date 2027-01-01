@@ -379,6 +379,13 @@ class ReportsService:
         large = sorted(
             (row for row in living if group_of(row.category) not in FIXED_GROUPS and twd(row) >= large_from > 0),
             key=twd, reverse=True)[:MAX_LARGE]
+
+        opening_income: Dict[str, float] = defaultdict(float)
+        for row in income:
+            if row.day == start:
+                opening_income[row.category or "Others"] += twd(row)
+        rows_repo = TransactionRepository(self.db)
+        entries, days = await rows_repo.logged_between(user_uuid, start, end)
         return YearReport(
             year=year,
             elapsed=elapsed,
@@ -389,6 +396,11 @@ class ReportsService:
             income=by_month(income, lambda row: row.category or "Others"),
             large=[LargeExpense(date=row.day.isoformat(), description=row.description or "",
                                 category=row.category or "Others", amount=round(twd(row), 2)) for row in large],
+            opening_income=opening_income,
+            opening_spending=round(sum(twd(row) for row in living if row.day == start), 2),
+            principal=float(await rows_repo.principal_paid(user_uuid, start + timedelta(days=1), end)),
+            entries=entries,
+            days=days,
         )
 
     async def _get_monthly_trends(

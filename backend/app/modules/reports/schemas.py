@@ -83,6 +83,15 @@ class YearReport(BaseModel):
     # Own income per category.
     income: Dict[str, List[float]]
     large: List[LargeExpense]
+    # 1 January's part of the two above: the year's change in net worth is read from
+    # that day's close, where a ledger books its opening balance.
+    opening_income: Dict[str, float]
+    opening_spending: float
+    # What payments took off loans after that day.
+    principal: float
+    # Rows recorded, and days with at least one.
+    entries: int
+    days: int
 
     model_config = ConfigDict(
         from_attributes=True, populate_by_name=True, alias_generator=to_camel

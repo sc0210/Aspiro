@@ -55,7 +55,7 @@ const PAGES = [
   { name: 'goals', path: '/goals', label: 'Goals' },
   { name: 'shared-spending', path: '/savings?tab=splits', label: 'Shared spending' },
   { name: 'budget', path: '/budget', label: 'Budget' },
-  { name: 'review', path: '/review', label: 'Month in Review' },
+  { name: 'review', path: '/review', label: 'Review' },
   { name: 'lifecycle', path: '/lifecycle', label: 'Lifecycle' },
 ];
 const MOBILE_PAGES = [{ name: 'dashboard-mobile', path: '/dashboard', label: 'Mobile dashboard' }];

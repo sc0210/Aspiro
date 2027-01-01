@@ -100,7 +100,7 @@ function DesktopReviewPage({ viewSwitch }: { viewSwitch: ReactNode }) {
         <DashboardLayout topBarActions={topBarActions}>
             <div className="max-w-6xl mx-auto space-y-5 pb-8">
                 <PageHeader
-                    title={t('review.pageTitle', 'Month in Review')}
+                    title={t('review.pageTitle', 'Review')}
                     subtitle={t('review.pageSubtitle', 'How the month went, and what changed since the one before.')}
                     accent="primary"
                 />

@@ -563,7 +563,7 @@
         "title": "投資組合再平衡"
       },
       "review": {
-        "title": "本月回顧",
+        "title": "財務回顧",
         "description": "把每個月讀成一個故事：錢花到哪裡、從哪裡來，每個錢包怎麼變動。"
       },
       "savings": {
@@ -849,7 +849,7 @@
     "portfolio": "投資組合",
     "profile": "個人資料",
     "rebalancing": "再平衡",
-    "review": "本月回顧",
+    "review": "財務回顧",
     "savings": "共同儲蓄",
     "sections": {
       "loans_sharing": "借貸與分帳",
@@ -1578,7 +1578,7 @@
         "goals": "目標"
       }
     },
-    "pageTitle": "本月回顧",
+    "pageTitle": "財務回顧",
     "pageSubtitle": "這個月過得如何，以及和上個月的差別。",
     "previousMonth": "上一個月",
     "nextMonth": "下一個月",
@@ -1675,7 +1675,6 @@
       "year": "年"
     },
     "year": {
-      "pageTitle": "年度回顧",
       "pageSubtitle": "這一年怎麼累積起來，每個月各占多少。",
       "label": "{{year}} 年",
       "previous": "前一年",
@@ -1706,7 +1705,34 @@
       "emptyTitle": "這一年沒有任何記錄",
       "emptyBody": "這一年沒有收入或支出記錄。",
       "errorTitle": "這一年的資料載入失敗",
-      "errorBody": "請重試或選擇其他年份。"
+      "errorBody": "請重試或選擇其他年份。",
+      "drift": "下半年每月比上半年 {{amount}}",
+      "bridge": {
+        "title": "淨資產為什麼變化",
+        "summary": "從 1 月 1 日結束時的 {{open}} 到 {{close}}，{{change}}。",
+        "kept": "靠自己存下的",
+        "other": "其他收入（家人、紅包等）",
+        "principal": "還掉的貸款本金",
+        "market": "投資漲跌",
+        "rest": "代收代付、賣股和其他",
+        "marketAndRest": "投資漲跌和其他"
+      },
+      "performance": {
+        "title": "投資和大盤比",
+        "hint": "時間加權報酬，都換算成台幣，不受投入金額和時點影響，不含股利。",
+        "link": "看完整走勢"
+      },
+      "insight": {
+        "title": "重點和可以努力的方向",
+        "halves": "下半年平均每月支出 {{second}}，上半年是 {{first}}。",
+        "movers": "每月變化最大的是{{groups}}。",
+        "loans": "近三個月的貸款還款占自己賺的 {{share}}%。先還清一筆，每個月就能多出那筆現金。",
+        "saveMore": "自己賺的錢存下 {{rate}}%。每月再多存 {{monthly}}，就能到 20%。",
+        "saved": "自己賺的錢存下 {{rate}}%，已超過 20%。",
+        "overspent": "支出比自己賺的多 {{amount}}，可以先從每月預算開始調整。",
+        "large": "大筆支出共 {{amount}}，占全年 {{share}}%。編進年度預算，每月先留 {{monthly}} 就能應付同樣的金額。",
+        "habit": "這一年記了 {{entries}} 筆，有 {{days}} 天記帳。這頁的分析都靠這些紀錄。"
+      }
     }
   },
   "analyticsConsent": {
@@ -1751,7 +1777,7 @@
     "shell": {
       "nav": {
         "title": "到處看看",
-        "body": "常用頁面在最上方：交易、投資組合、目標與每月回顧。貸款、共同儲蓄與規劃工具在下方的分類裡展開。"
+        "body": "常用頁面在最上方：交易、投資組合、目標與財務回顧。貸款、共同儲蓄與規劃工具在下方的分類裡展開。"
       },
       "navMobile": {
         "title": "到處看看",
@@ -1916,7 +1942,7 @@
     },
     "review": {
       "intro": {
-        "title": "每月回顧",
+        "title": "財務回顧",
         "body": "把一個月當成故事來讀：收入多少、支出多少、有什麼改變。"
       },
       "month": {
