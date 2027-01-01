@@ -107,10 +107,10 @@ class TestGoals:
 
 
 class TestPortfolio:
-    def test_gain_sign_and_native_currency(self):
+    def test_gain_sign_and_currency(self):
         out = blob(svc._flex_portfolio(
-            [{"symbol": "VT", "total_value": 10, "currency": "USD", "gain_loss_percentage": 3}], 10.0, 3.0))
-        assert "+3" in out and "USD" in out
+            [{"symbol": "VT", "total_value": 10, "gain_loss_percentage": 3}], 10.0, 3.0))
+        assert "+3" in out and "TWD 10" in out
 
     def test_caps_at_five_rows(self):
         hs = [{"symbol": f"S{i}", "total_value": 1} for i in range(8)]

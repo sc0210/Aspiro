@@ -63,7 +63,9 @@ from app.modules.line_bot.schemas import (
     SplitInput,
     SplitOut,
 )
-from app.modules.portfolio.models import Portfolio, PortfolioHolding
+from app.modules.portfolio.daily_valuation import load_purchase_fx, purchase_day
+from app.modules.portfolio.models import HoldingWalletType
+from app.modules.portfolio.repositories import HoldingRepository, PortfolioRepository
 from app.modules.reports.services import ReportsService
 from app.modules.transactions.models import (
     CategoryType,
@@ -81,7 +83,8 @@ from app.modules.transactions.repositories import (
 from app.modules.transactions.services import TransactionService
 from app.modules.users.models import User, UserStatus
 from app.modules.users.security import jwt_manager
-from app.utils.exchange_rate_service import ExchangeRateService
+from app.utils.exchange_rate_service import ExchangeRateService, get_exchange_rate_service
+from app.utils.fx_sql import to_twd, twd_rates_for
 from app.utils.datetime_helpers import business_now, business_today
 
 logger = logging.getLogger(__name__)
@@ -956,8 +959,8 @@ def _flex_goals(goals: list, currency: str = "TWD") -> dict:
     }
 
 
-def _flex_portfolio(holdings: list, total_value: float, total_gain_pct: float, currency: str = "TWD") -> dict:
-    """Flex bubble for /portfolio snapshot."""
+def _flex_portfolio(holdings: list, total_value: float, total_gain_pct: float) -> dict:
+    """Flex bubble for /portfolio snapshot. Every amount is in TWD."""
     gain_color = "#06C755" if total_gain_pct >= 0 else "#E53E3E"
     gain_sign = "+" if total_gain_pct >= 0 else ""
 
@@ -966,10 +969,6 @@ def _flex_portfolio(holdings: list, total_value: float, total_gain_pct: float, c
         symbol = h.get("symbol", "")
         name = h.get("name", symbol)[:16]
         value = float(h.get("total_value", 0))
-        # Each holding is stored in its own currency (TWD for 0050, USD for VT, …),
-        # and the bot does not FX-convert — so label each row with its native
-        # currency rather than a single account-wide one.
-        row_currency = h.get("currency", currency)
         gain_pct = float(h.get("gain_loss_percentage", 0))
         g_color = "#06C755" if gain_pct >= 0 else "#E53E3E"
         g_sign = "+" if gain_pct >= 0 else ""
@@ -992,7 +991,7 @@ def _flex_portfolio(holdings: list, total_value: float, total_gain_pct: float, c
                     "layout": "vertical",
                     "flex": 4,
                     "contents": [
-                        {"type": "text", "text": f"{row_currency} {value:,.0f}", "size": "sm", "weight": "bold", "align": "end"},
+                        {"type": "text", "text": f"TWD {value:,.0f}", "size": "sm", "weight": "bold", "align": "end"},
                         {"type": "text", "text": f"{g_sign}{gain_pct:.1f}%", "size": "xs", "color": g_color, "align": "end"},
                     ],
                 },
@@ -1011,7 +1010,7 @@ def _flex_portfolio(holdings: list, total_value: float, total_gain_pct: float, c
             "paddingAll": "16px",
             "contents": [
                 {"type": "text", "text": "📈 Portfolio", "color": "#aaaaaa", "size": "xs"},
-                {"type": "text", "text": f"{currency} {total_value:,.0f}", "color": "#ffffff", "weight": "bold", "size": "xxl"},
+                {"type": "text", "text": f"TWD {total_value:,.0f}", "color": "#ffffff", "weight": "bold", "size": "xxl"},
                 {"type": "text", "text": f"Total return  {gain_sign}{total_gain_pct:.2f}%", "color": gain_color, "size": "sm", "margin": "xs"},
             ],
         },
@@ -3209,74 +3208,48 @@ async def handle_portfolio_command(
         await _reply_flex(reply_token, "Link your Aspiro account", _flex_not_linked())
         return
 
-    currency = await _get_user_currency(db, link.user_id)
-
-    # TODO(repo): reads the portfolio module's tables — cross-module read, left in service.
-    portfolio_result = await db.execute(
-        select(Portfolio).where(Portfolio.user_id == link.user_id)
-        .order_by(Portfolio.created_at.desc()).limit(1)
-    )
-    portfolio = portfolio_result.scalar_one_or_none()
-
+    # The same portfolio, lots and arithmetic as the headline of /portfolio in the
+    # app: the Portfolio wallet of the default portfolio, in TWD, with each lot's
+    # cost at its purchase day's rate (what was paid) and its value at today's.
+    portfolio = await PortfolioRepository(db).get_default_portfolio(link.user_id)
     if portfolio is None:
-        await _reply_flex(
-            reply_token,
-            "No portfolio yet",
-            _flex_portfolio([], 0.0, 0.0, currency),
-            DM_QR,
-        )
+        await _reply_flex(reply_token, "No portfolio yet", _flex_portfolio([], 0.0, 0.0), DM_QR)
         return
 
-    holdings_result = await db.execute(
-        select(PortfolioHolding)
-        .where(
-            PortfolioHolding.portfolio_id == portfolio.id,
-            PortfolioHolding.is_active == True,
-        )
-        .order_by(PortfolioHolding.total_value.desc())
+    lots, _ = await HoldingRepository(db).get_portfolio_holdings(
+        portfolio.id, link.user_id, limit=None, wallet_type=HoldingWalletType.PORTFOLIO
     )
-    holdings = holdings_result.scalars().all()
+    rates = await twd_rates_for(db, {lot.currency for lot in lots})
+    purchase_fx = await load_purchase_fx(db, get_exchange_rate_service(db), lots)
 
-    # Aggregate multiple lots of the same symbol (mirrors frontend logic)
-    symbol_map: dict[str, dict] = {}
-    for h in holdings:
-        key = h.symbol.upper()
-        if key not in symbol_map:
-            symbol_map[key] = {
-                "symbol": key,
-                "name": h.name or key,
-                "total_value": 0.0,
-                "total_cost": 0.0,
-                "currency": h.currency or portfolio.currency,
-            }
-        symbol_map[key]["total_value"] += float(h.total_value)
-        cost = float(h.total_cost) if h.total_cost is not None else float(h.quantity) * float(h.average_cost)
-        symbol_map[key]["total_cost"] += cost
+    total_value = total_cost = Decimal("0")
+    positions: dict[str, dict] = {}  # one row per symbol, its lots merged
+    for lot in lots:
+        value = to_twd(lot.total_value, lot.currency, rates)
+        cost_rate = None
+        if (lot.currency or "TWD").upper() != "TWD":
+            cost_rate = purchase_fx.stored_rate(lot.currency, purchase_day(lot))
+        total_value += value
+        total_cost += lot.total_cost * cost_rate if cost_rate else to_twd(lot.total_cost, lot.currency, rates)
 
-    holding_rows = []
-    for agg in symbol_map.values():
-        tc = agg["total_cost"]
-        tv = agg["total_value"]
-        gain_pct = ((tv - tc) / tc * 100) if tc > 0 else 0.0
-        holding_rows.append({
-            "symbol": agg["symbol"],
-            "name": agg["name"],
-            "total_value": tv,
-            "gain_loss_percentage": gain_pct,
-            "currency": agg["currency"],
+        position = positions.setdefault(lot.symbol.upper(), {
+            "symbol": lot.symbol.upper(), "name": lot.name or lot.symbol,
+            "total_value": Decimal("0"), "own_value": Decimal("0"), "own_cost": Decimal("0"),
         })
+        position["total_value"] += value
+        position["own_value"] += lot.total_value
+        position["own_cost"] += lot.total_cost
 
-    # Sort by total value descending and take top 5
-    holding_rows.sort(key=lambda r: r["total_value"], reverse=True)
-    holding_rows = holding_rows[:5]
+    def gain_pct(value: Decimal, cost: Decimal) -> float:
+        return float((value - cost) / cost * 100) if cost > 0 else 0.0
 
-    total_value = float(portfolio.total_value)
-    total_gain_pct = float(portfolio.total_gain_loss_percentage)
+    # Ranked in TWD. A row's gain is in the holding's own currency, as on the page.
+    rows = sorted(positions.values(), key=lambda p: p["total_value"], reverse=True)
+    for row in rows:
+        row["gain_loss_percentage"] = gain_pct(row["own_value"], row["own_cost"])
 
-    # Total is denominated in the portfolio's base currency (not the user's display
-    # preference) — the bot shows stored values without FX conversion.
-    flex = _flex_portfolio(holding_rows, total_value, total_gain_pct, portfolio.currency)
-    await _reply_flex(reply_token, f"Portfolio  {currency} {total_value:,.0f}", flex, DM_QR)
+    flex = _flex_portfolio(rows, float(total_value), gain_pct(total_value, total_cost))
+    await _reply_flex(reply_token, f"Portfolio  TWD {total_value:,.0f}", flex, DM_QR)
 
 
 def _flex_rate(base: str, rates: dict[str, float], source: str = "live") -> dict:
