@@ -125,6 +125,15 @@ def test_group_summary_ignores_zero_total():
 def test_dm_balance_negative_net_has_no_plus_and_zero_income_is_safe():
     flex = svc._flex_dm_balance("2026-10", {"total_income": D("0"), "total_expenses": D("50"), "net_amount": D("-50")})
     assert "-50" in blob(flex) and "+-" not in blob(flex)
+    assert "Savings rate  —" in blob(flex)  # a rate of no income isn't 0%
+
+
+def test_dm_balance_explains_savings_only_when_they_differ_from_the_totals():
+    month = {"total_income": D("1000"), "total_expenses": D("1200")}
+    plain = blob(svc._flex_dm_balance("2026-10", {**month, "own_income": D("1000"), "living_expenses": D("1200")}))
+    assert "Savings rate  -20.0%" in plain and "only your own money" not in plain
+    bought = blob(svc._flex_dm_balance("2026-10", {**month, "own_income": D("1000"), "living_expenses": D("200")}))
+    assert "Savings rate  80.0%" in bought and "only your own money" in bought
 
 
 def test_history_income_is_signed_plus():
