@@ -55,6 +55,14 @@ if not hasattr(SQLiteTypeCompiler, "visit_JSONB"):
     def _visit_JSONB(self, type_, **kw):
         return "TEXT"
     SQLiteTypeCompiler.visit_JSONB = _visit_JSONB  # type: ignore[attr-defined]
+
+# PostgreSQL's UUID renders as "UUID" here, a type name SQLite gives NUMERIC
+# affinity: an id whose 32 hex digits read as a number ("1234e5678...") was
+# stored as a float and failed to load. CHAR(32) is TEXT affinity, which is what
+# SQLAlchemy's own non-native UUID storage uses.
+def _visit_UUID(self, type_, **kw):
+    return "CHAR(32)"
+SQLiteTypeCompiler.visit_UUID = _visit_UUID  # type: ignore[method-assign]
 # ────────────────────────────────────────────────────────────────────────────
 
 
