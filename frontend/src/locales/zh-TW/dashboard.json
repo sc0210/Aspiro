@@ -433,7 +433,7 @@
       "buyAsset": "買入 {{asset}}",
       "executeWarning": "Aspiro 不會下單：請到券商自行交易。價格與手續費皆為估計值。",
       "feeAmount": "手續費 {{amount}}",
-      "feeBreakdown": "手續費 + 匯費",
+      "feeBreakdown": "手續費 + 證交稅",
       "fundsShort": "資金不足，按比例配置",
       "fundsSufficient": "資金充足",
       "priority": {

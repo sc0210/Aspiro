@@ -17,6 +17,7 @@ from sqlalchemy import select, and_
 from ...core.exceptions import AspiroException, NotFoundException, BusinessLogicException
 from .models import HoldingWalletType, PortfolioHolding, Portfolio
 from .repositories import PortfolioRepository, HoldingRepository
+from .symbols import CRYPTO_ASSET_TYPES, is_tw_code, to_bare_tw_symbol
 from .rebalancing_schemas import (
     AssetAllocationSummary, CurrentAssetAllocation,
     RebalancingPlan, RebalancingTransaction, FXAccumulation,
@@ -74,6 +75,10 @@ class RebalancingService:
     # Transaction fee rates
     TW_STOCK_FEE_RATE = Decimal("0.001425")  # 0.1425%
     CRYPTO_FEE_RATE = Decimal("0.001")  # 0.1%
+
+    # Securities transaction tax, charged on the sale of a Taiwan listing
+    TW_STOCK_SELL_TAX_RATE = Decimal("0.003")  # 0.3%
+    TW_ETF_SELL_TAX_RATE = Decimal("0.001")  # 0.1%
 
     def __init__(self, session: AsyncSession):
         self.session = session
@@ -229,7 +234,9 @@ class RebalancingService:
             allocations.append(CurrentAssetAllocation(
                 asset_symbol=asset_symbol,
                 asset_name=target["asset_name"],
-                asset_type=target["asset_type"],
+                # What is held says what it is; a target saved in the old format
+                # is "unknown", which has no fee and trades crypto in whole coins.
+                asset_type=bucket.get("type") or target["asset_type"],
                 current_value=current_value.quantize(Decimal("0.01")),
                 current_percentage=current_pct.quantize(Decimal("0.01")),
                 target_percentage=target_pct,
@@ -320,7 +327,8 @@ class RebalancingService:
                 # Amount to sell (negative delta means we have too much)
                 sell_amount = abs(alloc.delta_amount)
                 fee_rate = self._get_fee_rate(alloc.asset_type)
-                estimated_fee = sell_amount * fee_rate
+                tax_rate = self._sell_tax_rate(alloc.asset_symbol, alloc.asset_type)
+                estimated_fee = sell_amount * (fee_rate + tax_rate)
 
                 transactions.append(RebalancingTransaction(
                     asset_symbol=alloc.asset_symbol,
@@ -385,7 +393,7 @@ class RebalancingService:
         """Units `amount` buys: whole shares, or to 8 places for crypto. None without a price."""
         if not alloc.price or alloc.price <= 0:
             return None
-        step = Decimal("0.00000001") if alloc.asset_type in ("crypto", "cryptocurrency") else Decimal("1")
+        step = Decimal("0.00000001") if alloc.asset_type in CRYPTO_ASSET_TYPES else Decimal("1")
         return (amount / alloc.price).quantize(step, rounding=ROUND_DOWN)
 
     def _contribution_plan(self, summary: AssetAllocationSummary, cash: Decimal) -> RebalancingPlan:
@@ -625,7 +633,7 @@ class RebalancingService:
         if symbol in target_symbols:
             return symbol
         asset_type = str(getattr(holding.type, "value", holding.type)).lower()
-        if "CRYPTO" in target_symbols and asset_type in ("crypto", "cryptocurrency"):
+        if "CRYPTO" in target_symbols and asset_type in CRYPTO_ASSET_TYPES:
             return "CRYPTO"
         return symbol
 
@@ -633,10 +641,24 @@ class RebalancingService:
         """Get transaction fee rate based on asset type"""
         if asset_type == "etf" or asset_type == "stock":
             return self.TW_STOCK_FEE_RATE
-        elif asset_type == "crypto":
+        elif asset_type in CRYPTO_ASSET_TYPES:
             return self.CRYPTO_FEE_RATE
         else:
             return Decimal("0")
+
+    def _sell_tax_rate(self, symbol: str, asset_type: str) -> Decimal:
+        """Taiwan's securities transaction tax on a sale; zero for anything listed elsewhere.
+
+        ETF codes lead with "00", which is read before the type: a holding of one
+        is often typed "stock". Bond ETFs (codes ending B, or D when actively
+        managed) are exempt until the end of 2036.
+        """
+        if asset_type not in ("stock", "etf") or not is_tw_code(symbol):
+            return Decimal("0")
+        code = to_bare_tw_symbol(symbol.upper())
+        if code.startswith("00"):
+            return Decimal("0") if code[-1] in "BD" else self.TW_ETF_SELL_TAX_RATE
+        return self.TW_ETF_SELL_TAX_RATE if asset_type == "etf" else self.TW_STOCK_SELL_TAX_RATE
 
 
 # Service factory function

@@ -433,7 +433,7 @@
       "buyAsset": "Buy {{asset}}",
       "executeWarning": "Aspiro doesn't place orders: make these trades at your broker. Prices and fees are estimates.",
       "feeAmount": "Fee {{amount}}",
-      "feeBreakdown": "Brokerage + FX",
+      "feeBreakdown": "Brokerage + transaction tax",
       "fundsShort": "Short of funds — allocating proportionally",
       "fundsSufficient": "Funds sufficient",
       "priority": {
