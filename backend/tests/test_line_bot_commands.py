@@ -98,6 +98,13 @@ class TestHistory:
         assert alt == "Group expense history"
         assert "Hotpot" in payload and "Taxi" in payload and "by Alice" in payload and "by Bob" in payload
 
+    async def test_group_dates_an_expense_by_its_taipei_day(self, async_session, group, alice, sent):
+        # 23:30 UTC on 4 March is 07:30 on 5 March in Taipei.
+        await expense(async_session, group, alice, "90", "Breakfast",
+                      created_at=datetime(2026, 3, 4, 23, 30, tzinfo=timezone.utc))
+        await svc.handle_history_command(async_session, "Ualice", G, RT)
+        assert "by Alice  03-05" in sent[0][1]
+
     async def test_empty_group_never_falls_back_to_personal_data(self, async_session, group, sent):
         await svc.handle_history_command(async_session, "Ualice", G, RT)
         assert sent[0][0].startswith("No expenses in this group yet.")
