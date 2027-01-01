@@ -537,4 +537,7 @@ describe('incomeSourceOf', () => {
     it.each(['Loan Receipt', 'Loan Receipts', '借款', '借款收入', '借入', '借貸'])('%s is borrowed', (name) => {
         expect(incomeSourceOf(name)).toBe('loan');
     });
+
+    it.each([['Freelancing', 'work'], ['Pension', 'work'], ['Rental Income', 'investment'], ['Gift', 'other'], ['Others', 'other']])(
+        '%s is %s', (name, source) => expect(incomeSourceOf(name)).toBe(source));
 });

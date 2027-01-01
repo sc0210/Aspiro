@@ -18,7 +18,9 @@ FROM (VALUES
   ('Insurance',         'EXPENSE', '#A29BFE', 'shield'),
   ('Others',            'EXPENSE', '#6B7280', 'receipt'),
   ('Salary',            'INCOME',  '#10B981', 'briefcase'),
-  ('Investment Return', 'INCOME',  '#3B82F6', 'trending-up'),
+  ('Freelance',         'INCOME',  '#2DD4BF', 'laptop'),
+  ('Bonus',             'INCOME',  '#059669', 'award'),
+  ('Investment Returns', 'INCOME', '#3B82F6', 'trending-up'),
   ('Other Income',      'INCOME',  '#6B7280', 'plus-circle')
 ) AS v(name, type, color, icon)
 WHERE NOT EXISTS (

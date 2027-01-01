@@ -200,7 +200,7 @@ describe('ReviewHero', () => {
         expect(screen.getByText('kept')).toBeInTheDocument();
         expect(screen.getByText('50% of your own income kept')).toBeInTheDocument();
         expect(screen.queryByText('You spent more than you earned.')).not.toBeInTheDocument();
-        expect(screen.getByText(/What you kept counts only your own: NT\$60,000 of own income, NT\$30,000 of living costs/)).toBeInTheDocument();
+        expect(screen.getByText(/What you kept counts only your own: NT\$60,000 from work and investments, NT\$30,000 of living costs/)).toBeInTheDocument();
     });
 
     it('refuses to state a savings rate against no income', () => {

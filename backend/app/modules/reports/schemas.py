@@ -80,7 +80,7 @@ class YearReport(BaseModel):
     first_year: int
     # Living costs per group, keyed as the budget page's ("group:food").
     spending: Dict[str, List[float]]
-    # Own income per category.
+    # Income earned and given, per category.
     income: Dict[str, List[float]]
     large: List[LargeExpense]
     # 1 January's part of the two above: the year's change in net worth is read from

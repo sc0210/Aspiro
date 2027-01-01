@@ -106,9 +106,9 @@ export function getExpenseGroupKey(category: string | null | undefined): Expense
 // deposits) and any of them would inflate a monthly average, so only these count.
 const EARNED_INCOME_KEYWORDS = [
     'salary', 'wage', 'payroll', 'paycheck',
-    'freelance', 'contract', 'consult',
-    'business', 'commission',
-    '薪', '工資', '月薪', '兼職', '自由', '接案', '事業', '營業', '佣金', '提成',
+    'freelanc', 'contract', 'consult',
+    'business', 'commission', 'pension',
+    '薪', '工資', '月薪', '兼職', '自由', '接案', '事業', '營業', '佣金', '提成', '稿費', '退休金',
 ];
 
 /** The fields needed to recognise a wallet-transfer leg on a transaction row. */

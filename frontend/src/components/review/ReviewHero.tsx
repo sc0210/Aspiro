@@ -126,7 +126,7 @@ export function ReviewHero({ review }: ReviewHeroProps) {
                     <p className="mt-3 text-xs text-gray-500 dark:text-gray-400">
                         {t(
                             'review.ownMoneyNote',
-                            'Income and spending include investment trades, loans and money that wasn\'t yours. What you kept counts only your own: {{earned}} of own income, {{living}} of living costs.',
+                            'Income and spending include investment trades, loans, family help, gifts, refunds and money that wasn\'t yours. What you kept counts only your own: {{earned}} from work and investments, {{living}} of living costs.',
                             {
                                 earned: maskValue(formatTWD(review.ownIncome)),
                                 living: maskValue(formatTWD(review.livingExpenses)),

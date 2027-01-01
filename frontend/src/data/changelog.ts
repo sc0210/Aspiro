@@ -40,8 +40,8 @@ export const CHANGELOG: ChangelogEntry[] = [
             {
                 emoji: '🎁',
                 text: {
-                    zh: '家人資助、紅包和退款會和「自己賺的」分開列，看得出這一年靠自己存了多少。',
-                    en: 'Family help, gifts and refunds are listed apart from what you earned, so you can see what you saved yourself.',
+                    zh: '家人資助、紅包和退款會和「自己賺的」分開算。月回顧、總覽的儲蓄率、目標速度和預算的平常收入也改成這樣，看得出靠自己存了多少。',
+                    en: 'Family help, gifts and refunds are kept apart from what you earned. The month view, the dashboard savings rate, goal pace and your usual income in Budget now work this way too, so you can see what you saved yourself.',
                 },
             },
             {

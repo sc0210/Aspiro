@@ -29,9 +29,9 @@ export interface SpendingLike {
     incomeBreakdown?: CategoryAmount[];
     topMerchants?: Array<{ name?: string; amount?: number }>;
     /**
-     * The month on the user's own money: income without transfers in, sale
-     * proceeds, loans or pass-through money, and spending without transfers
-     * out, holding purchases or pass-through. Absent from an older response
+     * The month on the user's own money: income from work and investments
+     * (the year view's "earned"), and spending without transfers out, holding
+     * purchases or pass-through. Absent from an older response
      * (and from demo fixtures), when the totals stand in for them.
      */
     ownIncome?: number;
@@ -106,7 +106,7 @@ export interface MonthReview {
     expenses: number;
     /** Income minus expenses. */
     net: number;
-    /** Income the user earned or was given (see `SpendingLike.ownIncome`). */
+    /** Income the user earned (see `SpendingLike.ownIncome`). */
     ownIncome: number;
     /** What the user lived on (see `SpendingLike.livingExpenses`). */
     livingExpenses: number;
