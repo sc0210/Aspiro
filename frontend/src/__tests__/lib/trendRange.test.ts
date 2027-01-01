@@ -4,6 +4,8 @@ import {
     benchmarkDaysFrom,
     businessToday,
     filterTrendByPreset,
+    netNewMoney,
+    periodReturn,
     presetStartDay,
     rebaseBenchmark,
     returnSinceStart,
@@ -108,6 +110,44 @@ describe('filterTrendByPreset', () => {
 
     it('handles an empty series', () => {
         expect(filterTrendByPreset([], 30, noCustom, TODAY)).toEqual([]);
+    });
+});
+
+describe('netNewMoney', () => {
+    it('is the cost of what was bought after the first point', () => {
+        expect(netNewMoney([{ value: 100, costBasis: 80 }, { value: 160, costBasis: 130 }])).toBe(50);
+    });
+
+    it('takes out what a sale brought in, so the sale is not a loss', () => {
+        // 1,000 held at a cost of 800; 400 worth (cost 320) sold for 440.
+        const points = [
+            { value: 1000, costBasis: 800 },
+            { value: 600, costBasis: 480, realizedGain: 120 },
+        ];
+        expect(netNewMoney(points)).toBe(-440);
+        expect(points[1].value - points[0].value - netNewMoney(points)).toBe(40);
+    });
+
+    it('adds up the purchases when there is no cost basis', () => {
+        expect(netNewMoney([{ value: 100, capitalAdded: 100 }, { value: 300, capitalAdded: 150 }])).toBe(150);
+    });
+});
+
+describe('periodReturn', () => {
+    it('leaves new money out of the gain and counts half of it in the base', () => {
+        const r = periodReturn([{ value: 1000, costBasis: 800 }, { value: 1660, costBasis: 1300 }]);
+        expect(r).toEqual({ newMoney: 500, gain: 160, percent: (160 / 1250) * 100 });
+    });
+
+    it('selling everything does not blow the return up', () => {
+        const r = periodReturn([{ value: 1000, costBasis: 800 }, { value: 0, costBasis: 0, realizedGain: 300 }]);
+        expect(r.gain).toBe(100);
+        expect(r.percent).toBeCloseTo(10);
+    });
+
+    it('has no percentage without a starting value', () => {
+        expect(periodReturn([]).percent).toBeNull();
+        expect(periodReturn([{ value: 0 }, { value: 0 }]).percent).toBeNull();
     });
 });
 

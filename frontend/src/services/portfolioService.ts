@@ -1072,6 +1072,7 @@ class PortfolioService {
             change: Number(item.change) || 0,
             changePercent: Number(item.changePercent ?? item.change_percent) || 0,
             capitalAdded: Number(item.capitalAdded ?? item.capital_added) || 0,
+            realizedGain: Number(item.realizedGain) || 0,
             purchases: (item.purchases as unknown[]) || [],
             topHoldings: (item.topHoldings as unknown[]) || [] // Preserve topHoldings data
           }));

@@ -17,12 +17,15 @@ import { areRatesLive, formatMoney, toTWD } from '@/utils/formatters';
 import { PortfolioHolding, MarketType } from '@/shared/types';
 import { portfolioService } from '@/services/portfolioService';
 import { useExchangeRates } from '@/hooks/useExchangeRates';
+import { periodReturn } from '@/lib/portfolio/trendRange';
 import { chartChrome, SERIES } from '@/lib/charts/palette';
 
 interface DailyPerformanceEntry {
   date: string;
   value: number | string;
+  costBasis?: number;
   capitalAdded?: number | string;
+  realizedGain?: number;
 }
 
 interface PortfolioChartProps {
@@ -134,10 +137,9 @@ export const PortfolioChart = memo(function PortfolioChart({ holdings, baseCurre
       setDataError(null);
 
       if (formattedData.length >= 2) {
-        const firstValue = formattedData[0].value;
-        const lastValue = formattedData[formattedData.length - 1].value;
-        const change = firstValue > 0 ? ((lastValue - firstValue) / firstValue) * 100 : 0;
-        setCurrentPeriodChange(change);
+        // Buys and sales move the value too; neither is a return.
+        const points = entries.map((d) => ({ ...d, value: Number(d.value), capitalAdded: Number(d.capitalAdded) || 0 }));
+        setCurrentPeriodChange(periodReturn(points).percent ?? 0);
       }
     } catch (error: unknown) {
       setDataError(error instanceof Error ? error.message : 'Failed to load historical data. Please try again later.');

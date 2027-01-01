@@ -280,6 +280,7 @@ All of these measure the **Portfolio wallet only**, in **TWD**, with your own de
 
 ### Data rules these depend on
 - **Lots are the truth for what is held; the ledger is the truth for what was sold.** `portfolio_transactions` holds a buy for every lot ever created, including closed re-import duplicates (877 on the main account as of 2026-10). A real sale zeroes its lot (`quantity = 0`). Never rebuild holdings by replaying ledger buys (`twr.build_trades`).
+- **A past day is valued at what was held then.** A lot stores only what is left of it, so the three daily series (`/portfolio/daily-performance` and the dashboard's two trends) add back what each sale took from each lot until the day it left (`daily_valuation.load_sold_lots`, from the sale's `lot_ids`). On the sale day the proceeds, after fees and tax, are left out of the day's change, and `realizedGain` carries them less the cost.
 - **A bar is stored only once its session has closed** (`utils/market_sessions.py`):
   - TW and TAIEX (`TW-INDEX`) at 13:30 Taipei; US at 16:00 New York.
   - **FX (`TWD=X`) once its London day is over.** Yahoo dates FX bars at London midnight.

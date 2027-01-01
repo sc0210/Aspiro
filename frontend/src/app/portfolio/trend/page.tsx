@@ -50,7 +50,7 @@ import { formatAssetTypeLabel } from '@/utils/holdingLabels';
 import { dailyPerformanceKey, DAILY_PERFORMANCE_DAYS_MAX } from '@/lib/queryKeys';
 import { usePortfolioTwr } from '@/hooks/usePortfolioTwr';
 import { usePortfolioSnapshot } from '@/hooks/portfolio/usePortfolioSnapshot';
-import { allTimeReturnPercent, benchmarkDaysFrom, bestAndWorstDay, filterTrendByPreset, rebaseBenchmark, returnSinceStart, type TrendPreset } from '@/lib/portfolio/trendRange';
+import { allTimeReturnPercent, benchmarkDaysFrom, bestAndWorstDay, filterTrendByPreset, periodReturn, rebaseBenchmark, returnSinceStart, type TrendPreset } from '@/lib/portfolio/trendRange';
 import { csvCell } from '@/utils/csvCell';
 import { downloadCsv } from '@/utils/downloadCsv';
 
@@ -1045,33 +1045,7 @@ export default function TrendPage() {
 
         const startValue = first.value;
         const endValue = last.value;
-        // Total movement of total asset value — matches the chart line. Includes
-        // any cash the user deposited during the period.
-        const change = endValue - startValue;
-
-        // Capital added (deposits / buys) during the period. The first point's
-        // capital is already baked into startValue, so we only count what came
-        // after it. Prefer the backend cumulative costBasis delta; fall back to
-        // summing per-day capitalAdded.
-        // The series is rebuilt from today's lot quantities, so a sale removes
-        // those shares from every day and cost basis never falls within it.
-        const startCost = Number(first.costBasis) || 0;
-        const endCost = Number(last.costBasis) || 0;
-        let capitalAdded = (startCost > 0 && endCost >= startCost)
-            ? endCost - startCost
-            : filteredTrend.slice(1).reduce((sum, p) => sum + (Number(p.capitalAdded) || 0), 0);
-        if (!Number.isFinite(capitalAdded) || capitalAdded < 0) capitalAdded = 0;
-
-        // True investment performance = value change minus the new capital that
-        // was poured in. This is what the return % should reflect — not the
-        // deposits themselves.
-        const gain = change - capitalAdded;
-
-        // Simple Dietz return: weight contributions at half the period. This keeps
-        // the percentage meaningful even when the portfolio started near $0 and
-        // grew via deposits (a raw gain/startValue would explode toward infinity).
-        const base = startValue + capitalAdded / 2;
-        const changePct = base > 1 ? (gain / base) * 100 : null;
+        const { newMoney: capitalAdded, gain, percent: changePct } = periodReturn(filteredTrend);
 
         const { best, worst } = bestAndWorstDay(filteredTrend);
         const asDay = (p: typeof best) => p && { change: p.change, date: fmt(p.date, { month: 'short', day: 'numeric' }) };
@@ -1257,11 +1231,11 @@ export default function TrendPage() {
                                 {isValueVisible ? formatMoney(periodStats.endValue, currency) : '•••'}
                             </span>
                         </span>
-                        {periodStats.capitalAdded > 0 && (
+                        {Math.abs(periodStats.capitalAdded) >= 1 && (
                             <span className="text-gray-500 dark:text-gray-400 whitespace-nowrap flex-shrink-0 hidden sm:inline">
                                 {t('trend.summaryCapitalAdded', 'Capital Added')}:&nbsp;
                                 <span className="font-semibold text-gray-900 dark:text-white tabular-nums">
-                                    {isValueVisible ? `+${formatMoney(periodStats.capitalAdded, currency)}` : '•••'}
+                                    {isValueVisible ? `${periodStats.capitalAdded > 0 ? '+' : ''}${formatMoney(periodStats.capitalAdded, currency)}` : '•••'}
                                 </span>
                             </span>
                         )}

@@ -24,6 +24,7 @@ import { useTranslation } from 'react-i18next';
 import { cn } from '@/utils/cn';
 import { compactAxisFormatter, formatCurrency, formatMoney } from '@/utils/formatters';
 import { getLocaleByLanguage } from '@/lib/i18n';
+import { periodReturn } from '@/lib/portfolio/trendRange';
 import { niceAxis } from '@/utils/niceAxis';
 
 /**
@@ -117,6 +118,8 @@ export interface AssetTrendDataPoint {
     change: number;
     changePercent: number;
     capitalAdded?: number;
+    /** The day's sale proceeds less what those shares had cost. */
+    realizedGain?: number;
     purchases?: Array<{
         symbol: string;
         name: string;
@@ -256,12 +259,13 @@ export const AssetTrendChart = memo(function AssetTrendChart({
                 buyEvents.push({ date: item.date, amount: capitalAdded, index });
             }
 
-            // Detect sell events from cost basis decrease between consecutive days
+            // A sale: the cost that left, plus what it earned on top, is what it brought in.
             let sellAmount = 0;
             if (hasBackendCostBasis && index > 0) {
                 const prevCostBasis = Number(data[index - 1].costBasis) || 0;
-                if (prevCostBasis > 0 && costBasis < prevCostBasis && capitalAdded === 0) {
-                    sellAmount = prevCostBasis - costBasis;
+                const costSold = prevCostBasis + capitalAdded - costBasis;
+                if (prevCostBasis > 0 && costSold >= 1) {
+                    sellAmount = costSold + (Number(item.realizedGain) || 0);
                     sellEvents.push({ date: item.date, amount: sellAmount, index });
                 }
             }
@@ -301,20 +305,10 @@ export const AssetTrendChart = memo(function AssetTrendChart({
             ? (totalReturn / lastPoint.costBasis) * 100
             : 0;
         const periodChange = lastPoint.value - firstPoint.value;
-        // Net new capital contributed during the period (cumulative cost delta).
-        // Without this, a portfolio grown by deposits reports a wildly inflated
-        // "return" (e.g. +1976%) and a near-zero start blows the figure up.
-        let periodCapitalAdded = lastPoint.costBasis - firstPoint.costBasis;
-        if (!Number.isFinite(periodCapitalAdded) || periodCapitalAdded < 0) periodCapitalAdded = 0;
-        // True investment gain over the period (value change minus contributions).
-        const periodGain = periodChange - periodCapitalAdded;
-        // Simple Dietz return: weight contributions at half the period so the
-        // percentage stays meaningful even when starting from ~$0.
-        const periodReturnBase = firstPoint.value + periodCapitalAdded / 2;
-        const periodChangePercent = periodReturnBase > 1
-            ? (periodGain / periodReturnBase) * 100
-            : 0;
-        const totalCapitalAdded = buyEvents.reduce((sum, e) => sum + e.amount, 0);
+        // New money is not a return: without it a portfolio grown by deposits
+        // reports a wildly inflated one (e.g. +1976%).
+        const { newMoney: periodCapitalAdded, gain: periodGain, percent } = periodReturn(processed);
+        const periodChangePercent = percent ?? 0;
         const totalCapitalRemoved = sellEvents.reduce((sum, e) => sum + e.amount, 0);
 
         // Find peak and trough
@@ -335,7 +329,7 @@ export const AssetTrendChart = memo(function AssetTrendChart({
                 periodChange,
                 periodChangePercent,
                 periodGain,
-                totalCapitalAdded,
+                periodCapitalAdded,
                 totalCapitalRemoved,
                 buyEventCount: buyEvents.length,
                 sellEventCount: sellEvents.length,
@@ -652,11 +646,16 @@ export const AssetTrendChart = memo(function AssetTrendChart({
                             </p>
                         </div>
                         <p className="text-lg sm:text-xl font-bold text-blue-900 dark:text-blue-100 tabular-nums">
-                            {isValueVisible ? formatMoney((stats.totalCapitalAdded), currency) : '•••••'}
+                            {isValueVisible ? formatMoney(stats.periodCapitalAdded, currency) : '•••••'}
                         </p>
                         {stats.buyEventCount > 0 && (
                             <p className="text-xs font-medium text-blue-600 dark:text-blue-400 mt-0.5">
                                 {t('portfolio:trend.summaryPurchases', { count: stats.buyEventCount })}
+                            </p>
+                        )}
+                        {stats.sellEventCount > 0 && (
+                            <p className="text-xs font-medium text-orange-700 dark:text-orange-400 mt-0.5">
+                                {t('portfolio:trend.legendSells', { count: stats.sellEventCount })}
                             </p>
                         )}
                     </div>
