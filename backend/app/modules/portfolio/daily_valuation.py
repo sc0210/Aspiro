@@ -14,13 +14,18 @@ all three:
   gets that close when the history job next runs. Until then a loop reading
   only the history carried the previous close over the newest day, so a
   Friday move in US funds was simply missing from the calendar.
+
+They also share what was held on a day. A lot stores only what is left of it, so
+reading today's lots backwards removed sold shares from every day before the
+sale too; `load_sold_lots` gives those units back, as lots with an end.
 """
 
 import logging
 from bisect import bisect_right
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
-from typing import Dict, Optional, Tuple
+from types import SimpleNamespace
+from typing import Dict, List, Optional, Tuple
 
 from app.utils.datetime_helpers import business_day_of
 from app.utils.market_sessions import (
@@ -168,6 +173,67 @@ def purchase_day(holding) -> Optional[date]:
     if isinstance(raw, date):
         return business_day_of(raw)
     return None
+
+
+def held_on(holding, day: date) -> bool:
+    """Whether a lot was in the portfolio at the end of `day`."""
+    bought = purchase_day(holding)
+    sold = getattr(holding, "sold_on", None)
+    return bought is not None and bought <= day and (sold is None or day < sold)
+
+
+def sold_lots(lots, ledger) -> List[SimpleNamespace]:
+    """What each sale took from each lot, shaped like that lot, with the day it
+    left (`sold_on`) and what a unit brought in after fees and tax (`sale_price`).
+
+    `ledger` is the portfolio's buys and sells, oldest first. A sale lists the
+    lots it drew on in order (`lot_ids`): it emptied every one but the last.
+    """
+    by_id = {str(lot.id): lot for lot in lots}
+    left_in: Dict[str, Decimal] = {}
+    for row in ledger:
+        if row.type == "buy":
+            key = str(row.holding_id)
+            left_in[key] = left_in.get(key, Decimal("0")) + Decimal(str(row.quantity))
+
+    out: List[SimpleNamespace] = []
+    for row in ledger:
+        if row.type != "sell":
+            continue
+        quantity = unsold = Decimal(str(row.quantity))
+        net = quantity * Decimal(str(row.price)) - Decimal(str(row.fees or 0)) - Decimal(str(row.taxes or 0))
+        drawn_on = [str(i) for i in (row.lot_ids or [row.holding_id])]
+        for lot_id in drawn_on:
+            # shortcut: an emptied lot with no recorded buy is taken to have supplied
+            # all that is left of the sale; store units per lot if that ever matters.
+            held = left_in.get(lot_id, unsold)
+            taken = unsold if lot_id == drawn_on[-1] else min(held, unsold)
+            left_in[lot_id] = held - taken
+            unsold -= taken
+            lot = by_id.get(lot_id)
+            if lot is None or taken <= 0:
+                continue
+            out.append(SimpleNamespace(
+                id=f"{lot.id}:sold", symbol=lot.symbol, name=lot.name, type=lot.type,
+                market=lot.market, currency=lot.currency, wallet_type=lot.wallet_type,
+                current_price=lot.current_price, last_price_update_at=lot.last_price_update_at,
+                average_cost=lot.average_cost, purchase_date=lot.purchase_date, quantity=taken,
+                sold_on=business_day_of(row.transaction_date), sale_price=net / quantity,
+            ))
+    return out
+
+
+async def load_sold_lots(session, portfolio_id, user_id) -> List[SimpleNamespace]:
+    """`sold_lots` of a portfolio. Empty, for one small query, if it never sold."""
+    from .repositories import HoldingRepository, TransactionRepository
+
+    trades = TransactionRepository(session)
+    if not await trades.has_sales(portfolio_id, user_id):
+        return []
+    return sold_lots(
+        await HoldingRepository(session).get_all_lots(portfolio_id, user_id),
+        await trades.get_trades(portfolio_id, user_id),
+    )
 
 
 async def load_purchase_fx(session, exchange_service, holdings, base_currency: str = "TWD") -> DailyFx:

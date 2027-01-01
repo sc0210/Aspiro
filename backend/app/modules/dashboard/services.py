@@ -14,8 +14,8 @@ from app.modules.transactions.repositories import (
     TransactionCategoryRepository,
 )
 from app.modules.transactions.models import TransactionType, loan_principal
-from app.utils.datetime_helpers import business_day_of
 from app.utils.fx_sql import to_twd
+from app.modules.portfolio.daily_valuation import held_on, load_sold_lots
 from app.modules.portfolio.repositories import PortfolioRepository
 from app.modules.users.repositories import UserRepository
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -616,7 +616,13 @@ class DashboardService:
                 portfolio_service = get_portfolio_service(self.db)
                 portfolio = await portfolio_service.get_default_portfolio(user_uuid)
 
-                if portfolio and portfolio.holdings:
+                # Shares sold since count on the days they were held.
+                all_lots = (
+                    [*portfolio.holdings, *await load_sold_lots(self.db, portfolio.id, user_uuid)]
+                    if portfolio
+                    else []
+                )
+                if all_lots:
                     # Use the same logic as the daily-performance endpoint
                     hist_price_service = get_historical_price_service(self.db)
 
@@ -633,7 +639,7 @@ class DashboardService:
                     }
                     tradable_holdings = [
                         h
-                        for h in portfolio.holdings
+                        for h in all_lots
                         if h.symbol.upper() not in NON_TRADABLE_SYMBOLS
                         and not h.symbol.upper().endswith("-SAVINGS")
                         and not h.symbol.upper().endswith("-BUDGET")
@@ -692,9 +698,7 @@ class DashboardService:
 
                             for holding in tradable_holdings:
                                 # Check if holding was owned on this day
-                                purchase_date = business_day_of(holding.purchase_date)
-
-                                if purchase_date and purchase_date <= current_date:
+                                if held_on(holding, current_date):
                                     # Get price for this day
                                     if (
                                         current_date == end_date
@@ -1026,7 +1030,13 @@ class DashboardService:
                 portfolio_service = get_portfolio_service(self.db)
                 portfolio = await portfolio_service.get_default_portfolio(user_uuid)
 
-                if portfolio and portfolio.holdings:
+                # Shares sold since count on the days they were held.
+                all_lots = (
+                    [*portfolio.holdings, *await load_sold_lots(self.db, portfolio.id, user_uuid)]
+                    if portfolio
+                    else []
+                )
+                if all_lots:
                     hist_price_service = get_historical_price_service(self.db)
 
                     # Filter holdings by wallet type
@@ -1055,7 +1065,7 @@ class DashboardService:
                         HWT.EMERGENCY: [],
                     }
 
-                    for holding in portfolio.holdings:
+                    for holding in all_lots:
                         if (
                             holding.symbol.upper() not in NON_TRADABLE_SYMBOLS
                             and not holding.symbol.upper().endswith("-SAVINGS")
@@ -1119,9 +1129,7 @@ class DashboardService:
 
                             for holding in holdings:
                                 # Check if holding was owned on this day
-                                purchase_date = business_day_of(holding.purchase_date)
-
-                                if purchase_date and purchase_date <= current_date:
+                                if held_on(holding, current_date):
                                     # Get price for this day
                                     if (
                                         ends_today

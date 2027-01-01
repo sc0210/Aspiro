@@ -854,6 +854,17 @@ class TransactionRepository:
         result = await self.session.execute(stmt)
         return list(result.scalars().all())
 
+    async def has_sales(self, portfolio_id: UUID, user_id: UUID) -> bool:
+        """Whether the portfolio ever recorded a sale."""
+        stmt = select(PortfolioTransaction.id).where(
+            and_(
+                PortfolioTransaction.portfolio_id == portfolio_id,
+                PortfolioTransaction.user_id == user_id,
+                PortfolioTransaction.type == "sell",
+            )
+        ).limit(1)
+        return (await self.session.execute(stmt)).first() is not None
+
     async def get_trades(self, portfolio_id: UUID, user_id: UUID) -> List[PortfolioTransaction]:
         """All buys and sells of a portfolio, oldest first, unpaginated."""
         stmt = (

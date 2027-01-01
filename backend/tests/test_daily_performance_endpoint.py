@@ -248,3 +248,77 @@ async def test_a_weekend_buy_is_the_next_weekdays_purchase_not_its_gain(
     movers = {h["symbol"]: h for h in mon["topHoldings"]}
     assert movers["2454"]["change"] == pytest.approx(0)
     assert movers["2454"]["value"] == pytest.approx(1000)
+
+
+async def _sell(client, async_session, symbol, quantity, price, day, fees=0, taxes=0):
+    lot = (
+        await async_session.execute(select(PortfolioHolding).where(PortfolioHolding.symbol == symbol))
+    ).scalar_one()
+    r = client.post(
+        f"/api/v1/portfolio/holdings/{lot.id}/sell",
+        json={"quantity": quantity, "price": price, "fees": fees, "taxes": taxes,
+              "transaction_date": f"{day}T04:00:00Z"},
+    )
+    assert r.status_code == 200, r.text
+    _hist_cache.clear()
+
+
+async def test_a_sale_leaves_the_days_before_it_as_they_were(authenticated_client, async_session, portfolio):
+    """Past days were valued at what is left of each lot, so selling shares took
+    them out of every day they had been held."""
+    before = {p["date"]: p for p in _series(authenticated_client)}
+    await _sell(authenticated_client, async_session, "0050", 4, 112, portfolio, fees=3, taxes=5)
+    after = {p["date"]: p for p in _series(authenticated_client)}
+
+    for day, p in after.items():
+        sold = day >= portfolio
+        assert p["value"] == pytest.approx(before[day]["value"] - (400 if sold else 0)), day
+        assert p["costBasis"] == pytest.approx(before[day]["costBasis"] - (320 if sold else 0)), day
+        # 4 shares closing at 100 brought in 440 after costs: the day earned 40, and lost nothing.
+        assert p["change"] == pytest.approx(40 if day == portfolio else 0), day
+        assert p["realizedGain"] == pytest.approx(120 if day == portfolio else 0), day
+    movers = {h["symbol"]: h["change"] for h in after[portfolio]["topHoldings"]}
+    assert movers["0050"] == pytest.approx(40)
+
+
+async def test_a_sold_out_holding_keeps_its_days(authenticated_client, async_session, portfolio):
+    before = {p["date"]: p for p in _series(authenticated_client)}
+    await _sell(authenticated_client, async_session, "AAPL", 2, 50, portfolio)
+    after = {p["date"]: p for p in _series(authenticated_client)}
+
+    for day, p in after.items():
+        assert p["value"] == pytest.approx(before[day]["value"] - (3000 if day >= portfolio else 0)), day
+        assert p["change"] == pytest.approx(0), day
+    assert {h["symbol"]: h["value"] for h in after[portfolio]["topHoldings"]}["AAPL"] == 0
+
+
+async def test_shares_bought_and_sold_the_same_day_add_only_their_gain(
+    authenticated_client, async_session, portfolio
+):
+    await _sell(authenticated_client, async_session, "2330", 1, 530, portfolio)
+    day = {p["date"]: p for p in _series(authenticated_client)}[portfolio]
+    assert day["value"] == pytest.approx(4000)
+    assert day["change"] == pytest.approx(30)
+    assert day["realizedGain"] == pytest.approx(30)
+
+
+@pytest.mark.parametrize("path", ["wallet-trends", "historical-trends"])
+async def test_the_dashboard_trends_keep_sold_shares_too(
+    authenticated_client, async_session, portfolio, path
+):
+    def values():
+        r = authenticated_client.get(f"/api/v1/dashboard/{path}", params={"period": "30d"})
+        assert r.status_code == 200, r.text
+        data = r.json()["data"]
+        points = data.get("dataPoints") or data.get("data_points")
+        return {
+            p["date"][:10]: float(next(p[k] for k in ("portfolioValue", "portfolio_wallet", "portfolioWallet") if k in p))
+            for p in points
+        }
+
+    before = values()
+    await _sell(authenticated_client, async_session, "0050", 4, 100, portfolio)
+    after = values()
+    assert before and before.keys() == after.keys()
+    for day, value in after.items():
+        assert value == pytest.approx(before[day] - (400 if day >= portfolio else 0)), day

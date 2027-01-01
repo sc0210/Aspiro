@@ -90,6 +90,38 @@ interface TrendReturnPoint {
     value: number;
     costBasis?: number;
     capitalAdded?: number;
+    realizedGain?: number;
+}
+
+/**
+ * New money put in after the first point: buys at what they cost, less what
+ * sales brought in, so end − start − this is what the holdings earned. Negative
+ * when more was sold than bought. A sale lowers the cost basis by what the
+ * shares had cost; `realizedGain` is the rest of the proceeds.
+ */
+export function netNewMoney(points: TrendReturnPoint[]): number {
+    const later = points.slice(1);
+    if (!points.some((p) => p.costBasis != null && p.costBasis > 0)) {
+        return later.reduce((sum, p) => sum + (Number(p.capitalAdded) || 0), 0);
+    }
+    const cost = (p: TrendReturnPoint) => Number(p.costBasis) || 0;
+    const realized = later.reduce((sum, p) => sum + (Number(p.realizedGain) || 0), 0);
+    return cost(points[points.length - 1]) - cost(points[0]) - realized;
+}
+
+/**
+ * What the holdings earned between the first point and the last, new money left
+ * out, and as a % of the start value plus half of that money (Simple Dietz).
+ * Money taken out does not shrink the base: after a large sale it would near
+ * zero and blow the % up. Null % without a base.
+ */
+export function periodReturn(points: TrendReturnPoint[]): { newMoney: number; gain: number; percent: number | null } {
+    if (points.length === 0) return { newMoney: 0, gain: 0, percent: null };
+    const start = Number(points[0].value) || 0;
+    const newMoney = netNewMoney(points);
+    const gain = (Number(points[points.length - 1].value) || 0) - start - newMoney;
+    const base = start + Math.max(0, newMoney) / 2;
+    return { newMoney, gain, percent: base > 1 ? (gain / base) * 100 : null };
 }
 
 /**

@@ -22,7 +22,7 @@ import pytest_asyncio
 from sqlalchemy import select
 from zoneinfo import ZoneInfo
 
-from app.modules.portfolio.daily_valuation import DailyFx, purchase_day, settled_quote_day
+from app.modules.portfolio.daily_valuation import DailyFx, held_on, purchase_day, settled_quote_day, sold_lots
 from app.modules.portfolio.historical_price_repository import _hist_cache
 from app.modules.portfolio.models import HistoricalPrice, Portfolio, PortfolioHolding
 from app.modules.portfolio.routers import performance_history
@@ -311,3 +311,45 @@ async def test_dashboard_portfolio_gain_costs_lots_at_the_purchase_rate(
 
     summary = await DashboardService(async_session)._get_portfolio_summary(str(test_user.id))
     assert float(summary["total_gain_loss"]) == pytest.approx(2 * 55 * 30 - 80 * 31)
+
+
+def _bought(id, symbol="A", cost=100, bought=date(2026, 1, 5)):
+    return SimpleNamespace(
+        id=id, symbol=symbol, name=symbol, type="stock", market="TW", currency="TWD", wallet_type="portfolio",
+        current_price=Decimal("130"), last_price_update_at=None, average_cost=Decimal(cost), purchase_date=bought,
+    )
+
+
+def _row(type, lot, quantity, lot_ids=None, day=date(2026, 6, 1), price=120, fees=0, taxes=0):
+    return SimpleNamespace(type=type, holding_id=lot, quantity=quantity, price=price, fees=fees, taxes=taxes,
+                           lot_ids=lot_ids, transaction_date=day)
+
+
+@pytest.mark.unit
+class TestSoldLots:
+    def test_a_sale_is_split_over_the_lots_it_drew_on(self):
+        """Selling 14 from the second lot's row emptied the first and took 4 of the second."""
+        march = date(2026, 3, 2)
+        parts = sold_lots(
+            [_bought("a"), _bought("b", cost=110, bought=march)],
+            [_row("buy", "a", 10), _row("buy", "b", 10), _row("sell", "b", 14, ["a", "b"])],
+        )
+        assert [(p.quantity, p.average_cost, p.purchase_date) for p in parts] == [
+            (10, 100, date(2026, 1, 5)), (4, 110, march)]
+        assert held_on(parts[0], date(2026, 5, 31)) and not held_on(parts[0], date(2026, 6, 1))
+        assert not held_on(parts[1], date(2026, 3, 1)) and held_on(parts[1], march)
+
+    def test_a_second_sale_starts_from_what_the_first_left(self):
+        parts = sold_lots(
+            [_bought("a"), _bought("b")],
+            [_row("buy", "a", 10), _row("buy", "b", 10),
+             _row("sell", "a", 6, ["a"]), _row("sell", "a", 9, ["a", "b"], day=date(2026, 7, 1))],
+        )
+        assert [(p.id, p.quantity) for p in parts] == [("a:sold", 6), ("a:sold", 4), ("b:sold", 5)]
+
+    def test_a_lot_without_a_recorded_buy_still_counts_what_was_sold(self):
+        assert [p.quantity for p in sold_lots([_bought("a")], [_row("sell", "a", 7, ["a"])])] == [7]
+
+    def test_the_price_is_after_fees_and_tax(self):
+        part, = sold_lots([_bought("a")], [_row("buy", "a", 10), _row("sell", "a", 10, ["a"], price=100, fees=10, taxes=30)])
+        assert part.sale_price == 96

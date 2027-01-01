@@ -122,7 +122,15 @@ async def get_daily_performance(
         portfolio_service = get_portfolio_service(session)
         portfolio = await portfolio_service.get_default_portfolio(current_user.id)
 
-        if not portfolio or not portfolio.holdings:
+        from ..daily_valuation import DailyFx, held_on, load_sold_lots, purchase_day, settled_quote_day
+
+        # Shares sold since count on the days they were held.
+        all_lots = (
+            [*portfolio.holdings, *await load_sold_lots(session, portfolio.id, current_user.id)]
+            if portfolio
+            else []
+        )
+        if not all_lots:
             return ApiResponse.success_response(
                 data=[], message="No holdings found in portfolio"
             )
@@ -154,7 +162,7 @@ async def get_daily_performance(
 
         tradable_holdings = [
             h
-            for h in portfolio.holdings
+            for h in all_lots
             if h.symbol.upper() not in NON_TRADABLE_SYMBOLS
             and not h.symbol.upper().startswith("CASH-")
             and not h.symbol.upper().endswith("-SAVINGS")
@@ -168,7 +176,7 @@ async def get_daily_performance(
             )
 
         logger.info(
-            f"Filtered {len(portfolio.holdings)} holdings to {len(tradable_holdings)} tradable portfolio holdings"
+            f"Filtered {len(all_lots)} holdings to {len(tradable_holdings)} tradable portfolio holdings"
         )
 
         # Initialize exchange rate service for currency conversion
@@ -246,8 +254,10 @@ async def get_daily_performance(
         # earliest holding purchase date — signals a data gap needing a backfill.
         has_data_gaps = False
         gap_symbols: list = []
+        # The sync fetches open lots only, so a gap in a sold-out symbol never clears.
+        open_symbols = {h.symbol for h in portfolio.holdings}
         for sym, price_dict in all_prices.items():
-            if not price_dict:
+            if not price_dict or sym not in open_symbols:
                 continue
             oldest_date_str = min(price_dict.keys())
             try:
@@ -257,7 +267,7 @@ async def get_daily_performance(
             holding_purchase = next(
                 (
                     (h.purchase_date.date() if isinstance(h.purchase_date, datetime) else h.purchase_date)
-                    for h in tradable_holdings if h.symbol == sym and h.purchase_date
+                    for h in portfolio.holdings if h.symbol == sym and h.purchase_date
                 ),
                 None,
             )
@@ -276,8 +286,6 @@ async def get_daily_performance(
         # purchase day's (what was paid); today and any pair with no stored
         # series use the live rate. Shared with the dashboard trends, which
         # used to convert every past day at today's rate.
-        from ..daily_valuation import DailyFx, settled_quote_day
-
         fx_from = min(
             fetch_start_date,
             (earliest_purchase - timedelta(days=10)) if earliest_purchase else fetch_start_date,
@@ -316,6 +324,7 @@ async def get_daily_performance(
         # Lots bought on a weekend, waiting for the next weekday's point.
         weekend_purchase_values = {}
         weekend_purchase_costs = {}
+        weekend_realized_gain = Decimal("0")
 
         for day_offset in range(days + 1):
             current_day = start_date + timedelta(days=day_offset)
@@ -338,9 +347,26 @@ async def get_daily_performance(
             # Track COST BASIS of new purchases for IRR projection
             new_purchase_costs = {}
             holding_changes = []
+            # What the day's sales brought in over what the shares had cost.
+            realized_gain = Decimal("0")
 
             # Calculate portfolio value for this day
             for holding in tradable_holdings:
+                sold_on = getattr(holding, "sold_on", None)
+                if sold_on is not None and sold_on <= current_day:
+                    if sold_on == current_day:
+                        # The proceeds left the portfolio: taken out of the day's
+                        # change like a purchase, the other way round.
+                        sym, units, bought = holding.symbol, holding.quantity, purchase_day(holding)
+                        proceeds = units * holding.sale_price * (await fx_rate(holding.currency, sold_on) or 1)
+                        cost = units * holding.average_cost * (await fx_rate(holding.currency, bought) or 1)
+                        realized_gain += proceeds - cost
+                        new_purchase_values[sym] = new_purchase_values.get(sym, Decimal("0")) - proceeds
+                        if bought == current_day:
+                            new_purchase_values[sym] += cost
+                            new_purchase_costs[sym] = new_purchase_costs.get(sym, Decimal("0")) + cost
+                    continue
+
                 # Prefer the historical DB close price when available — it's the official
                 # market close and is accurate regardless of when current_price was last
                 # updated (current_price may be an intraday snapshot if a sync ran while
@@ -388,10 +414,10 @@ async def get_daily_performance(
                         )
                         continue
 
-                # Check if holding was owned on or before this day
+                # Check if holding was owned on this day
                 # The lot's Taipei day, not its UTC one (see business_day_of).
-                purchase_date = business_day_of(holding.purchase_date)
-                if purchase_date and purchase_date <= current_day:
+                purchase_date = purchase_day(holding)
+                if held_on(holding, current_day):
                     # Calculate value in holding's currency
                     holding_value = Decimal(str(holding.quantity)) * price
 
@@ -475,7 +501,9 @@ async def get_daily_performance(
             # carried here). A symbol new today is listed too: bought, its change
             # is its move since purchase; otherwise (split, spin-off, data fix)
             # its whole value.
-            for symbol, total_value in current_day_holding_values.items():
+            # A symbol sold out today is listed at 0, with the day's move up to the sale.
+            for symbol in {**current_day_holding_values, **new_purchase_values}:
+                total_value = current_day_holding_values.get(symbol, Decimal("0"))
                 holding_change = (
                     total_value
                     - new_purchase_values.get(symbol, Decimal("0"))
@@ -576,12 +604,16 @@ async def get_daily_performance(
                         "capitalAdded": safe_float(total_capital_added)
                         or 0,  # Track capital additions for IRR projection
                         "purchases": purchases_detail,  # Per-symbol purchase details
+                        "realizedGain": safe_float(realized_gain + weekend_realized_gain) or 0,
                     }
                 )
 
                 # Update previous day values for next iteration (only on trading days)
                 # This ensures Monday's change is calculated from Friday's value, not Saturday/Sunday
                 prev_day_holding_values = current_day_holding_values.copy()
+                weekend_realized_gain = Decimal("0")
+            else:
+                weekend_realized_gain += realized_gain
 
         logger.info(f"Calculated {len(daily_data)} days of portfolio performance")
 
