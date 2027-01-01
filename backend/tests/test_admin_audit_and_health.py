@@ -17,8 +17,10 @@ from sqlalchemy.orm import sessionmaker
 
 from app.core import scheduler
 from app.modules.admin.models import SystemSetting
+from app.modules.admin.services import AdminMonitoringService
 from app.modules.portfolio.models import HistoricalPrice
-from app.utils.datetime_helpers import business_today
+from app.modules.users.models import User
+from app.utils.datetime_helpers import business_now, business_today, to_utc
 from tests.test_superadmin_management import seeded  # noqa: F401  (fixture)
 
 
@@ -54,6 +56,29 @@ class TestAuditLogs:
     def test_regular_user_rejected(self, client, seeded):  # noqa: F811
         resp = client.get("/api/v1/admin/audit-logs", headers=seeded["regular_headers"])
         assert resp.status_code == 403
+
+
+class TestSystemStatistics:
+    @pytest.mark.asyncio
+    async def test_new_users_today_starts_at_taipei_midnight(self, async_session, monkeypatch):
+        midnight = to_utc(business_now().replace(hour=0, minute=0, second=0, microsecond=0))
+        for name, created_at in (("today", midnight), ("yesterday", midnight - timedelta(minutes=1))):
+            async_session.add(User(
+                email=f"{name}@example.com", name=name, hashed_password="x", created_at=created_at,
+            ))
+        await async_session.flush()
+
+        async def no_postgres(self):
+            return 0.0
+
+        monkeypatch.setattr(AdminMonitoringService, "_get_database_size", no_postgres)
+        monkeypatch.setattr(AdminMonitoringService, "_get_buffer_hit_rate", no_postgres)
+
+        stats = await AdminMonitoringService(async_session).get_system_statistics()
+
+        assert stats["total_users"] == 2
+        assert stats["new_users_today"] == 1
+        assert stats["new_users_this_week"] == 2
 
 
 class TestSystemHealth:
