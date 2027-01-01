@@ -250,9 +250,8 @@ class DashboardService:
             # Income/Expenses are for the selected period
             total_income = summary.get("total_income", Decimal("0"))
             total_expenses = summary.get("total_expenses", Decimal("0"))
-            # Own money (see get_summary): income without transfers in, sale
-            # proceeds, loans or pass-through, and spending without transfers out,
-            # holding purchases or pass-through. The savings rate and the emergency
+            # Own money (see get_summary): work and investment income, and spending
+            # without transfers out, holding purchases or pass-through. The savings rate and the emergency
             # fund use these, as /review does; cash flow leaves out only the transfers.
             living_expenses = summary.get("living_expenses", total_expenses)
             own_income = summary.get("own_income", total_income)

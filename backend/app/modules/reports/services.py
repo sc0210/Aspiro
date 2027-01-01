@@ -343,7 +343,7 @@ class ReportsService:
         return await self._get_monthly_trends(user_id, date_from, date_to)
 
     async def get_year(self, user_id: str, year: int, today: Optional[date] = None) -> YearReport:
-        """The year month by month: living costs per group, own income per category.
+        """The year month by month: living costs per group, income earned and given per category.
 
         Reads the ledger the way the budget page does (its repository and groups).
         That page's table leaves one-off plans out; a year counts everything.
@@ -357,7 +357,7 @@ class ReportsService:
         ledger = BudgetRepository(self.db)
         first_day = await ledger.first_day(user_uuid) or today
         living = await ledger.living(user_uuid, start, end, tagged_before=False)
-        income = await ledger.income(user_uuid, start, end)
+        income = await ledger.new_money(user_uuid, start, end)
         rates = await twd_rates_for(self.db, {row.currency for row in [*living, *income]})
 
         def twd(row) -> float:

@@ -178,7 +178,8 @@ Savings Rate = (Total Income - Total Expenses) / Total Income × 100%
 - **Savings Rate = 30%**
 
 The rate, and every "saved" or "kept" figure beside it, use the user's **own money** (`TransactionRepository.own_income()` / `living_expense()`, sent as `ownIncome` / `livingExpenses` on the spending report, its monthly trends and `/dashboard/stats`): on `/review` the rate, the month's verdict, "kept", the next-month prompts and the twelve-month ranking; on the dashboard the strip's Saved column and the cash-flow card's Net Saved and rate.
-- own income leaves out wallet transfers in, sale proceeds (`holding_id`), money borrowed (`loan_id`, or for one entered by hand a category named like a loan received: "loan receipt", 借款, 借入, 借貸) and pass-through money;
+- own income is what the user earned: categories named like work or investment income (`EARNED_PATTERNS`, the same words as `/review`'s income sources). Money from family, gifts, refunds and balance corrections are not in it: they are money to use, like a loan, not what the month made. The year view states them beside it (`new_money()`);
+- it also leaves out wallet transfers in, sale proceeds (`holding_id`), money borrowed (`loan_id`, or for one entered by hand a category named like a loan received: "loan receipt", 借款, 借入, 借貸) and pass-through money;
 - living costs (`living_expenses`) leave out wallet transfers out, holding purchases and pass-through money; loan payments stay in.
 
 The income and spending totals beside them count every row except transfers between the user's own wallets (a fixed deposit is neither earned nor spent), so a month that bought NT$300k of stock reads NT$300k of spending and still a good month for saving. Figures labelled cash flow (the Transactions page card, the dashboard's cash-flow cards, the LINE summaries) count the same rows. The Transactions page shows a transfer's amounts when it is asked for by type, wallet, category or search.

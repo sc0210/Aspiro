@@ -946,16 +946,44 @@ class TransactionRepository:
             ),
         )
 
+    # Words that make an income category earned, matched as substrings,
+    # case-insensitively: the "work" and "investment" sources of
+    # frontend/src/lib/review/incomeSources.ts. test_own_income_rule.py fails when
+    # the two lists differ.
+    EARNED_PATTERNS = (
+        "salary", "wage", "payroll", "paycheck", "freelanc", "contract", "consult", "business", "commission", "pension",
+        "薪", "工資", "月薪", "兼職", "自由", "接案", "事業", "營業", "佣金", "提成", "稿費", "退休金",
+        "bonus", "獎金", "年終", "分紅", "津貼",
+        "investment return", "investment income", "dividend", "interest", "rental",
+        "股利", "股息", "配息", "利息", "投資收益", "租金收入",
+    )
+
     @staticmethod
     def own_income():
-        """True for income the user actually earned or was given.
+        """True for income the user earned: work and investment income.
 
-        The income side of `living_expense()`: every income row except sale
-        proceeds (the holding's own money coming back), wallet transfers (it only
-        changed pocket), pass-through money (someone paying back what was
-        theirs) and money borrowed (see `loan_receipt()`). The
-        savings rate is own income less living costs, so a month that bought
-        stock or moved money to Emergency is not scored as one that overspent.
+        The income side of `living_expense()`. The savings rate is own income less
+        living costs, so a month that bought stock is not scored as one that
+        overspent, and money from family, a gift or a refund is not scored as one
+        that saved: it is money to use, like a loan, not what the month made.
+        """
+        name = func.lower(TransactionCategory.name)
+        return and_(
+            TransactionRepository.new_money(),
+            Transaction.category_id.in_(
+                select(TransactionCategory.id).where(
+                    or_(*(name.like(f"%{p}%") for p in TransactionRepository.EARNED_PATTERNS)))
+            ),
+        )
+
+    @staticmethod
+    def new_money():
+        """True for income that made the user richer, earned or given.
+
+        Every income row except sale proceeds (the holding's own money coming
+        back), wallet transfers (it only changed pocket), pass-through money
+        (someone paying back what was theirs) and money borrowed (see
+        `loan_receipt()`). The year review shows the given part apart.
         """
         return and_(
             Transaction.type == TransactionType.INCOME,

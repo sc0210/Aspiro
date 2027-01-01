@@ -89,7 +89,7 @@ class DashboardStatsResponse(BaseModel):
     # Period statistics
     total_income: Decimal = Field(default=0, description="Total income for period")
     total_expenses: Decimal = Field(default=0, description="Total expenses for period")
-    own_income: Decimal = Field(default=0, description="Income less transfers in, sale proceeds, loans and pass-through")
+    own_income: Decimal = Field(default=0, description="Income earned: work and investment income")
     living_expenses: Decimal = Field(default=0, description="Expenses less transfers out, holding purchases and pass-through")
     savings_rate: float = Field(default=0, description="(own_income - living_expenses) / own_income, as a percentage")
     portfolio_change: Decimal = Field(default=0, description="Portfolio change amount")

@@ -101,7 +101,8 @@ jobs:
           {
             # A frontend test compares its budget groups with this backend file.
             echo "frontend=$(hit '^frontend/|^backend/app/modules/budgets/models\.py$')"
-            echo "backend=$(hit '^backend/')"
+            # And a backend test compares its earned-income words with these two.
+            echo "backend=$(hit '^backend/|^frontend/src/(utils/expenseGroups|lib/review/incomeSources)\.ts$')"
             # The smoke test boots the built images, so: any backend change (startup,
             # migrations, seed data) and the frontend's build inputs — not its source,
             # which the frontend job already builds.

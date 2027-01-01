@@ -96,7 +96,8 @@ async def test_own_money_leaves_out_what_only_moved_the_wallets(async_session, a
     deposit = _category("Housing", CategoryType.EXPENSE)
     # Borrowed by hand: the loan-receipt category, but no loan linked.
     borrowed = _category("Loan Receipts", CategoryType.INCOME)
-    async_session.add_all([transfer_in, sale, refund, deposit, borrowed])
+    given = _category("Gift", CategoryType.INCOME)
+    async_session.add_all([transfer_in, sale, refund, deposit, borrowed, given])
     async_session.add_all([
         _txn(august, 50_000, TransactionType.INCOME, transfer_in,
              wallet=TransactionWalletType.EMERGENCY, transfer_group_id=uuid_module.uuid4()),
@@ -104,6 +105,9 @@ async def test_own_money_leaves_out_what_only_moved_the_wallets(async_session, a
         _txn(august, 2_000, TransactionType.INCOME, refund, pass_through=True),
         _txn(august, 10_000, TransactionType.EXPENSE, deposit, pass_through=True),
         _txn(august, 200_000, TransactionType.INCOME, borrowed),
+        # Family help, whatever it is filed under, is money to use, not earnings.
+        _txn(august, 700_000, TransactionType.INCOME, given),
+        _txn(august, 500_000, TransactionType.INCOME, refund),
     ])
     await async_session.commit()
 
@@ -111,7 +115,7 @@ async def test_own_money_leaves_out_what_only_moved_the_wallets(async_session, a
         str(august), date(2026, 8, 1), date(2026, 8, 31), detailed=False
     )
 
-    assert report.total_income == pytest.approx(60_000 + 1_000_000 + 80_000 + 2_000 + 200_000)
+    assert report.total_income == pytest.approx(60_000 + 1_000_000 + 80_000 + 2_000 + 200_000 + 700_000 + 500_000)
     assert report.own_income == pytest.approx(60_000)
     assert report.living_expenses == pytest.approx(30_000)
 

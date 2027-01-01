@@ -30,12 +30,14 @@ export const INCOME_SOURCE_COLOR: Record<IncomeSource, string> = {
 /** The breakdown slice the backend puts pass-through rows in (reports/services.py). */
 export const PASS_THROUGH_SLICE = 'Pass-through';
 
+// The backend's EARNED_PATTERNS (transactions/repositories.py) is the work and
+// investment words here: change both, a backend test compares them.
 // Bonuses are earned too; the averages' whitelist leaves them out only because
 // they do not recur monthly.
 const BONUS = /bonus|獎金|年終|分紅|津貼/i;
 // Before INVESTMENT: "Investment Sale" also says "investment".
 const SALE = /investment sale|sale proceeds|投資賣出|賣出/i;
-const INVESTMENT = /investment return|dividend|interest|股利|股息|配息|利息|投資收益/i;
+const INVESTMENT = /investment return|investment income|dividend|interest|rental|股利|股息|配息|利息|投資收益|租金收入/i;
 // The backend's LOAN_RECEIPT_PATTERNS (transactions/repositories.py), so a
 // category the card calls "Borrowed" is never counted as own income.
 const LOAN = /loan receipt|借款|借入|借貸/i;
