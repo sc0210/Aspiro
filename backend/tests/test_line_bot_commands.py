@@ -384,3 +384,27 @@ class TestPersonalMonth:
             await svc.handle_dm_balance_command(async_session, "Ualice", RT)
         text = sent[0][0] + sent[0][1]
         assert "November 2026" in text and "250" in text and "999" not in text and "777" not in text
+
+    async def test_dm_balance_saves_on_own_money(self, async_session, alice, ledger, sent):
+        """Buying stock is not overspending, and a gift is not earned: the card's
+        savings read as the dashboard's do, and say what they counted."""
+        from datetime import date
+        from app.modules.transactions.models import CategoryType, TransactionCategory
+        for name, kind, amount in (("Salary", "INCOME", "1000"), ("Gift", "INCOME", "300"),
+                                   ("Investment Purchase", "EXPENSE", "5000")):
+            cat = TransactionCategory(id=uuid.uuid4(), name=name, type=CategoryType[kind], is_active=True)
+            async_session.add(cat)
+            await async_session.flush()
+            async_session.add(Transaction(
+                id=uuid.uuid4(), user_id=alice.id, amount=Decimal(amount), currency="TWD",
+                type=TransactionType[kind], wallet_type=TransactionWalletType.LIFE,
+                category_id=cat.id, transaction_date=date(2026, 11, 2), description=name))
+        await async_session.flush()
+
+        a, b = self.frozen()
+        with a, b:
+            await svc.handle_dm_balance_command(async_session, "Ualice", RT)
+        text = sent[0][1]
+        assert "TWD 1,300" in text and "TWD 5,250" in text  # every row, as before
+        assert "+TWD 750" in text and "Savings rate  75.0%" in text
+        assert "TWD 1,000 earned, TWD 250 of living costs" in text
