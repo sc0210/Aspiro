@@ -425,8 +425,8 @@ export function WalletNetWorthCard({
 
                     {/* Sub-stats */}
                     <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
-                        <div className="flex items-center gap-1.5">
-                            <span className="text-gray-500 dark:text-gray-400 font-medium">{t('wallet.emergencyRunway', 'Emergency Runway')}</span>
+                        <div className="flex flex-wrap items-center gap-x-1.5">
+                            <span className="text-gray-500 dark:text-gray-400 font-medium">{t('wallet.emergencyRunway', 'Cash lasts')}</span>
                             {emergencyRunway !== null ? (
                                 <span className={cn('font-semibold tabular-nums',
                                     emergencyRunway >= 6 ? 'text-prosperity-700 dark:text-prosperity-400' :
@@ -438,6 +438,7 @@ export function WalletNetWorthCard({
                             ) : (
                                 <span className="text-gray-500 dark:text-gray-400">—</span>
                             )}
+                            <span className="text-gray-500 dark:text-gray-400">· {t('wallet.runwayBasis')}</span>
                         </div>
                     </div>
 

@@ -85,15 +85,16 @@ class TestGetGoalsSummary:
 
 
 class TestEmergencyFundMonths:
-    """Cover is the fund over the usual month, whatever period is selected."""
+    """Cover is the cash no goal holds over the usual month, whatever period is selected."""
 
     @pytest.mark.unit
     @pytest.mark.asyncio
     @pytest.mark.parametrize("usual, months", [(Decimal("100000"), 5.6), (None, None), (Decimal("0"), None)])
-    async def test_the_fund_over_the_usual_month(self, usual, months):
+    async def test_free_cash_over_the_usual_month(self, usual, months):
         svc = make_service()
         svc.transaction_repo.usual_living_costs = AsyncMock(return_value=usual)
-        assert await svc._emergency_fund_months("user-id", Decimal("560000")) == months
+        with patch("app.modules.goals.reservations.reachable_cash", AsyncMock(return_value=Decimal("560000"))):
+            assert await svc._emergency_fund_months("user-id") == months
 
 
 # ─── DashboardService.get_dashboard_stats: savings rate ─────────────────────

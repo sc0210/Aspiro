@@ -102,7 +102,7 @@ class DashboardStatsResponse(BaseModel):
         default=0, description="Credit utilization percentage — not yet implemented, always 0"
     )
     emergency_fund_months: Optional[float] = Field(
-        default=None, description="Months of usual living costs the Emergency Wallet covers; null with no finished month"
+        default=None, description="Months of usual living costs that cash no goal holds (Life and Emergency) covers; null with no finished month"
     )
     period: str = Field(..., description="Time period for stats")
     currency: str = Field(default="USD", description="Currency code")

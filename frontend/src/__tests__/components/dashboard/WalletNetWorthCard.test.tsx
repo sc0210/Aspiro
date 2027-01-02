@@ -296,7 +296,7 @@ describe('WalletNetWorthCard', () => {
           walletTrendsData={[]}
         />,
       );
-      expect(screen.getByText('Emergency Runway')).toBeInTheDocument();
+      expect(screen.getByText('Cash lasts')).toBeInTheDocument();
       expect(screen.getByText('6.0 mo')).toBeInTheDocument();
       expect(screen.queryByText('0.5 mo')).toBeNull();
     });

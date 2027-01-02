@@ -22,10 +22,11 @@ from uuid import uuid4
 import pytest
 import pytest_asyncio
 from fastapi.testclient import TestClient
+from sqlalchemy import update
 
 from app.core.exceptions import BusinessLogicException, ValidationException
-from app.modules.goals.models import ContributionKind, GoalContribution, GoalStatus
-from app.modules.goals.reservations import GoalMoney, goal_money, life_cash
+from app.modules.goals.models import ContributionKind, Goal, GoalCategory, GoalContribution, GoalStatus
+from app.modules.goals.reservations import GoalMoney, goal_money, life_cash, reachable_cash
 from app.modules.goals.schemas import GoalContributionCreate, GoalCreate, GoalUpdate
 from app.modules.goals.service import GoalService
 from app.modules.transactions.models import Transaction, TransactionType, TransactionWalletType
@@ -181,6 +182,28 @@ async def test_cancelling_a_goal_releases_what_it_holds(async_session, goals, fu
     assert cash.available == D("10000")
     with pytest.raises(BusinessLogicException):
         await _reserve(goals, funded, goal, "1")
+
+
+@pytest.mark.asyncio
+async def test_an_emergency_can_reach_both_wallets_but_not_what_goals_hold(async_session, txns, goals, cat, funded):
+    assert await reachable_cash(async_session, funded) == D("13000")
+    goal = await _goal(goals, funded)
+    await _reserve(goals, funded, goal, "4000")
+    assert await reachable_cash(async_session, funded) == D("9000")
+    # Life spent into what the goal holds: the shortfall comes off the Emergency Wallet.
+    await _pay(txns, funded, cat, "8000")
+    assert await reachable_cash(async_session, funded) == D("1000")
+    await _pay(txns, funded, cat, "3000")
+    assert await reachable_cash(async_session, funded) == D("0")
+
+
+@pytest.mark.asyncio
+async def test_cash_an_emergency_fund_goal_still_reserves_is_for_emergencies(async_session, goals, funded):
+    goal = await _goal(goals, funded)
+    await _reserve(goals, funded, goal, "4000")
+    await async_session.execute(update(Goal).where(Goal.id == goal).values(category=GoalCategory.EMERGENCY_FUND))
+    await async_session.commit()
+    assert await reachable_cash(async_session, funded) == D("13000")
 
 
 @pytest.mark.asyncio

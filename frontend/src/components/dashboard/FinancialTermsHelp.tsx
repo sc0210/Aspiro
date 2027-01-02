@@ -54,7 +54,7 @@ export function FinancialTermsHelp({ variant = 'modal', className = '' }: Financ
             shortDesc: 'Liquid reserve for unexpected needs',
             longDesc: 'Assets set aside specifically as a safety buffer — typically low‑risk and liquid so you can access them quickly. A healthy emergency fund covers 3–6 months of living expenses.',
             example: 'Short-term bond ETF NT$22k tagged as emergency = NT$22k Emergency Fund (covers ~5 months)',
-            usage: 'Dashboard wallet card (amber) — shows runway months based on monthly expenses'
+            usage: 'Dashboard wallet card (amber). "Cash lasts" beside it counts all cash not set aside for goals, Life included'
         },
     ];
 
@@ -168,7 +168,7 @@ export function FinancialTermsHelp({ variant = 'modal', className = '' }: Financ
                                   <li>• <strong>Total Asset</strong> is your full net worth — all 3 wallets combined</li>
                                   <li>• <strong>Portfolio Wallet</strong> moves daily with market prices — don&apos;t be alarmed by short-term swings</li>
                                   <li>• <strong>Life Wallet</strong> health is tracked by Cash Flow — aim for a positive savings rate each month</li>
-                                  <li>• <strong>Emergency Fund</strong> runway is shown in months — target 3–6 months of living expenses</li>
+                                  <li>• <strong>Cash lasts</strong> shows how many months of spending your free cash covers — target 3–6 months</li>
                                   <li>• The allocation donut on the dashboard shows how your wealth is split across all 3 wallets</li>
                               </ul>
                           </div>

@@ -2,6 +2,7 @@
 
 import { useMemo } from 'react';
 import { demoEmergencyRunway } from '@/lib/dashboard/demoRunway';
+import { demoGoalToGoal } from './useGoals';
 import { demoLoans } from '@/data/demoData';
 import { keepPreviousData } from '@tanstack/react-query';
 import { dashboardService } from '@/services/dashboardService';
@@ -113,7 +114,7 @@ interface OptimizedDashboardData {
     monthlyChange: number;
     upcomingBills: number;
     totalAssets: number;
-    /** Months the emergency fund covers at the MONTHLY spending rate; null with no spending. */
+    /** Months of usual spending the cash no goal holds covers (both cash wallets); null with no spending. */
     emergencyFundMonths: number | null;
   };
   recentTransactions: unknown[];
@@ -152,7 +153,7 @@ function deriveFxRate(holdings: RawHolding[], totalTWD: number): number {
  */
 export function useOptimizedDashboard(dateRange: '7d' | '14d' | 'month' | '30d' | '90d' | '6m' | '1y' | 'ytd' = 'month') {
   const { isDemo } = useAppMode();
-  const { getDemoStats, demoTransactions, demoPortfolio } = useDemo();
+  const { getDemoStats, demoTransactions, demoPortfolio, demoGoals, demoRevision } = useDemo();
 
 
   // Demo data calculated fresh each time to ensure updates are reflected
@@ -168,6 +169,7 @@ export function useOptimizedDashboard(dateRange: '7d' | '14d' | 'month' | '30d' 
       total_asset: number; investment_total: number;
       monthlyIncome: number; monthlyExpenses: number; savingsRate: number; portfolioChange: number;
     };
+    const demoReserved = (demoGoals ?? []).reduce((sum, g) => sum + (Number(demoGoalToGoal(g).reservedAmount) || 0), 0);
 
     return {
       stats: {
@@ -195,7 +197,7 @@ export function useOptimizedDashboard(dateRange: '7d' | '14d' | 'month' | '30d' 
         monthlyChange: 0,
         upcomingBills: 2,
         totalAssets: demoStats.life_wallet + demoStats.emergency_wallet + demoStats.portfolio_wallet,
-        emergencyFundMonths: demoEmergencyRunway(demoStats.emergency_wallet, demoTransactions),
+        emergencyFundMonths: demoEmergencyRunway(demoStats.life_wallet + demoStats.emergency_wallet - demoReserved, demoTransactions),
       },
       recentTransactions: demoTransactions.slice(0, 5),
       portfolio: {
@@ -235,8 +237,8 @@ export function useOptimizedDashboard(dateRange: '7d' | '14d' | 'month' | '30d' 
   // in-memory demo transactions change.
   const cacheKey = useMemo(() => {
     const base = [QUERY_KEYS.OPTIMIZED_DASHBOARD, dateRange];
-    return isDemo ? [...base, demoTransactions.length] : base;
-  }, [dateRange, isDemo, demoTransactions.length]);
+    return isDemo ? [...base, demoTransactions.length, demoRevision ?? 0] : base;
+  }, [dateRange, isDemo, demoTransactions.length, demoRevision]);
 
   return useDualModeQuery(
     cacheKey,

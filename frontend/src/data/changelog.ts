@@ -47,8 +47,8 @@ export const CHANGELOG: ChangelogEntry[] = [
             {
                 emoji: '🧮',
                 text: {
-                    zh: '估算更接近實際：緊急儲備用最近三個完整月份的支出計算，成長預測改用 7% 報酬並顯示真正的負債，目標時間和「理財目標」頁一致，「理財旅程」改用你平常每月的投入推估。',
-                    en: 'Estimates closer to reality: the emergency runway uses your last three full months, the growth forecast assumes 7% and shows what you owe, goal dates match the Goals page, and the portfolio journey uses what you usually invest a month.',
+                    zh: '估算更接近實際：「緊急儲備」改為「現金可撐」，把生活錢包和緊急錢包中沒有指定給目標的錢，除以最近三個完整月份的平均支出，成長預測改用 7% 報酬並顯示真正的負債，目標時間和「理財目標」頁一致，「理財旅程」改用你平常每月的投入推估。',
+                    en: 'Estimates closer to reality: the emergency runway is now "Cash lasts": cash in Life and Emergency that no goal holds, over your last three full months of spending, the growth forecast assumes 7% and shows what you owe, goal dates match the Goals page, and the portfolio journey uses what you usually invest a month.',
                 },
             },
             {
