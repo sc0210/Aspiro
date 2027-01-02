@@ -66,6 +66,13 @@ export const CHANGELOG: ChangelogEntry[] = [
                 },
             },
             {
+                emoji: '💸',
+                text: {
+                    zh: '貸款頁新增「一次還款試算」：選日期和金額，就能看到省多少利息、月付變成多少、還剩多少現金（進階）。',
+                    en: 'Loans can now work out one large payment: pick a day and an amount to see the interest saved, the new monthly payment and the cash left (premium).',
+                },
+            },
+            {
                 emoji: '🏠',
                 text: {
                     zh: '「買房規劃」不再把現在的房租疊在房貸上，可負擔的總價會更接近實際（進階）。',

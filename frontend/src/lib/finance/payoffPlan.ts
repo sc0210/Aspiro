@@ -157,3 +157,43 @@ export function planInputs(loans: ReadonlyArray<DebtAccountLike>): { currency: s
         excluded: loans.length - inPlan.length,
     };
 }
+
+/** Payments that fall due from `next` (the next due date) through `day`, both YYYY-MM-DD. */
+export function paymentsThrough(next: string, day: string, dueDay: number): number {
+    const [ny, nm] = next.split('-').map(Number);
+    const [y, m, d] = day.split('-').map(Number);
+    const due = Math.min(dueDay, new Date(y, m, 0).getDate());
+    return Math.max(0, (y - ny) * 12 + (m - nm) + (d >= due ? 1 : 0));
+}
+
+export interface LumpSum {
+    /** Owed on the day, after the payments due by then. */
+    balance: number;
+    paid: number;
+    /** The monthly payment after it, if the bank lowers it and keeps the end date. */
+    payment: number;
+    /** Interest saved that way; null when the minimum never clears the loan, so there is nothing to compare. */
+    saved: number | null;
+    /** The payment stays and the loan ends sooner; null as above. */
+    shorter: { months: number; saved: number } | null;
+}
+
+/** One extra payment on one loan, after `payments` more instalments. */
+export function lumpSum(loan: PayoffLoan, payments: number, amount: number): LumpSum {
+    const asIs = minimumsOnly([loan]);
+    const balance = asIs.series[payments] ?? 0;
+    const paid = Math.min(Math.max(0, amount), balance);
+    const left = paid >= balance - EPS ? 0 : balance - paid;
+    // Same months on a smaller balance: payment and interest shrink in step with it.
+    const share = paid > 0 ? left / balance : 1;
+    const before = minimumsOnly([{ ...loan, balance }]);
+    const after = minimumsOnly([{ ...loan, balance: left }]);
+    const known = asIs.months !== null;
+    return {
+        balance,
+        paid,
+        payment: loan.minimumPayment * share,
+        saved: known ? before.totalInterest * (1 - share) : null,
+        shorter: known ? { months: (before.months ?? 0) - (after.months ?? 0), saved: before.totalInterest - after.totalInterest } : null,
+    };
+}

@@ -27,6 +27,7 @@ import { DebtAccount } from '@/services/loanService';
 import { formatCurrency } from '@/utils/formatters';
 import { useIsMobile } from '@/hooks/useMediaQuery';
 import { MobileLoans } from '@/components/loans/MobileLoans';
+import { LumpSumCard } from '@/components/loans/LumpSumCard';
 import { UpcomingPayments } from '@/components/loans/UpcomingPayments';
 
 // The planner is the page's only Recharts user; keep the chart library out of the page chunk.
@@ -152,6 +153,9 @@ function DesktopLoansPage() {
 
         {/* When am I debt free — and what would extra money change? */}
         {activeLoans.length > 0 && <div data-tour="loans-plan"><PayoffPlanner loans={activeLoans} /></div>}
+
+        {/* A large sum on a chosen day, once a lock-in ends. */}
+        {activeLoans.length > 0 && <LumpSumCard loans={activeLoans} />}
 
         {/* Empty state */}
         {!isLoading && !isError && loans.length === 0 && (
