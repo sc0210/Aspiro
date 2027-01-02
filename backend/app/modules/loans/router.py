@@ -7,6 +7,7 @@ Endpoints:
   GET    /loans              → list all loans + computed fields
   POST   /loans              → create a new loan
   GET    /loans/summary      → total debt summary (used by dashboard)
+  GET    /loans/investment-results → what money borrowed to invest has made, per loan
   GET    /loans/{id}         → single loan detail
   PUT    /loans/{id}         → update loan terms
   DELETE /loans/{id}         → soft-delete a loan
@@ -16,7 +17,7 @@ Endpoints:
 import logging
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.schemas import ApiResponse
@@ -27,6 +28,7 @@ from app.modules.loans.schemas import (
     DebtAccountUpdate,
     DebtAccountResponse,
     DebtAccountSummary,
+    LoanInvestmentResult,
     LoanPaymentCreate,
     LoanPaymentResponse,
     LoanPaymentRecord,
@@ -47,6 +49,17 @@ async def get_summary(
     svc = get_loan_service(session)
     summary = await svc.get_summary(current_user.id)
     return ApiResponse.success_response(data=summary)
+
+
+@router.get("/investment-results", response_model=ApiResponse[list[LoanInvestmentResult]])
+async def get_investment_results(
+    current_user: CurrentUser,
+    loan_ids: list[UUID] = Query(..., max_length=50),
+    session: AsyncSession = Depends(get_db),
+):
+    """What was bought with each of these loans, against its interest and fees."""
+    svc = get_loan_service(session)
+    return ApiResponse.success_response(data=await svc.investment_results(current_user.id, loan_ids))
 
 
 @router.get("/", response_model=ApiResponse[list[DebtAccountResponse]])

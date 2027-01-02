@@ -254,9 +254,16 @@ All of these measure the **Portfolio wallet only**, in **TWD**, with your own de
 - **Never** `(value / cost)^(1 / years since the first lot)`. That treats every dollar as invested since the first purchase: it read 14% for a portfolio whose TWR is 40%.
 - **Where:** `AnalyticsService.calculate_portfolio_performance` (`annual_return_from_twr`).
 
-### Realized return (/lifecycle spread)
-- **Default:** the annual return above. It is used when TWR has it and real-price coverage is ≥ 90%.
-- **Fallback:** the value-weighted average of per-lot IRRs over the Portfolio wallet. It applies in demo mode and to portfolios under a year old.
+### Spread (/lifecycle)
+- **Formula:** the page's own expected annual return (default 7%) − the loans' balance-weighted rate. It is about the years ahead, so the portfolio's past return is never used.
+- **A year's worth in money:** expected return × what the loans bought − rate × the whole balance. Cash kept back for the payments is charged interest and earns nothing here.
+
+### Result of a loan (/lifecycle)
+- **Formula:** price and currency change on what the loan bought − interest paid − opening fees, in TWD (`loans/investment_results.py`).
+- **What the loan bought** is inferred: Portfolio-wallet purchases within 30 days of `start_date`, oldest first, up to the principal. A purchase counts for one loan only. A lot sold since counts what its sale brought in.
+- **Not counted as bought:** what a goal paid for (`goal_id`).
+- **Interest** is the sum of recorded `interest_portion`; the contract's schedule stands in when a payment has none. **Fees** are unlinked "Loan Payment" expenses on the start date, up to 5% of the loan.
+- **Dividends** are left out: the income row names no holding.
 
 ### Per-lot IRR (`portfolio_holdings.irr`)
 - **Formula:** the lot's own CAGR, `(value / cost)^(1/years) − 1` from **its** purchase date (`return_calculator.lot_irr`).
@@ -316,7 +323,7 @@ All of these measure the **Portfolio wallet only**, in **TWD**, with your own de
 | **Savings Rate** | (Own income - Living expenses) / Own income | % of own income kept | Dashboard, /review |
 | **Cash lasts** | (Life cash + Emergency Wallet − what goals other than an emergency fund hold in them: `reachable_cash()`) / average living expenses of the last 3 finished months (`usual_living_costs()`) | Months covered with no income and the Portfolio untouched (holdings parked in Emergency count); the selected period does not move it | Dashboard |
 | **Growth forecast** | Net worth + (earned income − spending, loans counted at their interest only) a month, holdings at 7% a year unless changed | An estimate; goal dates on it are the goal plan's, not "net worth passes the target" | Dashboard |
-| **Annual return** | TWR since inception, annualised (≥1y, ≥90% real prices) | What the investments earned per year, deposits taken out | Portfolio stats, /lifecycle |
+| **Annual return** | TWR since inception, annualised (≥1y, ≥90% real prices) | What the investments earned per year, deposits taken out | Portfolio stats |
 | **Per-lot IRR** | The lot's own CAGR from its purchase date (none under 1y) | One lot's return | `portfolio_holdings.irr` |
 | **Beta / Alpha** | Dimson beta and Jensen's alpha vs TAIEX/VT blend, trailing year | Market sensitivity; excess return | Portfolio stats |
 

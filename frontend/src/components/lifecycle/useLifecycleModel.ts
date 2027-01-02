@@ -9,8 +9,7 @@ import { useAnnualCashFlow } from '@/hooks/useAnnualCashFlow';
 import { debtServiceToSwap } from '@/utils/expenseGroups';
 import { useLoans } from '@/hooks/useLoans';
 import { useWalletTrends } from '@/hooks/useWalletTrends';
-import { usePortfolioTwr } from '@/hooks/usePortfolioTwr';
-import { usePortfolio } from '@/hooks/usePortfolio';
+import { useLoanInvestmentResults } from '@/hooks/useLoanInvestmentResults';
 import { useLifecyclePreferences, defaultInvestmentLoanIds } from '@/hooks/useLifecyclePreferences';
 import {
     aggregateDebt,
@@ -19,7 +18,7 @@ import {
     evaluateSpread,
     evaluateStress,
     evaluateTracking,
-    portfolioRealizedReturnPct,
+    interestToDate,
     presentValueOfFutureSavings,
     freedPaymentFrom,
     totalInterestToDate,
@@ -52,10 +51,7 @@ const num = (v: unknown): number => {
  * figures instead of a second copy of this arithmetic. Also redirects a
  * signed-out visitor.
  */
-/** Share of TWR valuations that must rest on real stored closes before it is shown. */
-const TWR_MIN_REAL_PRICE_SHARE = 0.9;
-
-export function useLifecycleModel() {
+export function useLifecycleModel({ withLoanResults = false } = {}) {
     const { isAuthenticated, isDemo, isLoading: authLoading } = useAppMode();
     const router = useRouter();
 
@@ -66,8 +62,6 @@ export function useLifecycleModel() {
     // seasonal spikes, the same seed the housing page uses.
     const cashFlow = useAnnualCashFlow();
     const { loans, isLoading: loansLoading, isError: loansFailed, refetch: refetchLoans } = useLoans();
-    // isLoading also covers holding mutations; lifecycle makes none, so it is the query's.
-    const { holdings, isLoading: portfolioLoading, error: portfolioError, refetch: refetchPortfolio } = usePortfolio();
     const { preferences, currentAge, updatePreference, setInvestmentLoanIds } = useLifecyclePreferences();
 
     // Until the user pins a selection, default to their personal loans rather
@@ -230,45 +224,22 @@ export function useLifecycleModel() {
 
     // ---- Spread and stress --------------------------------------------------
 
-    // Weights must be FX-normalised: `totalValue` is in the holding's own
-    // currency, so weighting raw values would under-count a US position by the
-    // USD/TWD rate and skew the blended IRR toward the TW book.
-    //
-    // Preferred: the time-weighted return since inception (backend `twr.py`),
-    // which takes the timing of your own deposits out. The value-weighted
-    // per-lot IRR is the fallback for demo mode and for a portfolio under a
-    // year old, where TWR declines to annualise.
-    const { data: twr } = usePortfolioTwr();
-    const lotsReturnPct = useMemo(
-        () => portfolioRealizedReturnPct(
-            // The same set TWR measures: the Portfolio wallet, not the Emergency
-            // reserve, so switching between the two sources changes the method,
-            // not what is being measured.
-            holdings.filter((h) => h.walletType !== 'emergency').map((h) => ({
-                totalValue: toTWD(Number(h.totalValue) || 0, h.currency || 'TWD'),
-                irr: h.irr,
-            })),
-        ),
-        [holdings],
-    );
-    const realizedReturn = useMemo((): { pct: number | null; source: 'twr' | 'lots' | null; since: string | null } => {
-        // Only when it rests on real prices: a TWR valued mostly on buy prices or
-        // stale closes would look authoritative and drive the spread verdict.
-        if (twr?.annualizedReturnPct != null && (twr.realPriceShare ?? 0) >= TWR_MIN_REAL_PRICE_SHARE) {
-            return { pct: twr.annualizedReturnPct, source: 'twr', since: twr.startDate };
-        }
-        return { pct: lotsReturnPct, source: lotsReturnPct === null ? null : 'lots', since: null };
-    }, [twr, lotsReturnPct]);
-    const realizedReturnPct = realizedReturn.pct;
+    const loanResultsQuery = useLoanInvestmentResults(withLoanResults ? historyLoans.map((l) => l.id) : []);
+    const loanResults = (loanResultsQuery.data ?? []).flatMap((r) => {
+        const loan = historyLoans.find((l) => l.id === r.loan_id);
+        if (!loan) return [];
+        const cost = (r.interest_paid ?? interestToDate(loan).paid) + r.fees;
+        return [{ id: loan.id, name: loan.name, since: loan.startDate.slice(0, 7), symbols: r.symbols, invested: r.invested, gain: r.gain, cost, net: r.gain - cost }];
+    });
+    const bought = loanResults.reduce((sum, r) => sum + r.invested, 0);
 
-    const spread = useMemo(
-        () => evaluateSpread({
-            realizedReturnPct,
-            borrowingCostPct: debt.blendedRatePct,
-            debtBalance: debt.balance,
-        }),
-        [realizedReturnPct, debt.blendedRatePct, debt.balance],
-    );
+    const spread = evaluateSpread({
+        expectedReturnPct: preferences.expectedReturnPct,
+        borrowingCostPct: debt.blendedRatePct,
+        debtBalance: debt.balance,
+        // Cash kept back from a loan pays interest and earns no return. What was bought may be unknown.
+        investedBalance: bought > 0 ? Math.min(bought, debt.balance) : debt.balance,
+    });
 
     const stress = useMemo(
         () => evaluateStress({
@@ -305,24 +276,23 @@ export function useLifecycleModel() {
         [stockExposure, cashAssets, debt, monthlySavings, currentAge],
     );
 
-    // Every input, not just the stats: until loans, holdings and the cash-flow basis
+    // Every input, not just the stats: until loans and the cash-flow basis
     // arrive they read 0, and leverage and the safety checks would flash verdicts on zeros.
     const showSpinner = authLoading
-        || (isAuthenticated && ((dashLoading && !stats) || loansLoading || portfolioLoading || cashFlow.isLoading));
-    // No stats, loans, holdings or cash-flow basis: leverage would read 0× and
+        || (isAuthenticated && ((dashLoading && !stats) || loansLoading || cashFlow.isLoading));
+    // No stats, loans or cash-flow basis: leverage would read 0× and
     // every safety check pass. Say the data did not load instead.
-    const portfolioFailed = !!portfolioError && holdings.length === 0;
     const cashFlowFailed = cashFlow.isError && !cashFlow.hasData;
-    const loadFailed = !isDemo && ((dashFailed && !stats) || loansFailed || portfolioFailed || cashFlowFailed);
+    const loadFailed = !isDemo && ((dashFailed && !stats) || loansFailed || cashFlowFailed);
     const retry = () => {
         if (dashFailed) void refetchDash();
         if (loansFailed) void refetchLoans();
-        if (portfolioFailed) void refetchPortfolio();
         if (cashFlowFailed) cashFlow.refetch();
     };
 
 
     return {
-        realizedReturn, lifeCash, position, target, tracking, preferences, walletTrend, historyLoans, livePosition, historyPeriod, setHistoryPeriod, trendLoading, stress, cashFlowBasisMonths, glidepathSeed, updatePreference, spread, debt, interest, realizedReturnPct, loans, selectedLoanIds, toggleLoan, showSpinner, loadFailed, retry,
+        // All of them once one bought something, so no loan's interest goes missing.
+        loanResults: bought > 0 ? loanResults : [], loanResultsFailed: loanResultsQuery.isError && !loanResultsQuery.data, lifeCash, position, target, tracking, preferences, walletTrend, historyLoans, livePosition, historyPeriod, setHistoryPeriod, trendLoading, stress, cashFlowBasisMonths, glidepathSeed, updatePreference, spread, debt, interest, loans, selectedLoanIds, toggleLoan, showSpinner, loadFailed, retry,
     };
 }

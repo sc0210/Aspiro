@@ -154,6 +154,36 @@ class LoanTransactionRepository:
         )
         return {loan_id: day for loan_id, day in (await self.session.execute(stmt)).all()}
 
+    async def interest_paid(self, user_id: uuid.UUID, loan_ids: List[uuid.UUID]):
+        """Per loan and currency: interest recorded, payments, and payments that record their interest."""
+        return (await self.session.execute(
+            select(Transaction.loan_id, Transaction.currency, func.sum(Transaction.interest_portion),
+                   func.count(), func.count(Transaction.interest_portion))
+            .where(
+                Transaction.user_id == user_id,
+                Transaction.loan_id.in_(loan_ids),
+                Transaction.type == TransactionType.EXPENSE,
+                Transaction.is_deleted == False,  # noqa: E712
+            )
+            .group_by(Transaction.loan_id, Transaction.currency)
+        )).all()
+
+    async def unlinked_payments_on(self, user_id: uuid.UUID, days):
+        """Per day and currency: "Loan Payment" expenses that repay no loan, which is how an opening fee is kept."""
+        return (await self.session.execute(
+            select(Transaction.transaction_date, Transaction.currency, func.sum(Transaction.amount))
+            .join(TransactionCategory, TransactionCategory.id == Transaction.category_id)
+            .where(
+                Transaction.user_id == user_id,
+                Transaction.loan_id.is_(None),
+                Transaction.type == TransactionType.EXPENSE,
+                Transaction.is_deleted == False,  # noqa: E712
+                TransactionCategory.name == "Loan Payment",
+                Transaction.transaction_date.in_(days),
+            )
+            .group_by(Transaction.transaction_date, Transaction.currency)
+        )).all()
+
     async def list_payments(
         self, loan_id: uuid.UUID, user_id: uuid.UUID
     ) -> List[Transaction]:

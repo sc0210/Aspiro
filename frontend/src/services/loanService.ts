@@ -116,6 +116,18 @@ export interface LoanPaymentUpdate {
   notes?: string | null;
 }
 
+/** What was bought with a loan, against what the loan has cost so far. In TWD. */
+export interface LoanInvestmentResult {
+  loan_id: string;
+  symbols: string[];
+  invested: number;
+  /** Price and currency moves only: recorded dividends name no holding. */
+  gain: number;
+  /** null when the payments do not all record their interest. */
+  interest_paid: number | null;
+  fees: number;
+}
+
 class LoanService {
   async getLoans(): Promise<ApiResponse<DebtAccount[]>> {
     return apiClient.get<DebtAccount[]>('/loans/');
@@ -123,6 +135,10 @@ class LoanService {
 
   async getSummary(): Promise<ApiResponse<DebtAccountSummary>> {
     return apiClient.get<DebtAccountSummary>('/loans/summary');
+  }
+
+  async getInvestmentResults(loanIds: string[]): Promise<ApiResponse<LoanInvestmentResult[]>> {
+    return apiClient.get<LoanInvestmentResult[]>(`/loans/investment-results?${loanIds.map((id) => `loan_ids=${id}`).join('&')}`);
   }
 
   async getLoan(id: string): Promise<ApiResponse<DebtAccount>> {

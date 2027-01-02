@@ -44,6 +44,8 @@ export const QUERY_KEYS = {
   CASHFLOW_SPENDING_BY_CATEGORY: 'cashflow-spending-by-category',
   CASH_WALLET: 'cash-wallet',
   LOANS_LIST: 'loans-list',
+  // What was bought with a loan against its interest: payments and holdings both move it.
+  LOAN_INVESTMENT_RESULTS: 'loan-investment-results',
   // What partners owe you / you owe them: split rows are ledger rows, so a
   // split write refreshes it with the rest. Repayments write no rows and
   // invalidate it directly.
@@ -143,6 +145,7 @@ const LEDGER_DERIVED: readonly QueryKeyValue[] = [
   QUERY_KEYS.CASHFLOW_SPENDING_BY_CATEGORY,
   QUERY_KEYS.CASH_WALLET,
   QUERY_KEYS.LOANS_LIST,
+  QUERY_KEYS.LOAN_INVESTMENT_RESULTS,
   QUERY_KEYS.SPLIT_BALANCES,
   QUERY_KEYS.REVIEW_SPENDING,
   QUERY_KEYS.REVIEW_GOALS,

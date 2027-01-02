@@ -28,7 +28,7 @@ import { useLifecycleModel } from '@/components/lifecycle/useLifecycleModel';
  *   2. Which way have I been moving?    → LeverageHistoryPanel (the trend)
  *   3. What could break this?           → SafetyPanel (forced-sale risk)
  *   4. Where am I on the glidepath?     → GlidepathPanel (the crossover)
- *   5. Is the spread actually positive? → SpreadPanel (measured, not assumed)
+ *   5. Is the spread actually positive? → SpreadPanel (what each loan made, then the long run)
  *
  * Question 2 exists because the headline ratio is a single reading, and a
  * single reading cannot tell deleveraging from a good quarter — the market
@@ -58,15 +58,15 @@ function DesktopLifecyclePage() {
         spread,
         debt,
         interest,
-        realizedReturnPct,
-        realizedReturn,
+        loanResults,
+        loanResultsFailed,
         loans,
         selectedLoanIds,
         toggleLoan,
         showSpinner,
         loadFailed,
         retry,
-    } = useLifecycleModel();
+    } = useLifecycleModel({ withLoanResults: true });
 
     return (
         <DashboardLayout>
@@ -112,9 +112,9 @@ function DesktopLifecyclePage() {
                             spread={spread}
                             debt={debt}
                             interest={interest}
-                            realizedReturnPct={realizedReturnPct}
-                            realizedReturnSource={realizedReturn.source}
-                            realizedReturnSince={realizedReturn.since}
+                            expectedReturnPct={preferences.expectedReturnPct}
+                            results={loanResults}
+                            resultsFailed={loanResultsFailed}
                         />
                         <InvestmentLoanPicker
                             loans={loans}

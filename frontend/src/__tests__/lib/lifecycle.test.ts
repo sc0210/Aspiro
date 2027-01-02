@@ -11,7 +11,6 @@ import {
     interestToDate,
     totalInterestToDate,
     monthsElapsed,
-    portfolioRealizedReturnPct,
     projectGlidepath,
     type GlidepathInputs,
     type LifecycleLoan,
@@ -362,56 +361,13 @@ describe('spread', () => {
         expect(sum.paid).toBeCloseTo(i.paid + still.paid, 6);
     });
 
-    it('is positive only when the portfolio out-earns the loan', () => {
-        const good = evaluateSpread({ realizedReturnPct: 8, borrowingCostPct: 2.5, debtBalance: 100 * WAN });
-        expect(good.isPositive).toBe(true);
-        expect(good.spreadPct).toBeCloseTo(5.5, 6);
-        expect(good.annualCarry).toBeCloseTo(100 * WAN * 0.055, 2);
-
-        const bad = evaluateSpread({ realizedReturnPct: 1, borrowingCostPct: 2.5, debtBalance: 100 * WAN });
-        expect(bad.isPositive).toBe(false);
-        expect(bad.annualCarry!).toBeLessThan(0);
-    });
-
-    it('reports unknown rather than guessing when there is no return yet', () => {
-        const s = evaluateSpread({ realizedReturnPct: null, borrowingCostPct: 2.5, debtBalance: 100 * WAN });
-        expect(s.unknown).toBe(true);
-        expect(s.spreadPct).toBeNull();
-        expect(s.isPositive).toBe(false);
-    });
-
-    it('weights realized return by position size', () => {
-        const r = portfolioRealizedReturnPct([
-            { totalValue: 900_000, irr: 0.06 },
-            { totalValue: 100_000, irr: 0.20 },
-        ]);
-        // Value-weighted 7.4%, not the 13% a naive average would report.
-        expect(r).toBeCloseTo(7.4, 6);
-    });
-
-    it('weights by the value passed, so a mis-scaled currency would skew it', () => {
-        // Guards the contract: 10,000 USD of an 8% holding must outweigh
-        // 300,000 TWD of a 2% one once converted (~320k vs 300k TWD). Passing
-        // raw native values would flip the answer toward 2%.
-        const converted = portfolioRealizedReturnPct([
-            { totalValue: 320_000, irr: 0.08 },
-            { totalValue: 300_000, irr: 0.02 },
-        ])!;
-        const raw = portfolioRealizedReturnPct([
-            { totalValue: 10_000, irr: 0.08 },
-            { totalValue: 300_000, irr: 0.02 },
-        ])!;
-        expect(converted).toBeGreaterThan(4.9);
-        expect(raw).toBeLessThan(2.3);
-    });
-
-    it('ignores holdings with no IRR, and returns null when none have one', () => {
-        expect(portfolioRealizedReturnPct([
-            { totalValue: 500_000, irr: 0.10 },
-            { totalValue: 500_000 },
-        ])).toBeCloseTo(10, 6);
-        expect(portfolioRealizedReturnPct([{ totalValue: 500_000 }])).toBeNull();
-        expect(portfolioRealizedReturnPct([])).toBeNull();
+    it('charges interest on the whole debt and earns only on what is invested', () => {
+        const all = evaluateSpread({ expectedReturnPct: 7, borrowingCostPct: 5, debtBalance: 100 * WAN, investedBalance: 100 * WAN });
+        expect(all.spreadPct).toBeCloseTo(2, 6);
+        expect(all.annualCarry).toBeCloseTo(2 * WAN, 2);
+        // 30 kept in cash for the payments: a positive spread, and still a loss.
+        const some = evaluateSpread({ expectedReturnPct: 7, borrowingCostPct: 5, debtBalance: 100 * WAN, investedBalance: 70 * WAN });
+        expect(some.annualCarry).toBeCloseTo(-0.1 * WAN, 2);
     });
 });
 

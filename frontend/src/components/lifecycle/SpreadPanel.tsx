@@ -8,27 +8,38 @@ import { cn } from '@/utils/cn';
 import type { DebtAggregate, InterestToDate, SpreadResult } from '@/lib/lifecycle';
 import { Card } from '@/components/ui/Card';
 
+/** One loan that money was invested from, and how that turned out. In TWD. */
+export interface LoanResultRow {
+    id: string;
+    name: string;
+    /** YYYY-MM: loans often share a name. */
+    since: string;
+    symbols: string[];
+    invested: number;
+    gain: number;
+    cost: number;
+    net: number;
+}
 
 interface Props {
     spread: SpreadResult;
     debt: DebtAggregate;
     interest: InterestToDate;
-    realizedReturnPct: number | null;
-    /** Which measure the figure is: time-weighted since inception, or the per-lot IRR average. */
-    realizedReturnSource?: 'twr' | 'lots' | null;
-    /** First day of the TWR window, YYYY-MM-DD. */
-    realizedReturnSince?: string | null;
+    /** Annual return assumed for the years ahead, in percent. */
+    expectedReturnPct: number;
+    /** What each loan has really made so far; empty when nothing was bought with one. */
+    results?: LoanResultRow[];
+    resultsFailed?: boolean;
 }
 
 /**
  * Is the borrowing paying for itself?
  *
- * Both sides are measured, not assumed: the APR comes from the loan records and
- * the return from the per-holding IRR the backend already computes. Interest
- * paid to date is the number almost nobody tracks — it is what the strategy has
- * actually cost so far, regardless of how the portfolio looks.
+ * First what has happened: each loan's purchases against its interest and fees.
+ * Then the years ahead, at the page's own assumed return: judged on the
+ * portfolio's past, it once answered yes while the borrowed money was losing.
  */
-export function SpreadPanel({ spread, debt, interest, realizedReturnPct, realizedReturnSource, realizedReturnSince }: Props) {
+export function SpreadPanel({ spread, debt, interest, expectedReturnPct, results = [], resultsFailed = false }: Props) {
     const { t } = useTranslation('common');
     const { isValueVisible } = usePrivacy();
 
@@ -38,16 +49,26 @@ export function SpreadPanel({ spread, debt, interest, realizedReturnPct, realize
                 <ArrowTrendingUpIcon className="w-4 h-4 text-prosperity-700 dark:text-prosperity-500" />
                 {t('lifecycle.spread.title', 'Is the leverage paying for itself?')}
             </h3>
-            <p className="text-sm text-gray-500 dark:text-gray-400 mt-1 mb-4">
-                {t('lifecycle.spread.subtitle', 'Measured, not assumed: the rate your loans actually charge against the return your holdings actually delivered.')}
-            </p>
+            {results.length > 0 ? (
+                <>
+                    <LoanResults rows={results} />
+                    <h4 className="mt-5 mb-3 text-sm font-semibold text-gray-700 dark:text-gray-300">{t('lifecycle.spread.longRun', 'In the years ahead')}</h4>
+                </>
+            ) : (
+                <p className="text-sm text-gray-500 dark:text-gray-400 mt-1 mb-4">
+                    {t('lifecycle.spread.subtitle', 'The rate your loans charge against the return you expect.')}
+                </p>
+            )}
+            {resultsFailed && (
+                <p role="alert" className="mb-3 text-sm text-error-700 dark:text-error-400">
+                    {t('lifecycle.spread.resultsFailed', 'Could not load the result of each loan. Refresh to try again.')}
+                </p>
+            )}
 
             <div className="grid grid-cols-3 gap-2 mb-4">
                 <Metric
-                    label={realizedReturnSource === 'twr'
-                        ? t('lifecycle.spread.earnedTwr', 'Annual return')
-                        : t('lifecycle.spread.earned', 'Portfolio IRR')}
-                    value={realizedReturnPct === null ? '—' : `${realizedReturnPct.toFixed(1)}%`}
+                    label={t('lifecycle.glide.return', 'Expected annual return')}
+                    value={`${expectedReturnPct.toFixed(1)}%`}
                     tone="good"
                 />
                 <Metric
@@ -57,37 +78,27 @@ export function SpreadPanel({ spread, debt, interest, realizedReturnPct, realize
                 />
                 <Metric
                     label={t('lifecycle.spread.net', 'Spread')}
-                    value={spread.spreadPct === null ? '—' : `${spread.spreadPct >= 0 ? '+' : '−'}${Math.abs(spread.spreadPct).toFixed(1)}%`}
-                    tone={spread.unknown ? 'neutral' : spread.isPositive ? 'good' : 'bad'}
+                    value={`${spread.spreadPct >= 0 ? '+' : '−'}${Math.abs(spread.spreadPct).toFixed(1)}%`}
+                    tone={spread.spreadPct >= 0 ? 'good' : 'bad'}
                     emphasise
                 />
             </div>
 
-            {realizedReturnSource === 'twr' && (
-                <p className="-mt-2 mb-3 text-xs text-gray-500 dark:text-gray-400">
-                    {t('lifecycle.spread.twrBasis', 'Time-weighted since {{since}}: your own deposits are taken out, so it measures the investments, not the saving.', {
-                        since: realizedReturnSince ?? '—',
+            {debt.balance > 0 && (
+                <p className="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
+                    {t(spread.annualCarry >= 0 ? 'lifecycle.spread.positive' : 'lifecycle.spread.negative', {
+                        rate: expectedReturnPct,
+                        invested: isValueVisible ? formatTWDCompact(spread.investedBalance) : '•••',
+                        debt: isValueVisible ? formatTWDCompact(debt.balance) : '•••',
+                        carry: isValueVisible ? formatTWDCompact(Math.abs(spread.annualCarry)) : '•••',
                     })}
                 </p>
             )}
 
-            <p className="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
-                {spread.unknown
-                    ? t('lifecycle.spread.unknown', 'No annualized return yet — holdings need enough history for an IRR before the spread means anything.')
-                    : spread.isPositive
-                        ? t('lifecycle.spread.positive', 'The borrowed {{debt}} is earning about {{carry}} a year more than it costs. Expect this to swing hard year to year — the case for leverage rests on long-run averages, never on any single year.', {
-                            debt: isValueVisible ? formatTWDCompact(debt.balance) : '•••',
-                            carry: isValueVisible ? formatTWDCompact(Math.abs(spread.annualCarry ?? 0)) : '•••',
-                        })
-                        : t('lifecycle.spread.negative', 'The borrowed {{debt}} is currently costing about {{carry}} a year more than it earns. One bad stretch does not invalidate the strategy, but a persistent negative spread does.', {
-                            debt: isValueVisible ? formatTWDCompact(debt.balance) : '•••',
-                            carry: isValueVisible ? formatTWDCompact(Math.abs(spread.annualCarry ?? 0)) : '•••',
-                        })}
-            </p>
-
             {/* What it has cost so far. */}
             <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <div className="rounded-xl border border-gray-200 dark:border-gray-700 p-3">
+                {/* The table above has it from the payments themselves. */}
+                {results.length === 0 && <div className="rounded-xl border border-gray-200 dark:border-gray-700 p-3">
                     <p className="text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400">
                         {t('lifecycle.spread.paidLabel', 'Interest paid so far')}
                     </p>
@@ -97,7 +108,7 @@ export function SpreadPanel({ spread, debt, interest, realizedReturnPct, realize
                     <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
                         {t('lifecycle.spread.onSchedule', 'on the contractual schedule')}
                     </p>
-                </div>
+                </div>}
                 <div className="rounded-xl border border-gray-200 dark:border-gray-700 p-3">
                     <p className="text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400">
                         {t('lifecycle.spread.remainingLabel', 'Interest still ahead')}
@@ -114,6 +125,65 @@ export function SpreadPanel({ spread, debt, interest, realizedReturnPct, realize
     );
 }
 
+function LoanResults({ rows }: { rows: LoanResultRow[] }) {
+    const { t } = useTranslation('common');
+    const { isValueVisible } = usePrivacy();
+    const sum = (key: 'invested' | 'gain' | 'cost' | 'net') => rows.reduce((total, row) => total + row[key], 0);
+    const total = { invested: sum('invested'), gain: sum('gain'), cost: sum('cost'), net: sum('net') };
+    const money = (value: number) => isValueVisible ? formatTWDCompact(value) : '•••';
+    const signed = (value: number) => isValueVisible ? `${value < 0 ? '−' : '+'}${formatTWDCompact(Math.abs(value))}` : '•••';
+    const tone = (value: number) => !isValueVisible ? '' : value < 0 ? 'text-error-700 dark:text-error-400' : 'text-prosperity-700 dark:text-prosperity-400';
+    const figures = (row: typeof total) => (
+        <>
+            <td className="py-2 pl-3 text-right">{money(row.invested)}</td>
+            <td className={cn('py-2 pl-3 text-right', tone(row.gain))}>{signed(row.gain)}</td>
+            <td className="py-2 pl-3 text-right">{signed(-row.cost)}</td>
+            <td className={cn('py-2 pl-3 text-right font-semibold', tone(row.net))}>{signed(row.net)}</td>
+        </>
+    );
+    return (
+        <div className="mt-3">
+            <p className="text-sm text-gray-700 dark:text-gray-300">
+                {t('lifecycle.spread.soFar', 'So far')}
+                <span className={cn('ml-2 text-xl font-bold tabular-nums', tone(total.net))}>{signed(total.net)}</span>
+            </p>
+            <div className="mt-2 overflow-x-auto">
+                <table className="w-full text-sm tabular-nums text-gray-700 dark:text-gray-300">
+                    <thead>
+                        <tr className="text-xs text-gray-500 dark:text-gray-400">
+                            <th scope="col" className="py-1 text-left font-medium">{t('lifecycle.spread.colLoan', 'Loan')}</th>
+                            <th scope="col" className="py-1 pl-3 text-right font-medium">{t('lifecycle.spread.colBought', 'Bought')}</th>
+                            <th scope="col" className="py-1 pl-3 text-right font-medium">{t('lifecycle.spread.colGain', 'Price change')}</th>
+                            <th scope="col" className="py-1 pl-3 text-right font-medium">{t('lifecycle.spread.colCost', 'Interest and fees')}</th>
+                            <th scope="col" className="py-1 pl-3 text-right font-medium">{t('lifecycle.spread.colNet', 'Result')}</th>
+                        </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-100 border-t border-gray-100 dark:divide-gray-700 dark:border-gray-700">
+                        {rows.map((row) => (
+                            <tr key={row.id}>
+                                <th scope="row" className="py-2 text-left font-normal">
+                                    {row.name}
+                                    <span className="block text-xs text-gray-500 dark:text-gray-400">{[row.since, ...(row.symbols.length ? row.symbols : [t('lifecycle.spread.noneBought', 'nothing bought within 30 days')])].join(' · ')}</span>
+                                </th>
+                                {figures(row)}
+                            </tr>
+                        ))}
+                        {rows.length > 1 && (
+                            <tr>
+                                <th scope="row" className="py-2 text-left font-semibold">{t('lifecycle.spread.total', 'Total')}</th>
+                                {figures(total)}
+                            </tr>
+                        )}
+                    </tbody>
+                </table>
+            </div>
+            <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
+                {t('lifecycle.spread.soFarBasis', 'Counts what you bought within 30 days of each loan being paid out, up to the loan amount. Dividends are not included.')}
+            </p>
+        </div>
+    );
+}
+
 function Metric({
     label,
     value,
@@ -122,7 +192,7 @@ function Metric({
 }: {
     label: string;
     value: string;
-    tone: 'good' | 'bad' | 'neutral';
+    tone: 'good' | 'bad';
     emphasise?: boolean;
 }) {
     return (
@@ -136,7 +206,6 @@ function Metric({
                 emphasise ? 'text-xl' : 'text-lg',
                 tone === 'good' && 'text-prosperity-700 dark:text-prosperity-400',
                 tone === 'bad' && 'text-error-700 dark:text-error-400',
-                tone === 'neutral' && 'text-gray-500 dark:text-gray-400',
             )}>
                 {value}
             </p>
