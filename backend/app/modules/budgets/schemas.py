@@ -17,6 +17,7 @@ class BudgetWrite(BaseModel):
     subcategory: Optional[str] = Field(None, max_length=100)
     tag: Optional[str] = Field(None, max_length=50)
     is_priority: bool = False
+    from_savings: bool = False
 
     @field_validator("name", "category", "subcategory", "tag", mode="before")
     @classmethod
@@ -31,6 +32,8 @@ class BudgetWrite(BaseModel):
     @model_validator(mode="after")
     def _follows_something(self):
         """What a line counts decides which fields it may carry."""
+        # A yearly limit is set aside from income by twelfths, and a one-off plan is from savings anyway.
+        self.from_savings = self.from_savings and self.kind == "month"
         if self.kind in ("income", "invest"):
             self.name, self.category, self.subcategory, self.tag, self.is_priority = "", None, None, None, False
             return self
@@ -60,6 +63,7 @@ class BudgetLine(BaseModel):
     subcategory: Optional[str]
     tag: Optional[str]
     is_priority: bool
+    from_savings: bool
     # This month's, or this year's; for a one-off plan, everything so far.
     spent: float = 0
     # What the same line would have counted in each of the overview's past_months (0 for a one-off plan).
@@ -71,7 +75,7 @@ class BudgetOverview(BaseModel):
 
     month: str
     cash: float
-    # The user's own figure, or None: then a usual month's income stands in.
+    # The user's own figure, or None: then the median of the last three finished months stands in.
     income: Optional[float]
     income_id: Optional[UUID]
     typical_income: float

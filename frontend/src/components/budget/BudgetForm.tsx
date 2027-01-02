@@ -25,6 +25,7 @@ export interface BudgetDraft {
   subcategory: string;
   tag: string;
   isPriority: boolean;
+  fromSavings: boolean;
   /** The whole category this saved line takes now, if it follows one. */
   was?: string;
 }
@@ -48,8 +49,9 @@ export function BudgetForm({ initial, overview: o, onClose }: { initial: BudgetD
   const [follows, setFollows] = useState(initial.tag ? BY_TAG : initial.category ? `${initial.category}|${initial.subcategory}` : '');
   // The amount as it was typed, saved or suggested, and for which period: every other figure is worked out from it.
   const [entered, setEntered] = useState({ amount: initial.amount, kind: initial.kind, suggested: !initial.id });
-  // Unset on a new line until it is ticked or cleared: one it replaces may be a priority.
-  const [priority, setPriority] = useState(initial.id ? initial.isPriority : undefined);
+  // Unset until ticked or cleared: until then they are the saved line's, or those of the one a new line replaces.
+  const [priority, setPriority] = useState<boolean>();
+  const [savings, setSavings] = useState<boolean>();
   const [removing, setRemoving] = useState(false);
   const set = (patch: Partial<BudgetDraft>) => setDraft((d) => ({ ...d, ...patch }));
 
@@ -62,7 +64,8 @@ export function BudgetForm({ initial, overview: o, onClose }: { initial: BudgetD
   const lineOn = (category: string, subcategory: string, tag: string) => (periodic && !draft.id && (category || tag)
     ? o.lines.find((l) => l.kind !== 'total' && sameSpending(l, { category, subcategory: subcategory || null, tag })) : undefined);
   const taken = lineOn(draft.category, draft.subcategory, byTag ? draft.tag.trim() : '');
-  const isPriority = priority ?? taken?.is_priority ?? false;
+  const isPriority = priority ?? (draft.id ? initial.isPriority : taken?.is_priority) ?? false;
+  const fromSavings = savings ?? (draft.id ? initial.fromSavings : taken?.from_savings) ?? false;
   // What this amount could be compared with; a detail has no figure of its own.
   const usualOf = (category: string, subcategory: string, kind = draft.kind) => {
     if (!category || subcategory) return undefined;
@@ -108,7 +111,7 @@ export function BudgetForm({ initial, overview: o, onClose }: { initial: BudgetD
       await save.mutateAsync({
         id: draft.id ?? taken?.id,
         body: {
-          kind: draft.kind, amount, name: draft.name.trim(), is_priority: isPriority,
+          kind: draft.kind, amount, name: draft.name.trim(), is_priority: isPriority, from_savings: fromSavings && draft.kind === 'month',
           category: byTag ? null : draft.category || null, subcategory: byTag ? null : draft.subcategory || null,
           tag: byTag ? draft.tag.trim() : null,
         },
@@ -200,7 +203,7 @@ export function BudgetForm({ initial, overview: o, onClose }: { initial: BudgetD
         <div>
           <label htmlFor="budget-amount" className={LABEL}>{t(draft.kind === 'total' ? 'budget.form.amountTotal' : draft.kind === 'year' ? 'budget.form.amountYear' : 'budget.form.amount')}</label>
           <AmountInput id="budget-amount" className={cn(FIELD, 'tabular-nums')} value={draft.amount} decimals={0} onValueChange={(v) => { set({ amount: v }); setEntered({ amount: v, kind: draft.kind, suggested: false }); }} />
-          {!!usual && <p className={HINT}>{t(draft.kind === 'year' ? 'budget.form.pastYear' : 'budget.form.usual', { amount: isValueVisible ? formatMoney(Math.round(usual), 'TWD') : '••••' })}</p>}
+          {!!usual && <p className={HINT}>{t(draft.kind === 'year' ? 'budget.form.pastYear' : draft.kind === 'income' ? 'budget.form.usualIncome' : 'budget.form.usual', { amount: isValueVisible ? formatMoney(Math.round(usual), 'TWD') : '••••' })}</p>}
         </div>
         {taken && (
           <p role="status" className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:bg-amber-900/20 dark:text-amber-300">
@@ -212,6 +215,13 @@ export function BudgetForm({ initial, overview: o, onClose }: { initial: BudgetD
             <input type="checkbox" checked={isPriority} onChange={(e) => setPriority(e.target.checked)}
               className="mt-0.5 h-5 w-5 shrink-0 rounded border-gray-300 text-primary-600 focus-visible:ring-2 focus-visible:ring-primary-500" />
             <span>{t('budget.priority')}<span className="block text-xs text-gray-500 dark:text-gray-400">{t('budget.form.priorityHint')}</span></span>
+          </label>
+        )}
+        {draft.kind === 'month' && (
+          <label className="flex min-h-11 items-start gap-3 text-sm text-gray-900 dark:text-white">
+            <input type="checkbox" checked={fromSavings} onChange={(e) => setSavings(e.target.checked)}
+              className="mt-0.5 h-5 w-5 shrink-0 rounded border-gray-300 text-primary-600 focus-visible:ring-2 focus-visible:ring-primary-500" />
+            <span>{t('budget.form.paidFromSavings')}<span className="block text-xs text-gray-500 dark:text-gray-400">{t('budget.form.paidFromSavingsHint')}</span></span>
           </label>
         )}
       </form>

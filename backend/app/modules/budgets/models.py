@@ -70,6 +70,9 @@ class Budget(BaseModel):
     tag: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
     # Kept when money is short: the page suggests trimming the others.
     is_priority: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
+    # A monthly limit paid from money set aside before (loan payments from what was
+    # borrowed), not from the month's income.
+    from_savings: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
 
     __table_args__ = (
         CheckConstraint("kind IN ('income', 'invest', 'month', 'year', 'total')", name="budget_kind"),

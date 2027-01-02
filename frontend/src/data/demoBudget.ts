@@ -2,7 +2,7 @@ import type { BudgetLine, BudgetOverview } from '@/services/budgetService';
 
 const line = (id: string, name: string, amount: number, spent: number, follows: Partial<BudgetLine>): BudgetLine =>
   ({
-    id, kind: 'month', name, amount, spent, category: null, subcategory: null, tag: null, is_priority: false,
+    id, kind: 'month', name, amount, spent, category: null, subcategory: null, tag: null, is_priority: false, from_savings: false,
     history: [0.9, 1.05, 0.8, 1, 1.1, 0.95].map((share) => (follows.category === 'Housing' ? spent : Math.round(spent * share))), ...follows,
   });
 

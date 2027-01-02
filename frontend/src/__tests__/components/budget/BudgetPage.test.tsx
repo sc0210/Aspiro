@@ -38,8 +38,8 @@ beforeEach(() => {
   data = {
     month: '2026-12', cash: 1_000_000, income: 50_000, income_id: 'inc', typical_income: 48_000, invest: null, invest_id: null, invested: 0,
     lines: [
-      { id: 'gym', kind: 'month', name: 'Coach', amount: 6000, spent: 1500, category: 'Healthcare', subcategory: 'Fitness', tag: null, is_priority: true, history: [5000, 7000, 6000] },
-      { id: 'wed', kind: 'total', name: 'Wedding', amount: 400_000, spent: 35_000, category: null, subcategory: null, tag: 'wedding', is_priority: false, history: [0, 0, 0] },
+      { id: 'gym', kind: 'month', name: 'Coach', amount: 6000, spent: 1500, category: 'Healthcare', subcategory: 'Fitness', tag: null, is_priority: true, from_savings: false, history: [5000, 7000, 6000] },
+      { id: 'wed', kind: 'total', name: 'Wedding', amount: 400_000, spent: 35_000, category: null, subcategory: null, tag: 'wedding', is_priority: false, from_savings: false, history: [0, 0, 0] },
     ],
     other_spent: 4000, year_over: 0, typical_other: 5000, typical: { Dining: 9_400, 'group:food': 12_600 }, typical_whole: {},
     past_year: { 'group:food': 140_000, 'group:travel': 30_000 }, past_year_whole: {},
@@ -52,7 +52,7 @@ beforeEach(() => {
 const submit = async () => { await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'budget.form.save' })); }); };
 
 it('offers each group without a limit, and fills in its usual month', async () => {
-  const limit = (category: string) => ({ id: category, kind: 'month' as const, name: `My ${category}`, amount: 3_000, spent: 0, category, subcategory: null, tag: null, is_priority: false, history: [] });
+  const limit = (category: string) => ({ id: category, kind: 'month' as const, name: `My ${category}`, amount: 3_000, spent: 0, category, subcategory: null, tag: null, is_priority: false, from_savings: false, history: [] });
   data.lines.push(limit('Housing'), limit('Entertainment'), limit('Gift'), limit('group:travel'));
   render(<BudgetPage />);
   // A group stays until all of it has a limit; one on a detail (Fitness) leaves it whole.
@@ -70,14 +70,14 @@ it('offers each group without a limit, and fills in its usual month', async () =
   fireEvent.change(amount, { target: { value: '12600' } });
   await submit();
   expect(save).toHaveBeenCalledWith({ id: undefined, body: {
-    kind: 'month', amount: 12_600, name: 'transactions:form.groups.food', is_priority: false, category: 'group:food', subcategory: null, tag: null,
+    kind: 'month', amount: 12_600, name: 'transactions:form.groups.food', is_priority: false, from_savings: false, category: 'group:food', subcategory: null, tag: null,
   } });
 });
 
 it('offers a partly limited group whole, and widens the limit it has', async () => {
   data.typical = { Housing: 8_000, 'group:housing': 500, 'group:other': 70 };
   data.typical_whole = { 'group:housing': 8_400, 'group:other': 990 };
-  const line = (id: string, category: string) => ({ id, kind: 'month' as const, name: category, amount: 9_000, spent: 0, category, subcategory: null, tag: null, is_priority: true, history: [] });
+  const line = (id: string, category: string) => ({ id, kind: 'month' as const, name: category, amount: 9_000, spent: 0, category, subcategory: null, tag: null, is_priority: true, from_savings: false, history: [] });
   data.lines = [line('rent', 'Housing'), line('health', 'Healthcare')];
   render(<BudgetPage />);
   // "Other" holds unrelated things: a new line takes the rest, and Healthcare keeps its limit.
@@ -101,14 +101,14 @@ it('offers a partly limited group whole, and widens the limit it has', async () 
   fireEvent.change(screen.getByLabelText('budget.form.follows'), { target: { value: 'group:housing|' } });
   await submit();
   expect(save).toHaveBeenCalledWith({ id: 'rent', body: {
-    kind: 'month', amount: 9_000, name: 'transactions:form.groups.housing', is_priority: true, category: 'group:housing', subcategory: null, tag: null,
+    kind: 'month', amount: 9_000, name: 'transactions:form.groups.housing', is_priority: true, from_savings: false, category: 'group:housing', subcategory: null, tag: null,
   } });
 });
 
 it('counts what a line already takes when it is widened to its group', () => {
   data.typical = { Housing: 8_000, 'group:housing': 500 };
   data.typical_whole = { 'group:housing': 8_500 };
-  data.lines = [{ id: 'rent', kind: 'month', name: 'Rent', amount: 9_000, spent: 0, category: 'Housing', subcategory: null, tag: null, is_priority: false, history: [] }];
+  data.lines = [{ id: 'rent', kind: 'month', name: 'Rent', amount: 9_000, spent: 0, category: 'Housing', subcategory: null, tag: null, is_priority: false, from_savings: false, history: [] }];
   render(<BudgetPage />);
   fireEvent.click(screen.getByRole('button', { name: /^Rent/ }));
   fireEvent.change(screen.getByLabelText('budget.form.follows'), { target: { value: 'group:housing|' } });
@@ -116,7 +116,7 @@ it('counts what a line already takes when it is widened to its group', () => {
   expect(screen.getByLabelText('budget.form.amount')).toHaveValue('9,000');
 });
 
-const travel = { id: 'travel', kind: 'month' as const, name: 'Trips', amount: 4_000, spent: 0, category: 'group:travel', subcategory: null, tag: null, is_priority: true, history: [] };
+const travel = { id: 'travel', kind: 'month' as const, name: 'Trips', amount: 4_000, spent: 0, category: 'group:travel', subcategory: null, tag: null, is_priority: true, from_savings: false, history: [] };
 
 it('turns a monthly limit into a yearly one, and back without rounding it', async () => {
   data.lines = [{ ...travel, amount: 4_001 }];
@@ -146,7 +146,7 @@ it('a new yearly limit takes the place of the monthly one on the same spending',
   fireEvent.click(screen.getByRole('radio', { name: 'budget.form.per.year' }));
   fireEvent.change(follows, { target: { value: 'group:travel|' } });
   expect(screen.getByRole('status')).toHaveTextContent(/replaces\.month.*Trips.*4,000/);
-  expect(screen.getByRole('checkbox')).toBeChecked();  // it stays a priority unless cleared
+  expect(screen.getByRole('checkbox', { name: /budget.priority/ })).toBeChecked();  // it stays a priority unless cleared
   await submit();
   expect(save).toHaveBeenCalledWith({ id: 'travel', body: expect.objectContaining({ kind: 'year', amount: 30_000, is_priority: true }) });
 });
@@ -196,7 +196,7 @@ it('lists yearly limits apart, sets a twelfth aside, and does not offer their gr
 });
 
 it('keeps a limit on a category that is now offered as its group', () => {
-  data.lines = [{ id: 'shop', kind: 'month', name: 'Shop', amount: 5_000, spent: 0, category: 'Shopping', subcategory: null, tag: null, is_priority: false, history: [] }];
+  data.lines = [{ id: 'shop', kind: 'month', name: 'Shop', amount: 5_000, spent: 0, category: 'Shopping', subcategory: null, tag: null, is_priority: false, from_savings: false, history: [] }];
   render(<BudgetPage />);
   fireEvent.click(screen.getByRole('button', { name: /^Shop/ }));
   expect(screen.getByLabelText('budget.form.follows')).toHaveValue('Shopping|');
@@ -224,10 +224,10 @@ it('adds a limit on a detail, named after it, as a priority', async () => {
   fireEvent.change(screen.getByLabelText('budget.form.follows'), { target: { value: 'Healthcare|Fitness' } });
   expect(screen.getByLabelText('budget.form.name')).toHaveValue('Fitness');
   fireEvent.change(screen.getByLabelText('budget.form.amount'), { target: { value: '6000' } });
-  fireEvent.click(screen.getByRole('checkbox'));
+  fireEvent.click(screen.getByRole('checkbox', { name: /budget.priority/ }));
   await submit();
   expect(save).toHaveBeenCalledWith({ id: undefined, body: {
-    kind: 'month', amount: 6000, name: 'Fitness', is_priority: true, category: 'Healthcare', subcategory: 'Fitness', tag: null,
+    kind: 'month', amount: 6000, name: 'Fitness', is_priority: true, from_savings: false, category: 'Healthcare', subcategory: 'Fitness', tag: null,
   } });
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 });
@@ -333,4 +333,39 @@ it('keeps the phone page as it was', () => {
   expect(screen.queryByTestId('pace')).not.toBeInTheDocument();
   expect(screen.queryByRole('table')).not.toBeInTheDocument();
   expect(screen.queryByText(/budget\.(history|pace)/)).not.toBeInTheDocument();
+});
+
+it('moves a limit paid from savings out of the month, and keeps it in the plan', async () => {
+  data.lines = [
+    { id: 'loan', kind: 'month', name: 'Loan', amount: 20_000, spent: 20_000, category: 'group:loan', subcategory: null, tag: null, is_priority: false, from_savings: false, history: [] },
+  ];
+  const { rerender } = render(<BudgetPage />);
+  expect(screen.getByText(/^−NT\$20,000$/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: /Loan/ }));
+  fireEvent.click(screen.getByRole('checkbox', { name: /paidFromSavings/ }));
+  await submit();
+  expect(save).toHaveBeenCalledWith({ id: 'loan', body: expect.objectContaining({ kind: 'month', from_savings: true }) });
+  data.lines[0].from_savings = true;
+  rerender(<BudgetPage />);
+  expect(screen.queryByText(/^−NT\$20,000$/)).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /Loan/ })).toBeInTheDocument();
+});
+
+it('says when the income set is above what has been coming in', () => {
+  const { unmount } = render(<BudgetPage />);
+  expect(screen.queryByText(/budget.incomeAbove/)).not.toBeInTheDocument(); // 50,000 against 48,000
+  unmount();
+  data.income = 60_000;
+  render(<BudgetPage />);
+  expect(screen.getByText(/budget.incomeAbove/)).toHaveTextContent(/48,000.*12,000/);
+});
+
+it('a new line on other spending does not take after the limit the form was opened on', async () => {
+  data.lines = [{ id: 'rent', kind: 'month', name: 'Rent', amount: 9_000, spent: 0, category: 'Housing', subcategory: null, tag: null, is_priority: true, from_savings: true, history: [] }];
+  render(<BudgetPage />);
+  fireEvent.click(screen.getByRole('button', { name: /form\.groups\.housing/ }));
+  expect(screen.getByRole('checkbox', { name: /paidFromSavings/ })).toBeChecked();
+  fireEvent.change(screen.getByLabelText('budget.form.follows'), { target: { value: 'group:food|' } });
+  expect(screen.getByRole('checkbox', { name: /paidFromSavings/ })).not.toBeChecked();
+  expect(screen.getByRole('checkbox', { name: /budget.priority/ })).not.toBeChecked();
 });
