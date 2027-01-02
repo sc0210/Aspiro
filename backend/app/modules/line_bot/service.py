@@ -85,7 +85,7 @@ from app.modules.users.models import User, UserStatus
 from app.modules.users.security import jwt_manager
 from app.utils.exchange_rate_service import ExchangeRateService, get_exchange_rate_service
 from app.utils.fx_sql import to_twd, twd_rates_for
-from app.utils.datetime_helpers import business_now, business_today
+from app.utils.datetime_helpers import business_day_of, business_now, business_today, to_utc
 
 logger = logging.getLogger(__name__)
 settings = get_settings()
@@ -2228,16 +2228,33 @@ def _flex_history(title: str, rows: list[dict]) -> dict:
 def _flex_dm_balance(month: str, summary: dict, currency: str = "TWD") -> dict:
     income = summary.get("total_income", Decimal("0"))
     expenses = summary.get("total_expenses", Decimal("0"))
-    net = summary.get("net_amount", Decimal("0"))
+    # Saved is counted on the user's own money, as on the dashboard and /review:
+    # income less expenses would call a month that bought stock an overspent one.
+    own_income = summary.get("own_income", income)
+    living = summary.get("living_expenses", expenses)
+    net = own_income - living
     txn_count = summary.get("transaction_count", 0)
 
     net_color = "#06C755" if net >= 0 else "#E53E3E"
     net_sign = "+" if net >= 0 else ""
 
-    # Savings rate bar (income > 0 guard)
-    savings_pct = max(0, min(100, int((float(net) / float(income) * 100) if income > 0 else 0)))
-    bar_filled = max(1, savings_pct)
+    # No income of one's own: a rate of nothing isn't 0%.
+    savings_rate = float(net / own_income * 100) if own_income > 0 else None
+    rate_text = "—" if savings_rate is None else f"{savings_rate:.1f}%"
+    bar_filled = max(1, min(100, int(savings_rate or 0)))
     bar_empty = 100 - bar_filled
+
+    # Say why the savings are not the two figures above them subtracted.
+    own_note = [] if (own_income, living) == (income, expenses) else [{
+        "type": "text",
+        "text": (
+            f"Savings count only your own money: {currency} {own_income:,.0f} earned, "
+            f"{currency} {living:,.0f} of living costs."
+        ),
+        "size": "xxs",
+        "color": "#888888",
+        "wrap": True,
+    }]
 
     return {
         "type": "bubble",
@@ -2296,7 +2313,7 @@ def _flex_dm_balance(month: str, summary: dict, currency: str = "TWD") -> dict:
                     "layout": "vertical",
                     "margin": "xs",
                     "contents": [
-                        {"type": "text", "text": f"Savings rate  {savings_pct}%", "size": "xs", "color": "#888888"},
+                        {"type": "text", "text": f"Savings rate  {rate_text}", "size": "xs", "color": "#888888"},
                         {
                             "type": "box",
                             "layout": "horizontal",
@@ -2309,6 +2326,7 @@ def _flex_dm_balance(month: str, summary: dict, currency: str = "TWD") -> dict:
                         },
                     ],
                 },
+                *own_note,
             ],
         },
         "footer": {
@@ -2475,7 +2493,9 @@ async def handle_history_command(
 
             rows = [
                 {
-                    "date": e.created_at.strftime("%Y-%m-%d"),
+                    # The day it was added in Taipei: read in UTC, anything logged
+                    # before 08:00 was listed under the day before.
+                    "date": str(business_day_of(to_utc(e.created_at))),
                     "description": e.description,
                     "amount": e.amount,
                     "currency": e.currency,

@@ -27,7 +27,7 @@ from app.modules.portfolio.models import (
     PortfolioTransaction,
 )
 from app.modules.transactions.models import Transaction
-from app.utils.datetime_helpers import business_day_of, business_today
+from app.utils.datetime_helpers import business_day_of, business_now, business_today, to_utc
 from .models import AdminUser, AdminAuditLog, SystemSetting
 from .repositories import AdminRepository, AuditLogRepository
 
@@ -56,7 +56,8 @@ class AdminMonitoringService:
         """Get overall system statistics"""
 
         now = datetime.now(timezone.utc)
-        today = now.date()
+        # "Today" starts at midnight in Taipei: the UTC day starts at 08:00 there.
+        today_start = to_utc(business_now().replace(hour=0, minute=0, second=0, microsecond=0))
         week_ago = now - timedelta(days=7)
 
         # 4 user-count queries → 1 query with CASE aggregations
@@ -64,7 +65,7 @@ class AdminMonitoringService:
             select(
                 func.count(User.id).label("total"),
                 func.count(case((User.is_active == True, 1))).label("active"),
-                func.count(case((func.date(User.created_at) == today, 1))).label("today"),
+                func.count(case((User.created_at >= today_start, 1))).label("today"),
                 func.count(case((User.created_at >= week_ago, 1))).label("this_week"),
             )
         )).one()
