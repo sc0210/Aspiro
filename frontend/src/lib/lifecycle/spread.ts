@@ -1,10 +1,10 @@
 /**
  * The spread — what leverage earns minus what it costs.
  *
- * The entire case for borrowing to invest is that the portfolio out-earns the
- * loan. That is an assumption at the start and a measurement afterwards, so
- * this module works from real figures: the actual APR on the loans, and the
- * interest that has actually been paid to date.
+ * The entire case for borrowing to invest is that the investments out-earn the
+ * loan. What has happened so far is measured per loan by the backend
+ * (loans/investment_results.py); this is the years ahead, at an assumed return.
+ * Never the portfolio's own past: one good year would read as for ever.
  *
  * `LifecycleLoan` is a structural type rather than the `DebtAccount` API model,
  * so the calculators stay free of service imports and trivially testable.
@@ -173,67 +173,28 @@ export function totalInterestToDate(loans: LifecycleLoan[], asOf: Date = new Dat
 }
 
 interface SpreadInputs {
-    /** Annualized return the portfolio has actually delivered, in percent. */
-    realizedReturnPct: number | null;
+    /** Annual return assumed for the years ahead, in percent (the page's own preference). */
+    expectedReturnPct: number;
     /** Blended APR on the investment debt, in percent. */
     borrowingCostPct: number;
-    /** Outstanding investment debt the spread is earned on. */
+    /** Outstanding investment debt: all of it is charged interest. */
     debtBalance: number;
+    /** The part of it that is invested, and so earns the return. */
+    investedBalance: number;
 }
 
 export interface SpreadResult {
-    spreadPct: number | null;
-    /** Annual currency value of the spread on the borrowed money. */
-    annualCarry: number | null;
-    isPositive: boolean;
-    /** True when there's no return figure yet — too little history to judge. */
-    unknown: boolean;
+    spreadPct: number;
+    /** The part of the debt that is invested. */
+    investedBalance: number;
+    /** What that earns in a year, less a year's interest on the whole debt. */
+    annualCarry: number;
 }
 
-export function evaluateSpread({ realizedReturnPct, borrowingCostPct, debtBalance }: SpreadInputs): SpreadResult {
-    if (realizedReturnPct === null || !Number.isFinite(realizedReturnPct)) {
-        return { spreadPct: null, annualCarry: null, isPositive: false, unknown: true };
-    }
-    const spreadPct = realizedReturnPct - borrowingCostPct;
+export function evaluateSpread({ expectedReturnPct, borrowingCostPct, debtBalance, investedBalance }: SpreadInputs): SpreadResult {
     return {
-        spreadPct,
-        annualCarry: (debtBalance * spreadPct) / 100,
-        isPositive: spreadPct > 0,
-        unknown: false,
+        spreadPct: expectedReturnPct - borrowingCostPct,
+        investedBalance,
+        annualCarry: (investedBalance * expectedReturnPct - debtBalance * borrowingCostPct) / 100,
     };
-}
-
-interface HoldingReturn {
-    /**
-     * Position value used as the weight, **in one common currency**.
-     *
-     * `PortfolioHolding.totalValue` from the API is in the holding's own
-     * currency, so callers must convert (e.g. `toTWD`) before passing it here —
-     * mixing raw USD and TWD values would silently under-weight the US book by
-     * the exchange rate.
-     */
-    totalValue: number;
-    /** Annualized IRR as a decimal (0.15 = 15%), as the API returns it. */
-    irr?: number;
-}
-
-/**
- * Value-weighted annualized return across holdings, in percent.
- *
- * Uses the per-holding IRR the backend already computes, weighted by position
- * size, so a 10% IRR on a tiny position doesn't outvote a 6% IRR on the bulk of
- * the portfolio. Returns null when no holding has an IRR yet.
- */
-export function portfolioRealizedReturnPct(holdings: HoldingReturn[]): number | null {
-    let weight = 0;
-    let weighted = 0;
-    for (const h of holdings) {
-        if (h.irr === undefined || h.irr === null || !Number.isFinite(h.irr)) continue;
-        const w = Math.max(0, h.totalValue);
-        if (w <= 0) continue;
-        weight += w;
-        weighted += w * h.irr;
-    }
-    if (weight <= 0) return null;
-    return (weighted / weight) * 100;
 }

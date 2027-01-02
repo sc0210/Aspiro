@@ -59,6 +59,13 @@ export const CHANGELOG: ChangelogEntry[] = [
                 },
             },
             {
+                emoji: '⚖️',
+                text: {
+                    zh: '「生命週期投資」會列出每筆貸款買了什麼、漲跌多少、付了多少利息，直接看到借錢投資到目前的實際賺賠（進階）。',
+                    en: 'Lifecycle investing now lists what each loan bought, how it has moved and the interest paid, so you see what borrowing has really made so far (premium).',
+                },
+            },
+            {
                 emoji: '🏠',
                 text: {
                     zh: '「買房規劃」不再把現在的房租疊在房貸上，可負擔的總價會更接近實際（進階）。',

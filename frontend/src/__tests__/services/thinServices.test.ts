@@ -36,6 +36,7 @@ describe('loanService routes', () => {
   it.each([
     ['getLoans', () => loanService.getLoans(), 'get', ['/loans/']],
     ['getSummary', () => loanService.getSummary(), 'get', ['/loans/summary']],
+    ['getInvestmentResults', () => loanService.getInvestmentResults(['a', 'b']), 'get', ['/loans/investment-results?loan_ids=a&loan_ids=b']],
     ['getLoan', () => loanService.getLoan('L1'), 'get', ['/loans/L1']],
     ['createLoan', () => loanService.createLoan({ name: 'x' } as never), 'post', ['/loans/', { name: 'x' }]],
     ['updateLoan', () => loanService.updateLoan('L1', { name: 'y' } as never), 'put', ['/loans/L1', { name: 'y' }]],

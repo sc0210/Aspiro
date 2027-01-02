@@ -149,6 +149,17 @@ class LoanPaymentResponse(BaseModel):
     is_paid_off: bool
 
 
+class LoanInvestmentResult(BaseModel):
+    """What was bought with a loan against what the loan has cost, in TWD (investment_results.py)."""
+    loan_id: UUID
+    symbols: list[str]
+    invested: float
+    gain: float
+    # None when no payment, or not every one, records its interest.
+    interest_paid: Optional[float]
+    fees: float
+
+
 # ── Payment history / editing ─────────────────────────────────────────────────
 
 class LoanPaymentRecord(BaseModel):

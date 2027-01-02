@@ -27,6 +27,7 @@ from app.modules.loans.schemas import (
     DebtAccountUpdate,
     DebtAccountResponse,
     DebtAccountSummary,
+    LoanInvestmentResult,
     LoanPaymentCreate,
     LoanPaymentResponse,
     LoanPaymentRecord,
@@ -529,6 +530,16 @@ class LoanService:
             next_payment_amount=next_amount,
             loans=loans,
         )
+
+    async def investment_results(
+        self, user_id: uuid.UUID, loan_ids: List[uuid.UUID]
+    ) -> List[LoanInvestmentResult]:
+        """What borrowing to invest has made so far, for the user's own loans among `loan_ids`."""
+        # Here: portfolio code is only needed for this one answer.
+        from app.modules.loans.investment_results import investment_results
+
+        mine = [loan for loan in await self._loans.list_by_user(user_id) if loan.id in set(loan_ids)]
+        return await investment_results(self.session, user_id, mine)
 
 
 def get_loan_service(session: AsyncSession) -> LoanService:
