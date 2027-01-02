@@ -37,6 +37,12 @@ describe('dailyAllowance', () => {
             .toMatchObject({ usual: 30000, spent: 10000, left: 20000, perDay: 1000 });
     });
 
+    it('leaves what a goal paid for out of the usual month and of this one', () => {
+        const fromGoal = (month: string, living: number, goalSpent: number) => ({ ...trend(month, living), goalSpent });
+        expect(dailyAllowance([fromGoal('2026-11', 330_000, 300_000), fromGoal('2026-12', 60_000, 50_000)], '2026-12', 20))
+            .toMatchObject({ usual: 30000, spent: 10000, left: 20000, perDay: 1000 });
+    });
+
     it('reads past the usual as nothing left, not a negative day', () => {
         expect(dailyAllowance([trend('2026-11', 10000), trend('2026-12', 12000)], '2026-12', 5)).toMatchObject({ left: -2000, perDay: 0 });
     });

@@ -7,7 +7,8 @@ import { localDateString } from '@/utils/formatters';
  * "Spending" here is living spending (`livingExpenses`): what the dashboard's
  * cash-flow card counts, without transfers or holding trades. Loan payments
  * are in it, so a payment still to come this month is held back from what
- * is left (see `committed`). A loan repaid early is not: it is no usual cost.
+ * is left (see `committed`). A loan repaid early is not, nor what a goal paid
+ * for: neither is a usual cost.
  */
 
 /** "Due soon" for bills and loan payments: within a week, today included. */
@@ -47,9 +48,9 @@ export interface Allowance {
     daysLeft: number;
 }
 
-/** Living spending, without what was paid on loans beyond their monthly payment. */
-export const usualSpending = (t: Pick<MonthlyTrend, 'livingExpenses' | 'loanPrepaid'> | undefined) =>
-    (Number(t?.livingExpenses) || 0) - (Number(t?.loanPrepaid) || 0);
+/** Living spending, without what was paid on loans beyond their monthly payment or from a goal. */
+export const usualSpending = (t: Pick<MonthlyTrend, 'livingExpenses' | 'loanPrepaid' | 'goalSpent'> | undefined) =>
+    (Number(t?.livingExpenses) || 0) - (Number(t?.loanPrepaid) || 0) - (Number(t?.goalSpent) || 0);
 
 /** What is left of a usual month, spread over the days left. Null with no past month to go by. */
 export function dailyAllowance(trends: MonthlyTrend[], monthKey: string, daysLeft: number, committed = 0): Allowance | null {
