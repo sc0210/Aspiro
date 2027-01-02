@@ -1,4 +1,4 @@
-import { canMoveGoalCash, daysUntilTarget, goalHorizonRisk, goalProgressAmount, goalReached } from '@/lib/goals/goalMoney';
+import { canMoveGoalCash, daysUntilTarget, goalHorizonRisk, goalProgressAmount, goalReached, monthlyNeeded } from '@/lib/goals/goalMoney';
 
 const inMonths = (m: number) => new Date(Date.now() + m * 30.44 * 86_400_000).toISOString();
 
@@ -71,5 +71,15 @@ describe('daysUntilTarget', () => {
     } finally {
       jest.useRealTimers();
     }
+  });
+});
+
+describe('monthlyNeeded', () => {
+  it('spreads what is left over the months to the date, or a year without one', () => {
+    const inMonths = (n: number) => new Date(Date.now() + n * 30.44 * 86_400_000);
+    expect(monthlyNeeded({ currentAmount: 0, targetAmount: 120_000, targetDate: inMonths(10) })).toBeCloseTo(12_000, 0);
+    expect(monthlyNeeded({ currentAmount: 0, targetAmount: 120_000 })).toBe(10_000);
+    expect(monthlyNeeded({ currentAmount: 130_000, targetAmount: 120_000 })).toBe(0);
+    expect(monthlyNeeded({ currentAmount: 0, targetAmount: 120_000, targetDate: inMonths(-2) })).toBe(120_000);
   });
 });

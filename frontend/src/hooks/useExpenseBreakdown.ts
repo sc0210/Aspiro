@@ -14,7 +14,9 @@ import { EXPENSE_GROUPS, getExpenseGroupKey, isEarnedIncome, isPassThrough, isWa
  * Builds a realistic monthly expense model from the user's real transactions,
  * grouped into the same four buckets shown on the Transactions page
  * (Food / Transport / Housing / Other), plus a Debt-interest row modelled from the
- * loans whose repayments are not already recorded as transactions. Amounts are TWD-converted and averaged over the number of
+ * active loans. For net worth a repayment costs only its interest (the principal takes
+ * as much off the debt), so recorded repayments stay out of the buckets when the loans
+ * can be read. Amounts are TWD-converted and averaged over the number of
  * months that actually contain spending (up to a 3-month window) so the figures
  * match what the user sees elsewhere.
  */
@@ -41,6 +43,8 @@ interface ExpenseBreakdown {
     /** Average monthly income over the same window (TWD), independent of the
      *  dashboard's selected period. 0 when there are no income transactions. */
     avgMonthlyIncome: number;
+    /** What today's loan payments take off the debt a month: net worth gained, not cash. */
+    monthlyPrincipal: number;
     /** Number of months the window spans, used as the averaging divisor. */
     monthsAveraged: number;
     hasData: boolean;
@@ -57,6 +61,15 @@ interface TxLite {
     transferGroupId?: string | null;
     loanId?: string | null;
     passThrough?: boolean;
+}
+
+interface LoanLite {
+    id?: string;
+    current_balance?: number;
+    interest_rate?: number;
+    minimum_payment?: number | string | null;
+    currency?: string;
+    status?: string;
 }
 
 export function useExpenseBreakdown(): ExpenseBreakdown {
@@ -95,9 +108,8 @@ export function useExpenseBreakdown(): ExpenseBreakdown {
         // (e.g. on the 1st of the month) doesn't drag income and the averages down. The
         // divisor is the span of complete months that actually contain data.
         const totals: Record<ExpenseGroupKey, number> = { food: 0, transport: 0, housing: 0, other: 0 };
-        // Loans whose repayments are already among the expense rows above, so the
-        // modelled interest below does not charge for them a second time.
-        const loansPaidFromTransactions = new Set<string>();
+        // Repayments among the expense rows, placed once it is known whether they count.
+        const repayments: { key: ExpenseGroupKey; monthIdx: number; twd: number; linked: boolean }[] = [];
         let incomeTotal = 0;
         const now = new Date();
         const currentMonthIdx = now.getFullYear() * 12 + now.getMonth();
@@ -136,9 +148,26 @@ export function useExpenseBreakdown(): ExpenseBreakdown {
             if (t?.type !== 'expense') continue;
             const key = getExpenseGroupKey(t.category);
             if (!key) continue; // investment purchases are saving, not spending
+            if (t.loanId || t.category === 'Loan Payment') {
+                repayments.push({ key, monthIdx, twd, linked: !!t.loanId });
+                continue;
+            }
             totals[key] += twd;
             widenSpan(monthIdx);
-            if (t.loanId) loansPaidFromTransactions.add(t.loanId);
+        }
+
+        // Active loans only: paused or paid-off ones cost nothing now.
+        const loans = ((isDemo ? demoLoans : (loansResp?.data ?? [])) as LoanLite[])
+            .filter((l) => l.status === 'active' && Number(l.current_balance) > 0);
+        // A repayment gives way to its loan's interest (the rule of debtServiceToSwap):
+        // linked ones always, unlinked ones only when nothing is linked. All of them stay
+        // when the loans cannot be read (a free account).
+        const canReadLoans = isDemo || !!loansResp?.data;
+        const anyLinked = repayments.some((r) => r.linked);
+        for (const r of repayments) {
+            if (canReadLoans && (r.linked || (loans.length > 0 && !anyLinked))) continue;
+            totals[r.key] += r.twd;
+            widenSpan(r.monthIdx);
         }
 
         // Divisor: number of complete months spanned by the data (capped to the window).
@@ -149,7 +178,7 @@ export function useExpenseBreakdown(): ExpenseBreakdown {
         const avgMonthlyIncome = Math.round(incomeTotal / monthsAveraged);
 
         const categories: ExpenseCategory[] = EXPENSE_GROUPS
-            .filter(g => totals[g.key] > 0)
+            .filter(g => Math.round(totals[g.key] / monthsAveraged) > 0)
             .map(g => ({
                 key: g.key,
                 name: g.label,
@@ -159,26 +188,11 @@ export function useExpenseBreakdown(): ExpenseBreakdown {
             }))
             .sort((a, b) => b.monthlyAvg - a.monthlyAvg);
 
-        // Monthly interest cost across ACTIVE loans only (paused/paid-off loans are
-        // not a current cash outflow) — and only for loans the user does NOT already
-        // record repayments for.
-        //
-        // A recorded repayment is a real expense row and lands in a bucket above,
-        // interest and all. Modelling this loan's interest on top charged the user
-        // twice for the same money: ~16k/mo of the author's own 信貸 interest was in
-        // the "other" bucket AND in this row. Rows link to their loan via `loanId`
-        // (the Link-to-Loan selector on the transaction form).
-        const loans = (isDemo ? demoLoans : (loansResp?.data ?? [])) as Array<{ id?: string; current_balance?: number; interest_rate?: number; currency?: string; status?: string }>;
-        const monthlyDebtInterest = Math.round(
-            loans.reduce((sum, l) => {
-                if (l.status !== 'active') return sum;
-                if (l.id && loansPaidFromTransactions.has(l.id)) return sum;
-                const bal = Number(l.current_balance) || 0;
-                const apr = Number(l.interest_rate) || 0;
-                if (bal <= 0 || apr <= 0) return sum;
-                return sum + toTWD((bal * (apr / 100)) / 12, l.currency || 'TWD');
-            }, 0),
-        );
+        const interestOf = (l: LoanLite) => (Number(l.current_balance) * ((Number(l.interest_rate) || 0) / 100)) / 12;
+        const sumLoans = (of: (l: LoanLite) => number) =>
+            Math.round(loans.reduce((sum, l) => sum + toTWD(Math.max(0, of(l)), l.currency || 'TWD'), 0));
+        const monthlyDebtInterest = sumLoans(interestOf);
+        const monthlyPrincipal = sumLoans((l) => (Number(l.minimum_payment) || 0) - interestOf(l));
         if (monthlyDebtInterest > 0) {
             categories.push({ key: 'debtInterest', name: 'Debt interest', icon: '🏦', monthlyAvg: monthlyDebtInterest, isRoutine: true });
         }
@@ -189,6 +203,7 @@ export function useExpenseBreakdown(): ExpenseBreakdown {
             categories,
             totalMonthlyExpense,
             avgMonthlyIncome,
+            monthlyPrincipal,
             monthsAveraged,
             hasData: categories.length > 0,
             isLoading: loadingTx || loadingLoans,

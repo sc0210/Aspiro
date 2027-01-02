@@ -10,7 +10,7 @@ slows writes, and de-dupes to at most one alert per user per month.
 """
 
 import logging
-from datetime import date, timedelta
+from datetime import date
 from decimal import Decimal
 from typing import Optional
 
@@ -50,7 +50,6 @@ async def generate_spending_alerts(
     month_start = today.replace(day=1)
     month_key = today.strftime("%Y-%m")
     prev3_start = month_start - relativedelta(months=3)
-    prev3_end = month_start - timedelta(days=1)
 
     # Candidate users: anyone with expense activity in the trailing window.
     user_rows = await session.execute(
@@ -80,23 +79,11 @@ async def generate_spending_alerts(
         if any((n.data or {}).get("month") == month_key for n in existing):
             continue
 
-        # Average only the months the user was recording. The one their spending
-        # starts in is partial, so it is left out, as on /budget. Dividing a newer
-        # ledger by three set the average too low and alerted on an ordinary month.
-        first = await repo.first_living_expense_day(uid)
-        if first is None:
-            continue
-        window_start = max(prev3_start, first.replace(day=1) + relativedelta(months=1))
-        months = (month_start.year - window_start.year) * 12 + month_start.month - window_start.month
-        if months < 1:
-            continue
-
         # Spending, not every outflow: a stock purchase, a move to Emergency or
         # a deposit (pass-through) is not "spending above your usual".
         mtd = (await repo.get_summary(str(uid), month_start, today))["living_expenses"]
-        prev = (await repo.get_summary(str(uid), window_start, prev3_end))["living_expenses"]
-        avg = prev / months
-        if avg <= 0:
+        avg = await repo.usual_living_costs(uid, today)
+        if not avg or avg <= 0:
             continue
 
         if mtd > avg * threshold:

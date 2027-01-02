@@ -45,6 +45,13 @@ export const CHANGELOG: ChangelogEntry[] = [
                 },
             },
             {
+                emoji: '🧮',
+                text: {
+                    zh: '估算更接近實際：緊急儲備用最近三個完整月份的支出計算，成長預測改用 7% 報酬並顯示真正的負債，目標時間和「理財目標」頁一致，「理財旅程」改用你平常每月的投入推估。',
+                    en: 'Estimates closer to reality: the emergency runway uses your last three full months, the growth forecast assumes 7% and shows what you owe, goal dates match the Goals page, and the portfolio journey uses what you usually invest a month.',
+                },
+            },
+            {
                 emoji: '📈',
                 text: {
                     zh: '「資產走勢」和 SPY、0050 比較時，新投入的錢不再算成報酬；年初和過去的區間也都能比較。',

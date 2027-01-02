@@ -5,7 +5,7 @@
  * the PMT for the monthly amount required.
  */
 import { renderHook } from '@testing-library/react';
-import { useRetirementProjection, FINANCIAL_STAGES } from '@/hooks/useRetirementProjection';
+import { typicalMonthlyInvestment, useRetirementProjection, FINANCIAL_STAGES } from '@/hooks/useRetirementProjection';
 import { useGoals } from '@/hooks/useGoals';
 
 jest.mock('@/hooks/useGoals', () => ({
@@ -97,15 +97,34 @@ describe('stages', () => {
 });
 
 describe('years to target', () => {
-  it('estimates savings as cost spread over at least 12 months', () => {
-    expect(project({ totalValue: 0, totalCost: 1_200_000, holdings: [1, 2] }).estimatedMonthlySavings).toBe(100_000);
-    // 10 holdings → 20 months
-    expect(project({ totalValue: 0, totalCost: 1_200_000, holdings: Array(10).fill(0) }).estimatedMonthlySavings).toBe(60_000);
+  const lot = (purchaseDate: string, totalCost: number, over = {}) => ({ purchaseDate, totalCost, currency: 'TWD', ...over });
+
+  it('takes the typical month of the last year, so a lump sum or many small lots do not set the pace', () => {
+    const now = new Date(2027, 0, 2);
+    const monthly = Array.from({ length: 12 }, (_, i) => lot(`2026-${String(i + 1).padStart(2, '0')}-05`, 10_000));
+    expect(typicalMonthlyInvestment(monthly, now)).toBe(10_000);
+    expect(typicalMonthlyInvestment([...monthly, lot('2026-08-10', 2_000_000), lot('2027-01-01', 900_000)], now)).toBe(10_000);
+    // The same money in twice the lots is the same pace.
+    expect(typicalMonthlyInvestment(monthly.flatMap((l) => [{ ...l, totalCost: 5_000 }, { ...l, totalCost: 5_000 }]), now)).toBe(10_000);
+  });
+
+  it('counts months without a buy, and only from the first one', () => {
+    const now = new Date(2027, 0, 2);
+    expect(typicalMonthlyInvestment([lot('2026-08-10', 2_000_000), lot('2026-02-10', 50_000)], now)).toBe(0);
+    expect(typicalMonthlyInvestment([lot('2026-11-10', 30_000), lot('2026-12-10', 50_000)], now)).toBe(40_000);
+    expect(typicalMonthlyInvestment([lot('2026-12-10', 50_000, { walletType: 'emergency' }), { totalCost: 5 }], now)).toBe(0);
+  });
+
+  it('labels the monthly amount with the goal\'s own year, not the estimated one', () => {
+    const r = project({ totalValue: 1_000_000 }, [goal({ title: 'Retire', targetAmount: 10_000_000, targetDate: `${new Date().getFullYear() + 9}-06-15` })]);
+    expect(r.requiredByYear).toBe(new Date().getFullYear() + 9);
+    expect(r.targetYear).not.toBe(r.requiredByYear);
   });
 
   it('finds the first year the annuity reaches the target at 7%', () => {
+    const last = new Date(new Date().getFullYear(), new Date().getMonth() - 1, 5, 12).toISOString().slice(0, 10);
     const r = project(
-      { totalValue: 1_000_000, totalCost: 1_200_000, holdings: [] },
+      { totalValue: 1_000_000, holdings: [lot(last, 100_000)] },
       [goal({ title: 'Retire', targetAmount: 10_000_000 })],
     );
 
@@ -116,6 +135,12 @@ describe('years to target', () => {
 
     expect(r.yearsToTarget).toBe(Math.ceil(n / 12));
     expect(r.targetYear).toBe(new Date().getFullYear() + r.yearsToTarget!);
+  });
+
+  it('gives no year for a target fifty years do not reach', () => {
+    const last = new Date(new Date().getFullYear(), new Date().getMonth() - 1, 5, 12).toISOString().slice(0, 10);
+    const r = project({ totalValue: 100_000, holdings: [lot(last, 3_000)] }, [goal({ title: 'Retire', targetAmount: 30_000_000 })]);
+    expect(r.yearsToTarget).toBeNull();
   });
 
   it('uses growth alone when there are no contributions', () => {

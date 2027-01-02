@@ -155,5 +155,8 @@ export function useHousingModel(derived: SimulatorDerived) {
         if (cashFlowFailed) cashFlow.refetch();
     };
 
-    return { seed, affordability, houseContext, cashFlowBasisMonths, showSpinner, loadFailed, retry, startingPrice, startingDerived };
+    // Until there is a 12-month basis the spending still holds the repayments.
+    const afterLoans = cashFlow.hasData && seed.debtBalance > 0;
+
+    return { seed, afterLoans, affordability, houseContext, cashFlowBasisMonths, showSpinner, loadFailed, retry, startingPrice, startingDerived };
 }

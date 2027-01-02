@@ -62,6 +62,8 @@ export function RetirementProgressTracker({
         hasRetirementGoal,
         monthlyPassiveIncome,
         monthlyRequired,
+        requiredByYear,
+        monthlyInvested,
         isLoading,
     } = projection;
 
@@ -228,7 +230,7 @@ export function RetirementProgressTracker({
                                 ? t('portfolio:retirement.setTargetDate')
                                 : monthlyRequired === 0
                                     ? t('portfolio:retirement.growthCoversGap')
-                                    : t('portfolio:retirement.byYear', { year: targetYear ?? '—' })
+                                    : t('portfolio:retirement.byYear', { year: requiredByYear ?? '—' })
                             }
                         </p>
                     </div>
@@ -292,6 +294,13 @@ export function RetirementProgressTracker({
                         }
                     </button>
                 </div>
+                {yearsToTarget !== null && yearsToTarget > 0 && (
+                    <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
+                        {monthlyInvested > 0
+                            ? t('portfolio:retirement.paceBasis', { amount: isValueVisible ? fmt(monthlyInvested, 'TWD') : masked })
+                            : t('portfolio:retirement.paceGrowthOnly')}
+                    </p>
+                )}
 
                 {/* ── Expanded details ─────────────────────────────────────── */}
                 {isExpanded && (

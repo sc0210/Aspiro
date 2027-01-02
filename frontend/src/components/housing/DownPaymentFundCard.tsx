@@ -41,9 +41,11 @@ interface Props {
     terms: Pick<LoanTerms, 'downPaymentPct' | 'buyingCostPct'>;
     /** Income − spending a month, from the page's trailing averages. */
     monthlySaving: number;
+    /** That saving assumes the loans are cleared, and they are not yet. */
+    afterLoans?: boolean;
 }
 
-export function DownPaymentFundCard({ housePrice, terms, monthlySaving }: Props) {
+export function DownPaymentFundCard({ housePrice, terms, monthlySaving, afterLoans = false }: Props) {
     const { t } = useTranslation('common');
     const { isValueVisible } = usePrivacy();
     const wan = useWanAmount();
@@ -147,6 +149,7 @@ export function DownPaymentFundCard({ housePrice, terms, monthlySaving }: Props)
             )}
             <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
                 {t('housing.fund.note', "Counts cash reserved for your house fund goal and the holdings it bought, at market value; today's price.")}
+                {afterLoans && <> {t('housing.fund.afterLoans')}</>}
             </p>
         </Card>
     );

@@ -638,6 +638,8 @@
     "setTargetDate": "Set target date",
     "growthCoversGap": "Growth covers gap",
     "byYear": "by {{year}}",
+    "paceBasis": "Based on the {{amount}} a typical month of the last year put in, at 7% a year.",
+    "paceGrowthOnly": "7% growth a year alone, without further purchases.",
     "timeLeft": "Time Left",
     "years_one": "yr",
     "years_other": "yrs",

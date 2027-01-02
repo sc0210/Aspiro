@@ -22,6 +22,7 @@ interface Loan {
     current_balance: number;
     interest_rate: number;
     currency?: string;
+    minimum_payment?: number;
 }
 
 const setLoans = (loans: Loan[]) => {
@@ -145,33 +146,53 @@ describe('useExpenseBreakdown — debt interest', () => {
         expect(result.current.totalMonthlyExpense).toBe(6_000 + modelledInterest);
     });
 
-    it('does not also model interest the recorded repayments already contain', () => {
-        // A repayment is a real expense row, interest and all — charging the modelled
-        // interest on top billed the same money twice.
+    it('counts a recorded repayment as its interest only: the principal comes off the debt', () => {
         setLoans([loan]);
         setTx([
             row({ category: 'Dining', amount: 6_000 }),
             row({ category: 'Loan Payment', amount: 25_000, loanId: 'loan-1' }),
+            row({ category: 'Housing', amount: 9_000, loanId: 'loan-1' }),
         ]);
 
         const { result } = renderHook(() => useExpenseBreakdown());
-        expect(bucket(result.current, 'debtInterest')).toBe(0);
-        expect(bucket(result.current, 'other')).toBe(25_000);
-        expect(result.current.totalMonthlyExpense).toBe(31_000);
+        expect(bucket(result.current, 'debtInterest')).toBe(modelledInterest);
+        expect(bucket(result.current, 'other')).toBe(0);
+        expect(result.current.totalMonthlyExpense).toBe(6_000 + modelledInterest);
     });
 
-    it('still models the loans that are not being recorded', () => {
+    it('models every active loan, and swaps unlinked repayments only when none is linked', () => {
         const other: Loan = { ...loan, id: 'loan-2', current_balance: 1_200_000, interest_rate: 6 };
         setLoans([loan, other]);
-        setTx([row({ category: 'Loan Payment', amount: 25_000, loanId: 'loan-1' })]);
+        setTx([row({ category: 'Loan Payment', amount: 25_000 })]);
+        const unlinked = renderHook(() => useExpenseBreakdown()).result.current;
+        expect(bucket(unlinked, 'debtInterest')).toBe(modelledInterest + 6_000);
+        expect(bucket(unlinked, 'other')).toBe(0);
 
-        // Only loan-2 is modelled: 1,200,000 × 6% ÷ 12.
-        expect(bucket(renderHook(() => useExpenseBreakdown()).result.current, 'debtInterest')).toBe(6_000);
+        setTx([row({ category: 'Loan Payment', amount: 25_000, loanId: 'loan-1' }), row({ category: 'Loan Payment', amount: 7_000 })]);
+        expect(bucket(renderHook(() => useExpenseBreakdown()).result.current, 'other')).toBe(7_000);
     });
 
     it('ignores a loan that is no longer active', () => {
         setLoans([{ ...loan, status: 'paid_off' }]);
         setTx([row({ category: 'Dining', amount: 6_000 })]);
         expect(bucket(renderHook(() => useExpenseBreakdown()).result.current, 'debtInterest')).toBe(0);
+    });
+    it('keeps the repayments when the loans cannot be read', () => {
+        const { useQuery } = jest.requireMock('@tanstack/react-query');
+        useQuery.mockReturnValue({ data: undefined, isLoading: false });
+        setTx([row({ category: 'Loan Payment', amount: 25_000, loanId: 'loan-1' })]);
+        expect(bucket(renderHook(() => useExpenseBreakdown()).result.current, 'other')).toBe(25_000);
+    });
+    it('leaves a month that only holds a repayment out of the averages, and reports today\'s principal', () => {
+        setLoans([{ ...loan, minimum_payment: modelledInterest + 20_000 }]);
+        setTx([
+            row({ transaction_date: monthsAgo(3), category: 'Loan Payment', amount: 25_000, loanId: 'loan-1' }),
+            row({ category: 'Dining', amount: 6_000 }),
+            row({ type: 'income', category: 'Salary', amount: 60_000 }),
+        ]);
+        const { result } = renderHook(() => useExpenseBreakdown());
+        expect(result.current.avgMonthlyIncome).toBe(60_000);
+        expect(bucket(result.current, 'food')).toBe(6_000);
+        expect(result.current.monthlyPrincipal).toBe(20_000);
     });
 });

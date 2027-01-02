@@ -634,6 +634,8 @@
     "setTargetDate": "設定目標日期",
     "growthCoversGap": "複利已能補上缺口",
     "byYear": "於 {{year}} 年前",
+    "paceBasis": "以近一年每月投入的中位數 {{amount}}、年報酬 7% 推估。",
+    "paceGrowthOnly": "只以年報酬 7% 推估，沒有算進之後的投入。",
     "timeLeft": "剩餘時間",
     "years_other": "年",
     "estimatedYear": "預估 {{year}} 年",

@@ -13,7 +13,7 @@ import { LifeCashSummary } from '@/components/goals/LifeCashSummary';
 import { GoalPlanCard } from '@/components/goals/GoalPlanCard';
 import { PurchaseCheckCard } from '@/components/goals/PurchaseCheckCard';
 import { createLinkDefaults } from '@/lib/goals/createLink';
-import { goalProgressAmount } from '@/lib/goals/goalMoney';
+import { monthlyNeeded } from '@/lib/goals/goalMoney';
 import { AssetGoalCard } from '@/components/goals/AssetGoalCard';
 import dynamic from 'next/dynamic';
 
@@ -223,15 +223,6 @@ function DesktopGoalsPage() {
         [allActiveGoals, planVerdict, preferences.goalAlertDays]);
 
     const atRiskGoalIds = useMemo(() => new Set(atRiskGoals.map((g) => g.id)), [atRiskGoals]);
-
-    const getMonthlyNeeded = useCallback((goal: Goal): number => {
-        const remaining = Math.max(0, Number(goal.targetAmount) - goalProgressAmount(goal));
-        if (!goal.targetDate) return remaining / 12;
-        const monthsLeft = Math.max(1, Math.ceil(
-            (new Date(goal.targetDate).getTime() - Date.now()) / (30 * 24 * 60 * 60 * 1000)
-        ));
-        return remaining / monthsLeft;
-    }, []);
 
     if (authLoading && !isDemoMode) {
         return (
@@ -523,7 +514,7 @@ function DesktopGoalsPage() {
                                     category={goal.category}
                                     priority={goal.priority}
                                     isAtRisk={atRiskGoalIds.has(goal.id)}
-                                    monthlyNeeded={getMonthlyNeeded(goal)}
+                                    monthlyNeeded={monthlyNeeded(goal)}
                                     reservedAmount={goal.reservedAmount}
                                     spentAmount={goal.spentAmount}
                                     parkedAmount={goal.parkedAmount}
@@ -610,7 +601,7 @@ function DesktopGoalsPage() {
                                     category={goal.category}
                                     priority={goal.priority}
                                     isAtRisk={atRiskGoalIds.has(goal.id)}
-                                    monthlyNeeded={getMonthlyNeeded(goal)}
+                                    monthlyNeeded={monthlyNeeded(goal)}
                                     onEdit={() => handleEdit(goal)}
                                     onDelete={() => handleDelete(goal.id)}
                                 />
