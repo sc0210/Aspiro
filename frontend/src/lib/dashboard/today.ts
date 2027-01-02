@@ -7,7 +7,7 @@ import { localDateString } from '@/utils/formatters';
  * "Spending" here is living spending (`livingExpenses`): what the dashboard's
  * cash-flow card counts, without transfers or holding trades. Loan payments
  * are in it, so a payment still to come this month is held back from what
- * is left (see `committed`).
+ * is left (see `committed`). A loan repaid early is not: it is no usual cost.
  */
 
 /** "Due soon" for bills and loan payments: within a week, today included. */
@@ -47,14 +47,17 @@ export interface Allowance {
     daysLeft: number;
 }
 
+/** Living spending, without what was paid on loans beyond their monthly payment. */
+export const usualSpending = (t: Pick<MonthlyTrend, 'livingExpenses' | 'loanPrepaid'> | undefined) =>
+    (Number(t?.livingExpenses) || 0) - (Number(t?.loanPrepaid) || 0);
+
 /** What is left of a usual month, spread over the days left. Null with no past month to go by. */
 export function dailyAllowance(trends: MonthlyTrend[], monthKey: string, daysLeft: number, committed = 0): Allowance | null {
-    const living = (t: MonthlyTrend) => Number(t.livingExpenses) || 0;
-    const past = trends.filter((t) => t.month < monthKey && living(t) > 0);
+    const past = trends.filter((t) => t.month < monthKey && usualSpending(t) > 0);
     if (!past.length) return null;
-    const usual = past.reduce((sum, t) => sum + living(t), 0) / past.length;
+    const usual = past.reduce((sum, t) => sum + usualSpending(t), 0) / past.length;
     const current = trends.find((t) => t.month === monthKey);
-    const spent = current ? living(current) : 0;
+    const spent = usualSpending(current);
     const left = usual - spent - committed;
     return { usual, spent, committed, left, perDay: left > 0 ? left / Math.max(1, daysLeft) : 0, daysLeft };
 }

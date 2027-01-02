@@ -24,6 +24,8 @@ export interface MonthlyTrend {
     livingExpenses?: number;
     /** The part of livingExpenses that came off loans: cash out, but saved. */
     loanPrincipal?: number;
+    /** The part of livingExpenses paid on loans beyond their monthly payment: no usual cost. */
+    loanPrepaid?: number;
     /** The part of livingExpenses paid from goal money, saved in earlier months. */
     goalSpent?: number;
 }
@@ -58,6 +60,8 @@ export interface SpendingReport {
     livingExpenses?: number;
     /** The part of livingExpenses that came off loans: cash out, but saved. */
     loanPrincipal?: number;
+    /** The part of livingExpenses paid on loans beyond their monthly payment: no usual cost. */
+    loanPrepaid?: number;
     /** Transfer rows the totals leave out. */
     transferCount?: number;
     topMerchants: {  // Changed from topExpenseCategories to match backend
