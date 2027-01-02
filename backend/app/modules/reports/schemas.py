@@ -165,6 +165,8 @@ class SpendingReport(BaseModel):
     loan_principal: float = 0.0
     # The part of living_expenses paid on loans beyond their monthly payment: no usual cost.
     loan_prepaid: float = 0.0
+    # The part of living_expenses paid from goal money: no usual cost either.
+    goal_spent: float = 0.0
     # Transfer rows the totals leave out: a month of only these is not an empty one.
     transfer_count: int = 0
 

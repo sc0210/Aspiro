@@ -928,6 +928,7 @@ class TransactionRepository:
         on a loan share one monthly payment, so a lump sum after the regular one is all
         early. Measured against today's monthly payment, the one still to be paid.
         Not for a credit card, whose minimum says nothing of what it usually costs.
+        Nor for a payment made from a goal: `goal_paid()` leaves that out whole.
 
         shortcut: two instalments paid in one month read as one early, and a payment in
         another currency than the loan's as none; compare with a schedule if that matters.
@@ -952,9 +953,20 @@ class TransactionRepository:
         usual = case((monthly > paid_before, monthly - paid_before), else_=0)
         return case(
             (and_(TransactionRepository.living_expense(), Transaction.loan_id.isnot(None),
-                  monthly.isnot(None), Transaction.amount > usual),
+                  Transaction.goal_id.is_(None), monthly.isnot(None), Transaction.amount > usual),
              Transaction.amount - usual),
             else_=0)
+
+    @staticmethod
+    def goal_paid():
+        """True for a living expense paid from a goal's money (`goal_spent` in SQL).
+
+        Spending, but no month's usual cost: it was saved for in earlier months, and the
+        cash a goal holds is already outside what Cash lasts counts. Counted as usual, a
+        wedding paid from its goal would shorten Cash lasts and raise the usual month for
+        the three months after, as a loan repaid early did (`prepaid_part()`).
+        """
+        return and_(TransactionRepository.living_expense(), Transaction.goal_id.isnot(None))
 
     @staticmethod
     def investment_purchase():
@@ -1093,7 +1105,7 @@ class TransactionRepository:
             .where(*self.counted_conditions(user_id), self.living_expense()))
 
     async def usual_living_costs(self, user_id, today: date) -> Optional[Decimal]:
-        """A month's living costs, averaged over the last three finished months, loans repaid early aside.
+        """A month's living costs, averaged over the last three finished months, loans repaid early and goal spending aside.
 
         Only the months the user was recording: the one their spending starts in is
         partial, so it is left out, as on /budget. None before one has finished.
@@ -1107,7 +1119,7 @@ class TransactionRepository:
         if months < 1:
             return None
         summary = await self.get_summary(str(user_id), start, this_month - timedelta(days=1))
-        return Decimal(str(summary["living_expenses"] - summary["loan_prepaid"])) / months
+        return Decimal(str(summary["living_expenses"] - summary["loan_prepaid"] - summary["goal_spent"])) / months
 
     async def signed_amount_twd(self, conditions, rates: Optional[Dict[str, Decimal]] = None):
         """Each row's cash effect in TWD: income adds, every other type subtracts.
@@ -1234,6 +1246,9 @@ class TransactionRepository:
             func.coalesce(
                 func.sum(in_twd(TransactionRepository.prepaid_part(), Transaction.currency, rates)), 0
             ).label("loan_prepaid"),
+            func.coalesce(
+                func.sum(case((TransactionRepository.goal_paid(), amount_twd), else_=0)), 0
+            ).label("goal_spent"),
             # The income the savings rate is measured against (see own_income).
             func.coalesce(
                 func.sum(case((TransactionRepository.own_income(), amount_twd), else_=0)),
@@ -1254,6 +1269,7 @@ class TransactionRepository:
             "living_expenses": row.living_expenses or Decimal("0"),
             "loan_principal": row.loan_principal or Decimal("0"),
             "loan_prepaid": row.loan_prepaid or Decimal("0"),
+            "goal_spent": row.goal_spent or Decimal("0"),
             "own_income": row.own_income or Decimal("0"),
             "net_amount": total_income - total_expenses,
             "transaction_count": row.transaction_count or 0,

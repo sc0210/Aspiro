@@ -62,6 +62,8 @@ export interface SpendingReport {
     loanPrincipal?: number;
     /** The part of livingExpenses paid on loans beyond their monthly payment: no usual cost. */
     loanPrepaid?: number;
+    /** The part of livingExpenses paid from goal money, saved in earlier months. */
+    goalSpent?: number;
     /** Transfer rows the totals leave out. */
     transferCount?: number;
     topMerchants: {  // Changed from topExpenseCategories to match backend

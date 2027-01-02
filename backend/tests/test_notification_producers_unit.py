@@ -140,11 +140,11 @@ async def test_paid_this_cycle_matches_the_dashboard_rule(due_day, due, last, pa
 
 
 class TestSpendingAlerts:
-    async def _spend(self, session, user, category, when, amount):
+    async def _spend(self, session, user, category, when, amount, goal_id=None):
         session.add(Transaction(
             id=uuid4(), user_id=user.id, amount=Decimal(amount), type=TransactionType.EXPENSE,
             wallet_type=TransactionWalletType.LIFE, category_id=category.id,
-            transaction_date=when, description="x"))
+            transaction_date=when, description="x", goal_id=goal_id))
 
     async def _history(self, session, user, category, per_month="3000"):
         for m in (7, 8, 9):
@@ -158,6 +158,22 @@ class TestSpendingAlerts:
         (n,) = await notes(async_session)
         assert n.data["month"] == "2026-10" and n.data["pct_over"] == 50
         assert n.related_entity_type == "spending_alert"
+
+    async def test_what_a_goal_saved_for_is_no_alert(self, async_session, test_user, test_category):
+        """Paid from a goal, it was saved for: neither this month's spending nor a later month's usual."""
+        goal = uuid4()
+        await self._history(async_session, test_user, test_category)
+        await self._spend(async_session, test_user, test_category, date(2026, 9, 20), "30000", goal)
+        await self._spend(async_session, test_user, test_category, date(2026, 10, 5), "2000")
+        await self._spend(async_session, test_user, test_category, date(2026, 10, 6), "50000", goal)
+        await async_session.commit()
+        assert await generate_spending_alerts(async_session, reference_date=TODAY) == 0
+
+        await self._spend(async_session, test_user, test_category, date(2026, 10, 7), "2500")
+        await async_session.commit()
+        assert await generate_spending_alerts(async_session, reference_date=TODAY) == 1
+        (n,) = await notes(async_session)
+        assert n.data["avg"] == "3000" and n.data["spent"] == "4500.00"
 
     async def test_no_alert_when_under_average(self, async_session, test_user, test_category):
         await self._history(async_session, test_user, test_category)

@@ -213,6 +213,7 @@ class ReportsService:
         living_expenses = round(float(own["living_expenses"]), 2)
         loan_principal = round(float(own["loan_principal"]), 2)
         loan_prepaid = round(float(own["loan_prepaid"]), 2)
+        goal_spent = round(float(own["goal_spent"]), 2)
 
         # Monthly trends — standalone-only (extra grouped query)
         monthly_trends = (
@@ -252,6 +253,7 @@ class ReportsService:
             living_expenses=living_expenses,
             loan_principal=loan_principal,
             loan_prepaid=loan_prepaid,
+            goal_spent=goal_spent,
             transfer_count=len(rows) - len(transactions),
         )
 
@@ -467,10 +469,7 @@ class ReportsService:
                     in_twd(TransactionRepository.prepaid_part(), Transaction.currency, rates)
                 ).label("loan_prepaid"),
                 func.sum(
-                    case(
-                        (and_(TransactionRepository.living_expense(), Transaction.goal_id.isnot(None)), amount_twd),
-                        else_=0,
-                    )
+                    case((TransactionRepository.goal_paid(), amount_twd), else_=0)
                 ).label("goal_spent"),
             )
             .where(
