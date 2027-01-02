@@ -427,6 +427,30 @@ class TestPersonalMonth:
         card = json.dumps(send.await_args.args[1][1]["contents"], ensure_ascii=False)
         assert f"TWD {total}" in card and f"TWD {total}" in sent[0][1]  # /balance agrees
 
+    async def test_dm_summary_gives_pass_through_its_own_slice(self, async_session, alice, ledger, sent):
+        """A deposit paid through the Housing category read as a month of Housing;
+        /review shows pass-through money apart, and so does the card now."""
+        from datetime import date
+        from app.modules.transactions.models import CategoryType, TransactionCategory
+        housing = TransactionCategory(id=uuid.uuid4(), name="Housing", type=CategoryType.EXPENSE, is_active=True)
+        async_session.add(housing)
+        await async_session.flush()
+        for amount, passing in (("100", False), ("900", True)):
+            async_session.add(Transaction(
+                id=uuid.uuid4(), user_id=alice.id, amount=Decimal(amount), currency="TWD",
+                type=TransactionType.EXPENSE, wallet_type=TransactionWalletType.LIFE, pass_through=passing,
+                category_id=housing.id, transaction_date=date(2026, 11, 3), description=f"housing {amount}"))
+        await async_session.flush()
+
+        a, b = self.frozen()
+        with a, b, patch.object(svc, "_send", new=AsyncMock()), \
+                patch.object(svc, "_category_pie_url", wraps=svc._category_pie_url) as pie:
+            await svc.handle_dm_summary_command(async_session, "Ualice", RT)
+
+        rows = {r["category_name"]: r["total_amount"] for r in pie.call_args.args[0]}
+        assert rows == {"Pass-through": 900.0, "Food": 250.0, "Housing": 100.0}
+        assert svc._cat_color("Pass-through") != svc._cat_color("unknown")
+
     async def test_dm_balance(self, async_session, ledger, sent):
         a, b = self.frozen()
         with a, b:
