@@ -91,7 +91,8 @@ class DashboardStatsResponse(BaseModel):
     total_expenses: Decimal = Field(default=0, description="Total expenses for period")
     own_income: Decimal = Field(default=0, description="Income earned: work and investment income")
     living_expenses: Decimal = Field(default=0, description="Expenses less transfers out, holding purchases and pass-through")
-    savings_rate: float = Field(default=0, description="(own_income - living_expenses) / own_income, as a percentage")
+    loan_principal: Decimal = Field(default=0, description="The part of living_expenses that came off loans: saved, not spent")
+    savings_rate: float = Field(default=0, description="(own_income - living_expenses + loan_principal) / own_income, as a percentage")
     portfolio_change: Decimal = Field(default=0, description="Portfolio change amount")
     monthly_change: Decimal = Field(default=0, description="Monthly change amount")
     upcoming_bills: int = Field(default=0, description="Number of upcoming bills — not yet implemented, always 0")
@@ -135,6 +136,7 @@ class DashboardStatsResponse(BaseModel):
             "total_expenses",
             "own_income",
             "living_expenses",
+            "loan_principal",
             "portfolio_change",
             "monthly_change",
         ]

@@ -42,6 +42,15 @@ describe('monthSuggestions', () => {
     expect(monthSuggestions(r)).toContainEqual(expect.objectContaining({ kind: 'categorySpike', category: 'Dining', amount: 15_000, previous: 6_000, percent: 150 }));
   });
 
+  it('never asks for a smaller loan payment: the principal was not spent', () => {
+    const r = buildMonthReview(sep,
+      { ...spending(50_000, { 'Loan Payment': 100_000, Dining: 60_000 }), ownIncome: 50_000, livingExpenses: 160_000, loanPrincipal: 95_000 },
+      { ...spending(50_000, { 'Loan Payment': 20_000, Dining: 60_000 }), ownIncome: 50_000, livingExpenses: 80_000, loanPrincipal: 15_000 });
+    const s = monthSuggestions(r);
+    expect(s[0]).toMatchObject({ kind: 'overspent', shortfall: 15_000, category: 'Dining' });
+    expect(kinds(s)).not.toContain('categorySpike');
+  });
+
   it('ignores small drifts', () => {
     const r = buildMonthReview(sep, spending(100_000, { Rent: 40_000, Dining: 6_300 }), spending(100_000, { Rent: 40_000, Dining: 6_000 }));
     expect(kinds(monthSuggestions(r))).not.toContain('categorySpike');

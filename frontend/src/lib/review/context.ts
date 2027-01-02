@@ -26,6 +26,7 @@ interface MonthlyPoint {
     /** The month on the user's own money; see `SpendingLike.ownIncome`. */
     ownIncome?: number;
     livingExpenses?: number;
+    loanPrincipal?: number;
 }
 
 export interface ContextMonth {
@@ -95,7 +96,7 @@ export function buildMonthContext(
             expenses,
             net:
                 point?.ownIncome !== undefined && point?.livingExpenses !== undefined
-                    ? num(point.ownIncome) - num(point.livingExpenses)
+                    ? num(point.ownIncome) - num(point.livingExpenses) + num(point.loanPrincipal)
                     : point?.net !== undefined
                       ? num(point.net)
                       : income - expenses,

@@ -111,7 +111,8 @@ class TestSavingsRateIsOnOwnMoney:
         # 100k salary + 50k moved in from Emergency; 30k living + 200k of shares.
         svc.transaction_repo.get_summary = AsyncMock(return_value={
             "total_income": Decimal("150000"), "total_expenses": Decimal("230000"),
-            "own_income": Decimal("100000"), "living_expenses": Decimal("30000"),
+            "own_income": Decimal("100000"), "living_expenses": Decimal("45000"),
+            "loan_principal": Decimal("15000"),
         })
         svc.transaction_repo.usual_living_costs = AsyncMock(return_value=None)
         svc._get_goals_summary = AsyncMock(return_value={})
@@ -122,5 +123,5 @@ class TestSavingsRateIsOnOwnMoney:
         stats = await svc.get_dashboard_stats("00000000-0000-0000-0000-000000000001", PeriodEnum.MONTH)
 
         assert stats.savings_rate == 70.0  # every row would say -53.3%
-        assert stats.own_income == Decimal("100000") and stats.living_expenses == Decimal("30000")
+        assert stats.own_income == Decimal("100000") and stats.living_expenses == Decimal("45000")
         assert stats.total_income == Decimal("150000")  # cash flow still counts everything

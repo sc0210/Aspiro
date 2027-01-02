@@ -11,6 +11,7 @@
  * advice and the verdict above it cannot disagree.
  */
 
+import { budgetGroupOf } from '@/lib/budget/groups';
 import { getExpenseGroupKey } from '@/utils/expenseGroups';
 import { PASS_THROUGH_SLICE } from './incomeSources';
 import type { MonthContext } from './context';
@@ -59,7 +60,9 @@ export function monthSuggestions(review: MonthReview, context?: MonthContext): S
     // Living costs only: a transfer to Emergency, a stock purchase or a deposit
     // is not a line to cut back on, nor a "new regular" to think about.
     const living = review.categories.filter(
-        (c) => c.category !== PASS_THROUGH_SLICE && getExpenseGroupKey(c.category) !== null,
+        (c) => c.category !== PASS_THROUGH_SLICE && getExpenseGroupKey(c.category) !== null
+            // A loan payment cannot be trimmed, and its principal was not spent.
+            && budgetGroupOf(c.category) !== 'group:loan',
     );
     const top = living.find((c) => c.amount > 0);
 

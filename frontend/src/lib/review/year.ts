@@ -85,11 +85,11 @@ export function marketGain(daily: DailyValue[], year: number): number | null {
     return days[days.length - 1].value - opening - added;
 }
 
-export type BridgeKey = 'kept' | 'other' | 'principal' | 'market' | 'rest';
+export type BridgeKey = 'kept' | 'other' | 'market' | 'rest';
 
 /**
- * Why net worth changed: what was kept from earnings, other income, loan principal
- * paid off (spending on the way out, but it is owed no longer) and market moves.
+ * Why net worth changed: what was kept from earnings (repaid loan principal is part
+ * of it), other income and market moves.
  * `rest` is what those leave over: money held for others, holdings without a market
  * price, unlinked sales. Without a market figure it holds that too. The change is
  * read from the close of 1 January, so that day's own rows are left out of the lines.
@@ -100,10 +100,9 @@ export function netWorthBridge(report: YearReport, change: number, market: numbe
         Object.entries(report.openingIncome).filter(([category]) => isEarned(category) === earned).map(([, amount]) => amount));
     const kept = total(figures.kept) - opening(true) + report.openingSpending;
     const other = total(figures.other) - opening(false);
-    const rest = change - kept - other - report.principal - (market ?? 0);
+    const rest = change - kept - other - (market ?? 0);
     return [
         { key: 'kept' as const, amount: kept }, { key: 'other' as const, amount: other },
-        { key: 'principal' as const, amount: report.principal },
         ...(market === null ? [] : [{ key: 'market' as const, amount: market }]), { key: 'rest' as const, amount: rest },
     ].filter((line) => line.key === 'kept' || Math.abs(line.amount) >= 1);
 }
@@ -171,7 +170,8 @@ export function yearInsights(report: YearReport, today: Date = new Date()): Year
     const current = report.year >= defaultReviewYear(today);
     const recent = [report.finished - 3, report.finished] as const;
     const recentEarned = total(earned.slice(...recent));
-    const loans = total((report.spending['group:loan'] ?? []).slice(...recent));
+    // Whole payments: principal is saved, but the cash is spoken for all the same.
+    const loans = total(report.loanPayments.slice(...recent));
     if (current && months >= 3 && recentEarned > 0 && loans / recentEarned > LOAN_SHARE) {
         out.push({ kind: 'loans', tone: 'warn', share: (loans / recentEarned) * 100 });
     }

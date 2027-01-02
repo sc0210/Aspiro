@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { Card } from '@/components/ui/Card';
 import { usePrivacy } from '@/contexts/PrivacyContext';
@@ -13,6 +14,10 @@ import { formatTWD } from '@/utils/formatters';
 
 const HEADING = 'text-base font-semibold text-gray-900 dark:text-white';
 const MUTED = 'text-sm text-gray-500 dark:text-gray-400';
+
+/** With payments linked to a loan, the loan group holds what is left of them: the principal is saved, not spent. */
+export const yearGroupLabel = (report: YearReport, group: string, t: TFunction) =>
+    group === 'group:loan' && report.principal.some((v) => v > 0) ? t('common:review.loanCost') : followsLabel(group, t);
 
 function useMoney() {
     const { maskValue } = usePrivacy();
@@ -100,7 +105,7 @@ export function WhereItWent({ report }: { report: YearReport }) {
             <ul className="grid grid-cols-1 gap-x-8 gap-y-3 sm:grid-cols-2">
                 {rows.map((row) => (
                     <BarRow key={row.group} width={(row.share / rows[0].share) * 100} tone="bg-primary-500"
-                        label={`${BUDGET_GROUPS.find((g) => g.value === row.group)?.icon ?? ''} ${followsLabel(row.group, t)}`}
+                        label={`${BUDGET_GROUPS.find((g) => g.value === row.group)?.icon ?? ''} ${yearGroupLabel(report, row.group, t)}`}
                         value={`${money(row.amount)} · ${Math.round(row.share)}%`}
                         note={row.drift !== null && Math.abs(row.drift) >= 500 ? t('common:review.year.drift', { amount: signed(Math.round(row.drift)) }) : undefined} />
                 ))}
@@ -128,7 +133,7 @@ export function YearInsights({ report }: { report: YearReport }) {
         switch (item.kind) {
             case 'halves': return {
                 text: `${say({ first: money(item.first), second: money(item.second) })} ${item.movers.length > 0
-                    ? t('common:review.year.insight.movers', { groups: item.movers.map((g) => `${followsLabel(g.group, t)} ${signed(Math.round(g.drift ?? 0))}`).join(t('common:budget.and')) }) : ''}`,
+                    ? t('common:review.year.insight.movers', { groups: item.movers.map((g) => `${yearGroupLabel(report, g.group, t)} ${signed(Math.round(g.drift ?? 0))}`).join(t('common:budget.and')) }) : ''}`,
             };
             // Loans are a premium page.
             case 'loans': return { text: say({ share: Math.round(item.share) }), ...(isPremium ? { href: '/loans', go: 'navigation.loans' } : {}) };

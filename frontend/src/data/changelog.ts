@@ -45,6 +45,13 @@ export const CHANGELOG: ChangelogEntry[] = [
                 },
             },
             {
+                emoji: '🏦',
+                text: {
+                    zh: '還掉的貸款本金現在算「存下」，只有利息算支出：現金變少，負債也一樣變少。財務回顧、總覽的儲蓄率和 LINE 的 /balance 都改成這樣，也會列出還了多少本金。',
+                    en: 'Loan principal you repay now counts as saved, and only the interest as spent: the cash goes, and so does as much debt. The reviews, the dashboard savings rate and /balance in LINE all work this way, and the reviews show how much you repaid.',
+                },
+            },
+            {
                 emoji: '🧮',
                 text: {
                     zh: '估算更接近實際：「緊急儲備」改為「現金可撐」，把生活錢包和緊急錢包中沒有指定給目標的錢，除以最近三個完整月份的平均支出，成長預測改用 7% 報酬並顯示真正的負債，目標時間和「理財目標」頁一致，「理財旅程」改用你平常每月的投入推估。',

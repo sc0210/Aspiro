@@ -1616,6 +1616,9 @@
     "expenses": "Spending",
     "livingCosts": "Living costs",
     "invested": "Investments bought",
+    "principal": "Loan repaid",
+    "loanCost": "Interest and fees",
+    "principalNote": "The loan you repaid is part of what you kept: you owe that much less.",
     "perDay_one": "Living costs {{amount}} a day · {{count}} transaction in all",
     "perDay_other": "Living costs {{amount}} a day · {{count}} transactions in all",
     "noComparison": "no comparison",
@@ -1728,7 +1731,6 @@
         "summary": "{{open}} at the close of 1 January to {{close}}, {{change}}.",
         "kept": "Kept from earnings",
         "other": "Other income (family, gifts)",
-        "principal": "Loan principal paid off",
         "market": "Market gains and losses",
         "rest": "Held for others, sales and the rest",
         "marketAndRest": "Market moves and the rest"

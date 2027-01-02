@@ -53,7 +53,7 @@ export function ReviewHero({ review }: ReviewHeroProps) {
     const { t, i18n } = useTranslation('common');
     const { maskValue } = usePrivacy();
 
-    const { income, livingExpenses, invested, passedThrough, kept, savingsRate, verdict } = review;
+    const { income, livingExpenses, principal, invested, passedThrough, kept, savingsRate, verdict } = review;
     const partial = review.range.partial;
     // Not green for a month in progress: it is not a result yet.
     const tone = partial && verdict !== 'over' ? 'text-gray-900 dark:text-white' : TONE[verdict];
@@ -62,7 +62,7 @@ export function ReviewHero({ review }: ReviewHeroProps) {
     const ownDiffers = review.ownIncome !== income;
     // The bars share one scale, so their lengths are comparable to each other
     // rather than each filling its own row.
-    const scale = Math.max(income, livingExpenses, invested, passedThrough, 1);
+    const scale = Math.max(income, livingExpenses, principal, invested, passedThrough, 1);
 
     return (
         <Card accent="primary" padding="none">
@@ -121,6 +121,16 @@ export function ReviewHero({ review }: ReviewHeroProps) {
                         hasPrevious={review.hasPrevious}
                         kind="out"
                     />
+                    {principal > 0 && (
+                        <Flow
+                            label={t('review.principal', 'Loan repaid')}
+                            amount={principal}
+                            width={(principal / scale) * 100}
+                            change={review.principalChange}
+                            hasPrevious={review.hasPrevious}
+                            kind="moved"
+                        />
+                    )}
                     {invested > 0 && (
                         <Flow
                             label={t('review.invested', 'Investments bought')}
@@ -155,6 +165,8 @@ export function ReviewHero({ review }: ReviewHeroProps) {
                         )}
                     </p>
                 )}
+
+                {principal > 0 && <p className="mt-3 text-xs text-gray-500 dark:text-gray-400">{t('review.principalNote', 'The loan you repaid is part of what you kept: you owe that much less.')}</p>}
 
                 {review.hasPrevious && (
                     <p className="mt-3 text-xs text-gray-500 dark:text-gray-400">

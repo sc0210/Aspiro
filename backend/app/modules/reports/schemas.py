@@ -46,6 +46,8 @@ class MonthlyTrend(BaseModel):
     # living_expense): what ranks a month as a good one for saving.
     own_income: float = 0.0
     living_expenses: float = 0.0
+    # The part of living_expenses that came off loans: cash out, but saved.
+    loan_principal: float = 0.0
     # The part of living_expenses paid from goal money (transactions.goal_id):
     # saved in earlier months, so it doesn't make this month read as overspent.
     goal_spent: float = 0.0
@@ -78,7 +80,8 @@ class YearReport(BaseModel):
     first_month: int
     # The year the ledger starts in.
     first_year: int
-    # Living costs per group, keyed as the budget page's ("group:food").
+    # Living costs per group, keyed as the budget page's ("group:food"). Of a loan
+    # payment only the interest: the principal is `principal`.
     spending: Dict[str, List[float]]
     # Income earned and given, per category.
     income: Dict[str, List[float]]
@@ -89,8 +92,9 @@ class YearReport(BaseModel):
     # that day's close, where a ledger books its opening balance.
     opening_income: Dict[str, float]
     opening_spending: float
-    # What payments took off loans after that day.
-    principal: float
+    # What payments took off loans, and the payments whole: linked to a loan, or filed as one.
+    principal: List[float]
+    loan_payments: List[float]
     # Rows recorded, and days with at least one.
     entries: int
     days: int
@@ -155,6 +159,8 @@ class SpendingReport(BaseModel):
     # The savings rate and the month's verdict are measured on them.
     own_income: float = 0.0
     living_expenses: float = 0.0
+    # The part of living_expenses that came off loans: cash out, but saved.
+    loan_principal: float = 0.0
     # Transfer rows the totals leave out: a month of only these is not an empty one.
     transfer_count: int = 0
 

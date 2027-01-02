@@ -510,6 +510,16 @@ describe('own money', () => {
             .toMatchObject({ livingExpenses: 33_000, invested: 0, passedThrough: 0 });
     });
 
+    it('counts repaid loan principal as kept, and only the interest as spent', () => {
+        // 30,000 lived on, of which 10,000 came off a loan; 5,000 of stock bought.
+        const now = { totalIncome: 60_000, totalExpenses: 35_000, ownIncome: 60_000, livingExpenses: 30_000, loanPrincipal: 10_000 };
+        const before = { ...now, loanPrincipal: 4_000 };
+        expect(buildMonthReview(range, now, before)).toMatchObject({
+            livingExpenses: 20_000, principal: 10_000, invested: 5_000, kept: 40_000, savingsRate: expect.closeTo(66.7, 1),
+            keptChange: { amount: 6_000 }, principalChange: { amount: 6_000 }, investedChange: { amount: 0 },
+        });
+    });
+
     it('falls back to the totals for a report without own-money figures', () => {
         const review = buildMonthReview(range, { totalIncome: 50_000, totalExpenses: 60_000 }, undefined);
 
@@ -522,8 +532,8 @@ describe('own money', () => {
 describe('buildMonthContext on own money', () => {
     it('ranks a month by what it saved, not by a stock purchase', () => {
         const trends = [
-            // Bought NT$500k of stock, but saved NT$40k.
-            { month: '2026-07', income: 60_000, expenses: 520_000, net: -460_000, ownIncome: 60_000, livingExpenses: 20_000 },
+            // Bought NT$500k of stock and repaid 15k of a loan, but saved NT$40k.
+            { month: '2026-07', income: 60_000, expenses: 520_000, net: -460_000, ownIncome: 60_000, livingExpenses: 35_000, loanPrincipal: 15_000 },
             { month: '2026-08', income: 60_000, expenses: 30_000, net: 30_000, ownIncome: 60_000, livingExpenses: 30_000 },
         ];
         const context = buildMonthContext(trends, monthRange('2026-07', at(2026, 9, 10)), at(2026, 9, 10));

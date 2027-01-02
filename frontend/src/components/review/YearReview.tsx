@@ -21,7 +21,7 @@ import { categoryLabel } from '@/lib/transactions/categoryLabel';
 import type { YearReport } from '@/services/reportsService';
 import { cn } from '@/utils/cn';
 import { formatTWD } from '@/utils/formatters';
-import { NetWorthBridge, WhereItWent, YearInsights, YearPerformance } from './YearAnalysis';
+import { NetWorthBridge, WhereItWent, YearInsights, YearPerformance, yearGroupLabel } from './YearAnalysis';
 import { PeriodStepper } from './PeriodStepper';
 import { WealthMoveCard } from './WealthMoveCard';
 
@@ -194,7 +194,8 @@ function MonthTable({ report, onOpenMonth }: { report: YearReport; onOpenMonth?:
     const { maskValue } = usePrivacy();
     const months = useMonthNames();
     const { earned, kept } = yearFigures(report);
-    const rows = groupRows(report.spending, report.firstMonth - 1, report.finished);
+    const rows = groupRows(report.spending, report.firstMonth - 1, report.finished)
+        .map((row) => ({ ...row, label: yearGroupLabel(report, row.value, t) }));
     if (rows.length === 0) return null;
     return (
         <Card className="space-y-3">
@@ -206,6 +207,7 @@ function MonthTable({ report, onOpenMonth }: { report: YearReport; onOpenMonth?:
                 <GroupTable rows={rows} heads={months.slice(0, report.elapsed)} averaged={[report.firstMonth - 1, report.finished]} withTotal
                     below={[
                         { label: t('review.year.metric.earned'), values: earned }, { label: t('review.year.metric.kept'), values: kept },
+                        ...(report.principal.some((v) => v > 0) ? [{ label: t('review.principal'), values: report.principal }] : []),
                         ...(report.invested.some((v) => v > 0) ? [{ label: t('review.invested'), values: report.invested }] : []),
                     ]}
                     onHead={onOpenMonth && ((i) => onOpenMonth(`${report.year}-${String(i + 1).padStart(2, '0')}`))}

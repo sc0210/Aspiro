@@ -256,6 +256,8 @@ class DashboardService:
             # fund use these, as /review does; cash flow leaves out only the transfers.
             living_expenses = summary.get("living_expenses", total_expenses)
             own_income = summary.get("own_income", total_income)
+            # Repaid principal is saved: the cash left, and the debt fell as much.
+            loan_principal = summary.get("loan_principal", Decimal("0"))
 
             # Calculate all three wallet balances (transactions query + the shared holdings)
             (
@@ -300,7 +302,7 @@ class DashboardService:
             savings_rate = 0.0
             if own_income > 0:
                 savings_rate = float(
-                    (own_income - living_expenses) / own_income * 100
+                    (own_income - living_expenses + loan_principal) / own_income * 100
                 )
 
             # Legacy fields for backward compatibility
@@ -324,6 +326,7 @@ class DashboardService:
                 total_expenses=total_expenses,
                 own_income=own_income,
                 living_expenses=living_expenses,
+                loan_principal=loan_principal,
                 savings_rate=round(savings_rate, 2),
                 portfolio_change=portfolio_summary.get("day_change", Decimal("0")),
                 monthly_change=total_income - total_expenses,

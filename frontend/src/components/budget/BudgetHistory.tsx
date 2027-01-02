@@ -29,7 +29,7 @@ export function LineHistory({ line, money }: { line: BudgetLine; money: (v: numb
   );
 }
 
-type GroupRow = (typeof BUDGET_GROUPS)[number] & { values: number[]; average: number };
+type GroupRow = (typeof BUDGET_GROUPS)[number] & { values: number[]; average: number; /** Instead of the group's own name. */ label?: string };
 
 /** The groups with any spending, the dearest first, averaged over columns `from` up to `to`. */
 export function groupRows(groupMonths: Record<string, number[]>, from: number, to: number): GroupRow[] {
@@ -72,7 +72,7 @@ export function GroupTable({ rows, heads, averaged: [from, to], money, withTotal
       <tbody className="divide-y divide-gray-100 border-y border-gray-100 dark:divide-gray-700 dark:border-gray-700">
         {rows.map((r) => (
           <tr key={r.value}>
-            <th scope="row" className="whitespace-nowrap py-2 text-left font-medium text-gray-900 dark:text-white"><span aria-hidden="true">{r.icon} </span>{followsLabel(r.value, t)}</th>
+            <th scope="row" className="whitespace-nowrap py-2 text-left font-medium text-gray-900 dark:text-white"><span aria-hidden="true">{r.icon} </span>{r.label ?? followsLabel(r.value, t)}</th>
             {r.values.map((v, i) => (
               <td key={i} className={cn(cell, to > from && v > 0 && v >= r.average * 1.25 && 'bg-amber-50 font-semibold text-amber-800 dark:bg-amber-900/20 dark:text-amber-300')}>{money(v)}</td>
             ))}
