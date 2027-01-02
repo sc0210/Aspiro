@@ -17,7 +17,7 @@ from app.modules.transactions.models import (
     Transaction,
     TransactionType,
 )
-from app.modules.portfolio.models import Portfolio, PortfolioHolding
+from app.modules.portfolio.models import HoldingWalletType, Portfolio, PortfolioHolding
 from app.utils.exchange_rate_service import get_exchange_rate_service
 from app.utils.fx_sql import BASE_CURRENCY, in_twd, to_twd, twd_rates_for
 from app.modules.transactions.repositories import TransactionRepository
@@ -639,13 +639,12 @@ class ReportsService:
 
         return ComparisonPeriod(income=0, expenses=0, net_savings=0)
 
-    async def _load_holdings_twd(
-        self, portfolios: List[Portfolio]
-    ) -> List[Dict[str, Any]]:
-        """
-        Load all active holdings for the given portfolios and convert their
-        values to TWD so every downstream calculation uses the same currency
-        as the portfolio page.
+    async def _portfolio_wallet_twd(self, portfolios: List[Portfolio]) -> float:
+        """The Portfolio wallet's market value in TWD across these portfolios.
+
+        The figure /goals credits the retirement goal: the portfolio page's total,
+        which leaves out Emergency-wallet holdings (a bond or deposit held there
+        is emergency money, counted under Emergency on the dashboard).
         """
         exchange_service = get_exchange_rate_service(self.db)
         fallback_rates: Dict[str, Decimal] = {
@@ -655,50 +654,25 @@ class ReportsService:
             "CNY": Decimal("4.4"),
         }
 
-        # Collect all holdings first
-        raw: List[PortfolioHolding] = []
-        for portfolio in portfolios:
-            stmt = select(PortfolioHolding).where(
-                and_(
-                    PortfolioHolding.portfolio_id == portfolio.id,
-                    PortfolioHolding.is_active == True,
-                )
+        holdings = (await self.db.execute(
+            select(PortfolioHolding).where(
+                PortfolioHolding.portfolio_id.in_([p.id for p in portfolios]),
+                PortfolioHolding.is_active == True,
+                PortfolioHolding.wallet_type == HoldingWalletType.PORTFOLIO,
             )
-            result = await self.db.execute(stmt)
-            raw.extend(result.scalars().all())
+        )).scalars().all()
 
-        # Pre-fetch exchange rates for every non-TWD currency in one pass
-        unique_currencies = {
-            (h.currency or "TWD").upper()
-            for h in raw
-            if (h.currency or "TWD").upper() != "TWD"
-        }
+        # One rate per non-TWD currency
         rates: Dict[str, Decimal] = {}
-        for currency in unique_currencies:
+        for currency in {(h.currency or "TWD").upper() for h in holdings} - {"TWD"}:
             rate = await exchange_service.get_exchange_rate(currency, "TWD")
             rates[currency] = rate if rate else fallback_rates.get(currency, Decimal("1"))
 
-        from app.modules.portfolio.daily_valuation import load_purchase_fx, purchase_day
-
-        purchase_fx = await load_purchase_fx(self.db, exchange_service, raw)
-
-        enriched: List[Dict[str, Any]] = []
-        for h in raw:
-            currency = (h.currency or "TWD").upper()
-            rate = rates.get(currency, Decimal("1"))
-            # Cost at the purchase day's rate (what was paid), value at today's.
-            cost_rate = (
-                purchase_fx.stored_rate(currency, purchase_day(h)) if currency != "TWD" else None
-            ) or rate
-            raw_value = Decimal(str(h.total_value or 0))
-            raw_cost = Decimal(str(h.total_cost or 0))
-            enriched.append({
-                "holding": h,
-                "value_twd": float(raw_value * rate),
-                "cost_twd": float(raw_cost * cost_rate),
-            })
-
-        return enriched
+        return float(sum(
+            (Decimal(str(h.total_value or 0)) * rates.get((h.currency or "TWD").upper(), Decimal("1"))
+             for h in holdings),
+            Decimal("0"),
+        ))
 
     async def get_goals_report(
         self, user_id: str, date_from: date, date_to: date, detailed: bool = True,
@@ -733,10 +707,7 @@ class ReportsService:
             )
             portfolio_result = await self.db.execute(portfolio_stmt)
             portfolios = portfolio_result.scalars().all()
-            portfolio_total_twd = 0.0
-            if portfolios:
-                holdings_twd = await self._load_holdings_twd(portfolios)
-                portfolio_total_twd = sum(item["value_twd"] for item in holdings_twd)
+            portfolio_total_twd = await self._portfolio_wallet_twd(portfolios) if portfolios else 0.0
 
         progress = await self._goal_progress(user_uuid, goals, portfolio_total_twd)
 
