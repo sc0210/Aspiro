@@ -27,7 +27,7 @@ from typing import Optional
 from uuid import UUID
 
 import httpx
-from sqlalchemy import func as sqlfunc, select, and_
+from sqlalchemy import func as sqlfunc, select, and_, case, literal
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
@@ -66,7 +66,7 @@ from app.modules.line_bot.schemas import (
 from app.modules.portfolio.daily_valuation import load_purchase_fx, purchase_day
 from app.modules.portfolio.models import HoldingWalletType
 from app.modules.portfolio.repositories import HoldingRepository, PortfolioRepository
-from app.modules.reports.services import ReportsService
+from app.modules.reports.services import PASS_THROUGH_COLOR, PASS_THROUGH_SLICE, ReportsService
 from app.modules.transactions.models import (
     CategoryType,
     Transaction,
@@ -351,6 +351,7 @@ _CAT_COLORS: dict[str, str] = {
     "salary": "#00B894",
     "freelance": "#00CEC9",
     "other": "#74B9FF",
+    PASS_THROUGH_SLICE.lower(): PASS_THROUGH_COLOR,
 }
 
 # Category → emoji icon shown in flex cards
@@ -368,6 +369,7 @@ _CAT_ICONS: dict[str, str] = {
     "salary": "💼",
     "freelance": "💻",
     "other": "📦",
+    PASS_THROUGH_SLICE.lower(): "🔁",
 }
 
 
@@ -3126,16 +3128,24 @@ async def handle_dm_summary_command(
     rates = await TransactionRepository(db).twd_rates_for_conditions(conditions)
     amount_twd = in_twd(Transaction.amount, Transaction.currency, rates)
 
+    # Pass-through money (a deposit, a bill paid for family) still counts toward
+    # the total, as on /balance, but as its own slice, as /review shows it: under
+    # its category a deposit read as a month of Housing.
+    slice_name = case(
+        (Transaction.pass_through == True, literal(PASS_THROUGH_SLICE)),  # noqa: E712
+        else_=TransactionCategory.name,
+    )
+
     # TODO(repo): aggregates the transactions module's tables — cross-module
     # read, left in service rather than the line_bot repository.
     stmt = (
         select(
-            TransactionCategory.name.label("category_name"),
+            slice_name.label("category_name"),
             sqlfunc.sum(amount_twd).label("total_amount"),
         )
         .join(TransactionCategory, Transaction.category_id == TransactionCategory.id)
         .where(and_(*conditions))
-        .group_by(TransactionCategory.name)
+        .group_by(slice_name)
         .order_by(sqlfunc.sum(amount_twd).desc())
     )
     result = await db.execute(stmt)
