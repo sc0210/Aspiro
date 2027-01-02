@@ -193,13 +193,31 @@ class TestBalance:
         assert sent[0][0] == "No expenses recorded in this group yet."
 
 
-def holding(pf, user, symbol, value, cost, active=True):
+def holding(pf, user, symbol, value, cost, active=True, currency="TWD", wallet=HoldingWalletType.PORTFOLIO):
     return PortfolioHolding(
         id=uuid.uuid4(), portfolio_id=pf.id, user_id=user.id, symbol=symbol, name=f"{symbol} name", type="etf",
-        exchange="TWSE", currency="TWD", market="TW", wallet_type=HoldingWalletType.PORTFOLIO,
+        exchange="TWSE", currency=currency, market="TW", wallet_type=wallet,
         quantity=Decimal("1"), average_cost=Decimal(cost), current_price=Decimal(value),
         total_cost=Decimal(cost), total_value=Decimal(value), gain_loss=Decimal(value) - Decimal(cost),
         gain_loss_percentage=Decimal("0"), is_active=active, purchase_date=datetime(2026, 1, 2, tzinfo=timezone.utc))
+
+
+async def portfolio(session, user):
+    pf = Portfolio(id=uuid.uuid4(), user_id=user.id, name="P", currency="TWD", is_active=True, is_default=True)
+    session.add(pf)
+    await session.flush()
+    return pf
+
+
+@pytest.fixture
+def usd_at_30():
+    """1 USD is 30 TWD today, and was 25 on the day any lot was bought."""
+    async def rate(self, from_currency, to_currency, *a, **k):
+        return Decimal("30")
+
+    with patch("app.utils.exchange_rate_service.ExchangeRateService.get_exchange_rate", new=rate), \
+            patch("app.modules.portfolio.daily_valuation.DailyFx.stored_rate", return_value=Decimal("25")):
+        yield
 
 
 class TestPortfolio:
@@ -208,10 +226,7 @@ class TestPortfolio:
         assert sent[0][0] == "No portfolio yet"
 
     async def test_lots_merge_per_symbol_and_top_five_by_value(self, async_session, alice, sent):
-        pf = Portfolio(id=uuid.uuid4(), user_id=alice.id, name="P", currency="TWD", is_active=True,
-                       is_default=True, total_value=Decimal("12345"), total_gain_loss_percentage=Decimal("7.5"))
-        async_session.add(pf)
-        await async_session.flush()
+        pf = await portfolio(async_session, alice)
         async_session.add_all([
             holding(pf, alice, "0050", "600", "500"), holding(pf, alice, "0050", "600", "500"),
             *[holding(pf, alice, s, str(v), str(v)) for s, v in [("A", 900), ("B", 800), ("C", 700), ("D", 100), ("E", 50)]],
@@ -220,10 +235,37 @@ class TestPortfolio:
         await async_session.flush()
         await svc.handle_portfolio_command(async_session, "Ualice", RT)
         alt, payload = sent[0]
-        assert alt == "Portfolio  TWD 12,345"
+        assert alt == "Portfolio  TWD 3,750"  # every holding, the ones past the top five too
         assert "0050" in payload and "TWD 1,200" in payload  # two lots merged
         assert '"text": "E"' not in payload  # sixth symbol by value is left out
         assert "GONE" not in payload  # a sold-out lot is not a holding
+
+    async def test_ranks_and_totals_in_twd(self, async_session, alice, sent, usd_at_30):
+        alice.preferred_currency = PreferredCurrency.USD  # a display choice: the amounts are TWD
+        pf = await portfolio(async_session, alice)
+        async_session.add_all([
+            holding(pf, alice, "VT", "200", "160", currency="USD"),
+            *[holding(pf, alice, s, "1000", "1000") for s in ("A", "B", "C", "D", "E")],
+        ])
+        await async_session.flush()
+        await svc.handle_portfolio_command(async_session, "Ualice", RT)
+        alt, payload = sent[0]
+        assert alt == "Portfolio  TWD 11,000"
+        # US$200 is NT$6,000, the largest position; as a bare 200 it ranked sixth and was left out.
+        assert payload.index('"VT"') < payload.index('"A"') and "TWD 6,000" in payload
+        assert "+25.0%" in payload  # the row: its own price gain, as on the portfolio page
+        assert "+22.22%" in payload  # the total: 11,000 over 9,000, cost at the purchase day's rate
+        assert "USD" not in payload
+
+    async def test_leaves_out_what_is_parked_in_emergency(self, async_session, alice, sent):
+        pf = await portfolio(async_session, alice)
+        async_session.add_all([
+            holding(pf, alice, "0050", "600", "500"),
+            holding(pf, alice, "CASH-TWD", "9000", "9000", wallet=HoldingWalletType.EMERGENCY),
+        ])
+        await async_session.flush()
+        await svc.handle_portfolio_command(async_session, "Ualice", RT)
+        assert sent[0][0] == "Portfolio  TWD 600" and "CASH-TWD" not in sent[0][1]
 
 
 def goal(user, title, target, current, **fields):
