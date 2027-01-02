@@ -906,6 +906,22 @@ class TransactionRepository:
             Transaction.pass_through == False,  # noqa: E712
         )
 
+    @staticmethod
+    def investment_purchase():
+        """True for an expense that bought a holding: what `living_expense` leaves out
+        besides transfers and pass-through money, so the three add up to the spending."""
+        return and_(
+            Transaction.type == TransactionType.EXPENSE,
+            or_(
+                Transaction.holding_id.isnot(None),
+                Transaction.category_id.in_(
+                    select(TransactionCategory.id).where(
+                        TransactionCategory.name == TransactionRepository.PURCHASE_CATEGORY)),
+            ),
+            ~TransactionRepository.transfer_leg(),
+            Transaction.pass_through == False,  # noqa: E712
+        )
+
     # Words that make an income category a loan received. The system category
     # is "Loan Receipt" (loans/repositories.py), but a receipt recorded by hand
     # goes under whatever the user named theirs — "Loan Receipts", 借款收入,

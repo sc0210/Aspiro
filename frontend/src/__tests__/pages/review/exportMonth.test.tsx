@@ -1,4 +1,4 @@
-/** /review exports the month on screen as a CSV; not in demo mode. */
+/** /review: the CSV export of the month on screen (not in demo mode), and a month opened from the year. */
 import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import ReviewPage from '@/app/review/page';
@@ -14,8 +14,14 @@ jest.mock('@/hooks/useMediaQuery', () => ({ useIsMobile: () => false }));
 jest.mock('next/navigation', () => ({ useRouter: () => ({ replace: jest.fn() }), usePathname: () => '/review' }));
 jest.mock('@/services/transactionService', () => ({ transactionService: { downloadCSV: (...a: unknown[]) => mockDownload(...a) } }));
 jest.mock('@/hooks/useReviewTopTransactions', () => ({ useReviewTopTransactions: jest.fn() }));
+const mockMonth = jest.fn();
+jest.mock('@/components/review/YearReview', () => ({
+  YearReview: ({ viewSwitch, initialYear, onOpenMonth }: { viewSwitch: React.ReactNode; initialYear?: number; onOpenMonth: (m: string) => void }) => (
+    <div>{viewSwitch}<p>year {initialYear ?? 'default'}</p><button onClick={() => onOpenMonth('2025-03')}>open</button></div>
+  ),
+}));
 jest.mock('@/hooks/useMonthReview', () => ({
-  useMonthReview: () => ({
+  useMonthReview: (month: string) => mockMonth(month) ?? ({
     review: { range, isEmpty: mockEmpty.value }, context: {}, isLoading: false, isError: false,
   }),
 }));
@@ -24,7 +30,7 @@ jest.mock('@/components/layout/DashboardLayout', () => ({
     <div><div data-testid="topbar">{topBarActions}</div>{children}</div>
   ),
 }));
-jest.mock('@/components/review/MonthPicker', () => ({ MonthPicker: () => null }));
+jest.mock('@/components/review/MonthPicker', () => ({ MonthPicker: ({ onChange }: { onChange: (m: string) => void }) => <button onClick={() => onChange('2024-12')}>step</button> }));
 jest.mock('@/components/review/ReviewHero', () => ({ ReviewHero: () => null }));
 jest.mock('@/components/review/MonthContextCard', () => ({ MonthContextCard: () => null }));
 jest.mock('@/components/review/NextMonthCard', () => ({ NextMonthCard: () => null }));
@@ -60,4 +66,19 @@ it('is disabled for a month with nothing recorded', () => {
   mockEmpty.value = true;
   render(<ReviewPage />);
   expect(screen.getByRole('button', { name: /Export month/ })).toBeDisabled();
+});
+
+it('opens the month picked in the year view, and goes back to that year', () => {
+  render(<ReviewPage />);
+  fireEvent.click(screen.getByRole('button', { name: 'review.view.year' }));
+  expect(screen.getByText('year default')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'open' }));
+  expect(mockMonth).toHaveBeenLastCalledWith('2025-03');
+  fireEvent.click(screen.getByRole('button', { name: 'review.view.year' }));
+  expect(screen.getByText('year 2025')).toBeInTheDocument();
+  // Stepping on from there moves the year with it.
+  fireEvent.click(screen.getByRole('button', { name: 'review.view.month' }));
+  fireEvent.click(screen.getByRole('button', { name: 'step' }));
+  fireEvent.click(screen.getByRole('button', { name: 'review.view.year' }));
+  expect(screen.getByText('year 2024')).toBeInTheDocument();
 });

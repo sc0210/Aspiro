@@ -60,6 +60,11 @@ class BudgetRepository(BaseRepository[Budget]):
         return await self._rows(
             user_id, TransactionRepository.new_money(), Transaction.transaction_date.between(start, end))
 
+    async def purchases(self, user_id: UUID, start: date, end: date):
+        """Holdings bought, as the month review counts them (TransactionRepository.investment_purchase)."""
+        return await self._rows(
+            user_id, TransactionRepository.investment_purchase(), Transaction.transaction_date.between(start, end))
+
     async def investing(self, user_id: UUID, start: date, end: date):
         """What was paid for investments and what sales brought back. Not by holding_id:
         cash parked in Emergency as a holding has one, and a sale's proceeds do not."""

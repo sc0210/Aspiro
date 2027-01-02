@@ -31,12 +31,13 @@ const report: YearReport = {
     year: YEAR, elapsed: 12, finished: 12, firstMonth: 1, firstYear: 2025,
     spending: { 'group:food': [...Array(11).fill(1_000), 13_000], 'group:housing': Array(12).fill(2_000) },
     income: { Salary: Array(12).fill(5_000), Gift: [...Array(11).fill(0), 700_000] },
+    invested: [0, 26_000, ...Array(10).fill(0)],
     large: [{ date: '2026-12-05', description: 'Oven', category: 'Shopping', amount: 12_000 }],
     openingIncome: {}, openingSpending: 0, principal: 6_000, entries: 1_234, days: 300,
 };
-const show = (over: Record<string, unknown> = {}, isMobile = false) => {
+const show = (over: Record<string, unknown> = {}, isMobile = false, props: Partial<React.ComponentProps<typeof YearReview>> = {}) => {
     mockYear.mockReturnValue({ report, previous: null, isLoading: false, isError: false, moves: {}, balances: { isLoading: false, isError: false }, ...over });
-    return render(<I18nextProvider i18n={i18n}><YearReview viewSwitch={null} isMobile={isMobile} /></I18nextProvider>);
+    return render(<I18nextProvider i18n={i18n}><YearReview viewSwitch={null} isMobile={isMobile} {...props} /></I18nextProvider>);
 };
 
 beforeEach(() => {
@@ -133,4 +134,21 @@ it('reads earnings and savings under the monthly totals, and names what to work 
     expect(within(screen.getByRole('table')).getByRole('row', { name: /^Kept from earnings/ })).toHaveTextContent('12,000');
     expect(screen.getByText(/You kept 20% of what you earned/)).toBeInTheDocument();
     expect(screen.getByText(/1,234 entries on 300 days/)).toBeInTheDocument();
+});
+
+it('shows what was invested each month under the totals, and only when something was', () => {
+    const { unmount } = show();
+    const row = within(screen.getByRole('table')).getByRole('row', { name: /^Investments bought/ });
+    expect(within(row).getAllByRole('cell')[1]).toHaveTextContent('26,000');
+    unmount();
+    show({ report: { ...report, invested: Array(12).fill(0) } });
+    expect(screen.queryByText('Investments bought')).not.toBeInTheDocument();
+});
+
+it('opens a month from the table, in the year on screen', () => {
+    const onOpenMonth = jest.fn();
+    show({ report: { ...report, year: 2025 } }, false, { initialYear: 2025, onOpenMonth });
+    expect(mockYear).toHaveBeenLastCalledWith(2025);
+    fireEvent.click(within(screen.getByRole('table')).getByRole('button', { name: 'Mar' }));
+    expect(onOpenMonth).toHaveBeenCalledWith('2025-03');
 });

@@ -45,7 +45,7 @@ jest.mock('react-i18next', () => ({
 }));
 
 it('shows the spending side first, and the income side on the switch', () => {
-    render(<MobileReview />);
+    render(<MobileReview monthKey="2026-09" setMonthKey={jest.fn()} />);
 
     expect(screen.getByRole('button', { name: 'Spending', pressed: true })).toBeInTheDocument();
     expect(screen.getByText('where it went')).toBeInTheDocument();
@@ -62,7 +62,7 @@ it('shows the spending side first, and the income side on the switch', () => {
 
 it('asks for the biggest rows while the month is still loading', () => {
     mockLoading = true;
-    render(<MobileReview />);
+    render(<MobileReview monthKey="2026-09" setMonthKey={jest.fn()} />);
 
     expect(screen.queryByText('biggest expense')).not.toBeInTheDocument();
     expect(useReviewTopTransactions).toHaveBeenCalledWith(review.range);

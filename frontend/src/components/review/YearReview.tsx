@@ -33,7 +33,9 @@ const MUTED = 'text-sm text-gray-500 dark:text-gray-400';
 const sum = (values: number[]) => values.reduce((total, v) => total + v, 0);
 
 /** A calendar year, read the way the budget page reads a month: how far it has come, then each month by group. */
-export function YearReview({ viewSwitch, isMobile }: { viewSwitch: ReactNode; isMobile: boolean }) {
+export function YearReview({ viewSwitch, isMobile, initialYear, onOpenMonth }: {
+    viewSwitch: ReactNode; isMobile: boolean; initialYear?: number; onOpenMonth?: (monthKey: string) => void;
+}) {
     const { t } = useTranslation('common');
     const { isAuthenticated, isDemo, isLoading: authLoading } = useAppMode();
     const router = useRouter();
@@ -42,7 +44,7 @@ export function YearReview({ viewSwitch, isMobile }: { viewSwitch: ReactNode; is
         if (!authLoading && signedOut) router.replace('/auth/signin');
     }, [authLoading, signedOut, router]);
     const thisYear = new Date().getFullYear();
-    const [year, setYear] = useState(() => defaultReviewYear());
+    const [year, setYear] = useState(() => initialYear ?? defaultReviewYear());
     const { report, previous, isLoading, isError, moves, balances } = useYearReview(year);
     const performance = useYearPerformance(year);
     const empty = !report || (Object.keys(report.spending).length === 0 && Object.keys(report.income).length === 0);
@@ -82,7 +84,7 @@ export function YearReview({ viewSwitch, isMobile }: { viewSwitch: ReactNode; is
                             <LargeExpenses report={report} className="lg:col-span-2" />
                             <WealthMoveCard {...moves} loading={balances.isLoading} error={balances.isError} period="year" />
                         </div>
-                        {!isMobile && <MonthTable report={report} />}
+                        {!isMobile && <MonthTable report={report} onOpenMonth={onOpenMonth} />}
                     </>
                 )}
             </div>
@@ -187,7 +189,7 @@ function LargeExpenses({ report, className }: { report: YearReport; className?: 
     );
 }
 
-function MonthTable({ report }: { report: YearReport }) {
+function MonthTable({ report, onOpenMonth }: { report: YearReport; onOpenMonth?: (monthKey: string) => void }) {
     const { t } = useTranslation('common');
     const { maskValue } = usePrivacy();
     const months = useMonthNames();
@@ -198,11 +200,15 @@ function MonthTable({ report }: { report: YearReport }) {
         <Card className="space-y-3">
             <div>
                 <h2 className={HEADING}>{t('review.year.table')}</h2>
-                <p className={MUTED}>{t('review.year.tableHint')}</p>
+                <p className={MUTED}>{t('review.year.tableHint')}{onOpenMonth && ` ${t('review.year.tableOpen')}`}</p>
             </div>
             <div className="overflow-x-auto">
                 <GroupTable rows={rows} heads={months.slice(0, report.elapsed)} averaged={[report.firstMonth - 1, report.finished]} withTotal
-                    below={[{ label: t('review.year.metric.earned'), values: earned }, { label: t('review.year.metric.kept'), values: kept }]}
+                    below={[
+                        { label: t('review.year.metric.earned'), values: earned }, { label: t('review.year.metric.kept'), values: kept },
+                        ...(report.invested.some((v) => v > 0) ? [{ label: t('review.invested'), values: report.invested }] : []),
+                    ]}
+                    onHead={onOpenMonth && ((i) => onOpenMonth(`${report.year}-${String(i + 1).padStart(2, '0')}`))}
                     money={(v) => (Math.round(v) === 0 ? '–' : maskValue(Math.round(v).toLocaleString()))} />
             </div>
         </Card>

@@ -37,14 +37,10 @@ import { transactionService } from '@/services/transactionService';
  * /reports (retired 2026-09-17), which read the same endpoints for a range you
  * picked; the difference was entirely in what gets left out.
  */
-function DesktopReviewPage({ viewSwitch }: { viewSwitch: ReactNode }) {
+function DesktopReviewPage({ viewSwitch, monthKey, setMonthKey }: { viewSwitch: ReactNode; monthKey: string; setMonthKey: (monthKey: string) => void }) {
     const { t } = useTranslation('common');
     const { isAuthenticated, isDemo, isLoading: authLoading } = useAppMode();
     const router = useRouter();
-
-    // Resolved once, on the client: a month picked during render would differ
-    // between the server pass and the first client one.
-    const [monthKey, setMonthKey] = useState(() => defaultReviewMonth());
 
     const {
         review,
@@ -189,6 +185,15 @@ function DesktopReviewPage({ viewSwitch }: { viewSwitch: ReactNode }) {
 export default function ReviewPage() {
     const isMobile = useIsMobile();
     const [view, setView] = useState<ReviewView>('month');
+    // Resolved once, or the month could change under the reader.
+    const [firstMonth] = useState(() => defaultReviewMonth());
+    // Kept here to survive the switch to the year, which opens on the picked month's own.
+    // Until one is picked the year has its own default: in January, the year just ended.
+    const [picked, setPicked] = useState<string>();
+    const openMonth = (monthKey: string) => {
+        setPicked(monthKey);
+        setView('month');
+    };
     if (isMobile === null) {
         return (
             <DashboardLayout>
@@ -197,6 +202,10 @@ export default function ReviewPage() {
         );
     }
     const viewSwitch = <ReviewViewSwitch view={view} onChange={setView} />;
-    if (view === 'year') return <YearReview viewSwitch={viewSwitch} isMobile={isMobile} />;
-    return isMobile ? <MobileReview viewSwitch={viewSwitch} /> : <DesktopReviewPage viewSwitch={viewSwitch} />;
+    if (view === 'year') {
+        return <YearReview viewSwitch={viewSwitch} isMobile={isMobile} onOpenMonth={openMonth}
+            initialYear={picked ? Number(picked.slice(0, 4)) : undefined} />;
+    }
+    const month = { viewSwitch, monthKey: picked ?? firstMonth, setMonthKey: setPicked };
+    return isMobile ? <MobileReview {...month} /> : <DesktopReviewPage {...month} />;
 }

@@ -33,8 +33,8 @@ export const CHANGELOG: ChangelogEntry[] = [
             {
                 emoji: '🗓️',
                 text: {
-                    zh: '「本月回顧」改名為「財務回顧」，上方可以切到「年」：全年收入、支出和存下的錢怎麼累積、12 個月 × 各大分類、大筆支出，以及資產從年初到年底的變化。',
-                    en: 'Month in Review is now Review, with a Year view: how earnings, spending and savings added up, every month by group, your largest expenses, and your balances from January to December.',
+                    zh: '「本月回顧」改名為「財務回顧」，上方可以切到「年」：全年收入、支出和存下的錢怎麼累積、12 個月 × 各大分類、大筆支出，以及資產從年初到年底的變化。電腦版的表格也列出每月買進多少投資，點月份就能看當月回顧。',
+                    en: 'Month in Review is now Review, with a Year view: how earnings, spending and savings added up, every month by group, your largest expenses, and your balances from January to December. On a computer the table also shows what you invested each month, and a month opens its own review.',
                 },
             },
             {

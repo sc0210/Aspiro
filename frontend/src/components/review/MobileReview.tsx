@@ -11,7 +11,6 @@ import { BiggerScreenHint } from '@/components/dashboard/BiggerScreenHint';
 import { useAppMode } from '@/hooks/useAppMode';
 import { useMonthReview } from '@/hooks/useMonthReview';
 import { useReviewTopTransactions } from '@/hooks/useReviewTopTransactions';
-import { defaultReviewMonth } from '@/lib/review';
 import { MonthPicker } from '@/components/review/MonthPicker';
 import { ReviewHero } from '@/components/review/ReviewHero';
 import { IncomeBreakdown, SpendingBreakdown } from '@/components/review/SpendingBreakdown';
@@ -29,11 +28,10 @@ import { PageHeader } from '@/components/layout/PageHeader';
  * desktop's two columns stacked. The year around it closes the page. Wealth
  * moves and goals are the "and also" of the month; they stay on the full page.
  */
-export function MobileReview({ viewSwitch }: { viewSwitch?: ReactNode }) {
+export function MobileReview({ viewSwitch, monthKey, setMonthKey }: { viewSwitch?: ReactNode; monthKey: string; setMonthKey: (monthKey: string) => void }) {
     const { t } = useTranslation(['common', 'dashboard']);
     const { isAuthenticated, isDemo, isLoading: authLoading } = useAppMode();
     const router = useRouter();
-    const [monthKey, setMonthKey] = useState(() => defaultReviewMonth());
     const { review, context, contextLoading, contextError, isLoading, isError } = useMonthReview(monthKey);
     // For TopTransactionsCard, which mounts after the month has loaded: ask now, not then.
     useReviewTopTransactions(review.range);
