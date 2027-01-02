@@ -80,9 +80,10 @@ async def generate_spending_alerts(
             continue
 
         # Spending, not every outflow: a stock purchase, a move to Emergency or
-        # a deposit (pass-through) is not "spending above your usual". Nor is a loan repaid early.
+        # a deposit (pass-through) is not "spending above your usual". Nor is a loan
+        # repaid early, or what a goal saved for.
         summary = await repo.get_summary(str(uid), month_start, today)
-        mtd = summary["living_expenses"] - summary["loan_prepaid"]
+        mtd = summary["living_expenses"] - summary["loan_prepaid"] - summary["goal_spent"]
         avg = await repo.usual_living_costs(uid, today)
         if not avg or avg <= 0:
             continue
