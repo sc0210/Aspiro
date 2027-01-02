@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslation } from 'react-i18next';
-import { ArrowTrendingUpIcon, ArrowTrendingDownIcon } from '@heroicons/react/24/outline';
+import { ArrowsRightLeftIcon, ArrowTrendingUpIcon, ArrowTrendingDownIcon } from '@heroicons/react/24/outline';
 import { Card } from '@/components/ui/Card';
 import { usePrivacy } from '@/contexts/PrivacyContext';
 import { formatTWD } from '@/utils/formatters';
@@ -15,8 +15,9 @@ import { ChangeChip } from './ChangeChip';
  *
  * Kept, not income and not spending — either alone can be read as a good month
  * and a bad one. Kept is measured on the user's own money (`MonthReview.kept`):
- * the bars below also show holdings traded, loans and pass-through money, but a
- * stock purchase is not a month that overspent. The verdict sentence above it
+ * income below also counts sales, loans and money from family, and holdings
+ * bought have a bar of their own, since a stock purchase is not a month that
+ * overspent. The verdict sentence above it
  * and the colour of the number come from the same `verdict`, so the words and
  * the colour cannot say different things.
  */
@@ -52,16 +53,16 @@ export function ReviewHero({ review }: ReviewHeroProps) {
     const { t, i18n } = useTranslation('common');
     const { maskValue } = usePrivacy();
 
-    const { income, expenses, kept, savingsRate, verdict } = review;
+    const { income, livingExpenses, invested, passedThrough, kept, savingsRate, verdict } = review;
     const partial = review.range.partial;
     // Not green for a month in progress: it is not a result yet.
     const tone = partial && verdict !== 'over' ? 'text-gray-900 dark:text-white' : TONE[verdict];
     const saved = kept >= 0;
-    // The bars count every row but transfers; say so when that differs from what "kept" counts.
-    const ownDiffers = review.ownIncome !== income || review.livingExpenses !== expenses;
-    // Both bars share one scale, so their lengths are comparable to each other
+    // Kept is not simply the first two bars' difference: say what it counts when it isn't.
+    const ownDiffers = review.ownIncome !== income;
+    // The bars share one scale, so their lengths are comparable to each other
     // rather than each filling its own row.
-    const scale = Math.max(income, expenses, 1);
+    const scale = Math.max(income, livingExpenses, invested, passedThrough, 1);
 
     return (
         <Card accent="primary" padding="none">
@@ -109,24 +110,44 @@ export function ReviewHero({ review }: ReviewHeroProps) {
                         change={review.incomeChange}
                         moreIsBetter
                         hasPrevious={review.hasPrevious}
-                        positive
+                        kind="in"
                     />
                     <Flow
-                        label={t('review.expenses', 'Spending')}
-                        amount={expenses}
-                        width={(expenses / scale) * 100}
-                        change={review.expensesChange}
+                        label={t('review.livingCosts', 'Living costs')}
+                        amount={livingExpenses}
+                        width={(livingExpenses / scale) * 100}
+                        change={review.livingExpensesChange}
                         moreIsBetter={false}
                         hasPrevious={review.hasPrevious}
-                        positive={false}
+                        kind="out"
                     />
+                    {invested > 0 && (
+                        <Flow
+                            label={t('review.invested', 'Investments bought')}
+                            amount={invested}
+                            width={(invested / scale) * 100}
+                            change={review.investedChange}
+                            hasPrevious={review.hasPrevious}
+                            kind="moved"
+                        />
+                    )}
+                    {passedThrough > 0 && (
+                        <Flow
+                            label={t('transactions:passThrough.badge', 'Not mine')}
+                            amount={passedThrough}
+                            width={(passedThrough / scale) * 100}
+                            change={review.passedThroughChange}
+                            hasPrevious={review.hasPrevious}
+                            kind="moved"
+                        />
+                    )}
                 </div>
 
                 {ownDiffers && (
                     <p className="mt-3 text-xs text-gray-500 dark:text-gray-400">
                         {t(
                             'review.ownMoneyNote',
-                            'Income and spending include investment trades, loans, family help, gifts, refunds and money that wasn\'t yours. What you kept counts only your own: {{earned}} from work and investments, {{living}} of living costs.',
+                            'Income includes investment sales, loans, family help, gifts, refunds and money that wasn\'t yours. Kept is {{earned}} from work and investments less {{living}} of living costs.',
                             {
                                 earned: maskValue(formatTWD(review.ownIncome)),
                                 living: maskValue(formatTWD(review.livingExpenses)),
@@ -144,7 +165,7 @@ export function ReviewHero({ review }: ReviewHeroProps) {
                 )}
 
                 <p className="mt-4 text-xs text-gray-500 dark:text-gray-400">
-                    {t('review.perDay', '{{amount}} a day · {{count}} transactions', {
+                    {t('review.perDay', 'Living costs {{amount}} a day · {{count}} transactions in all', {
                         amount: maskValue(formatTWD(review.perDay)),
                         count: review.transactionCount,
                     })}
@@ -159,28 +180,34 @@ interface FlowProps {
     amount: number;
     width: number;
     change: MonthReview['incomeChange'];
-    moreIsBetter: boolean;
+    /** Left out for `moved`, where neither way is good news. */
+    moreIsBetter?: boolean;
     hasPrevious: boolean;
-    positive: boolean;
+    kind: keyof typeof FLOW;
 }
 
-function Flow({ label, amount, width, change, moreIsBetter, hasPrevious, positive }: FlowProps) {
+const FLOW = {
+    in: { Icon: ArrowTrendingUpIcon, icon: 'text-prosperity-700 dark:text-prosperity-500', bar: 'bg-prosperity-500' },
+    out: { Icon: ArrowTrendingDownIcon, icon: 'text-error-700 dark:text-error-500', bar: 'bg-error-500' },
+    moved: { Icon: ArrowsRightLeftIcon, icon: 'text-indigo-700 dark:text-indigo-400', bar: 'bg-indigo-500' },
+};
+
+function Flow({ label, amount, width, change, moreIsBetter, hasPrevious, kind }: FlowProps) {
     const { maskValue } = usePrivacy();
-    const Icon = positive ? ArrowTrendingUpIcon : ArrowTrendingDownIcon;
+    const { Icon, icon, bar } = FLOW[kind];
 
     return (
         <div>
             <div className="flex items-center justify-between gap-2 mb-1.5">
-                <div className="flex items-center gap-2 min-w-0">
-                    <Icon
-                        className={cn(
-                            'w-4 h-4 flex-shrink-0',
-                            positive ? 'text-prosperity-700 dark:text-prosperity-500' : 'text-error-700 dark:text-error-500',
-                        )}
-                        aria-hidden="true"
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
+                    <Icon className={cn('w-4 h-4 flex-shrink-0', icon)} aria-hidden="true" />
+                    <span className="text-sm text-gray-600 dark:text-gray-300 whitespace-nowrap">{label}</span>
+                    <ChangeChip
+                        change={change}
+                        moreIsBetter={moreIsBetter ?? false}
+                        neutral={moreIsBetter === undefined}
+                        unavailable={!hasPrevious}
                     />
-                    <span className="text-sm text-gray-600 dark:text-gray-300 truncate">{label}</span>
-                    <ChangeChip change={change} moreIsBetter={moreIsBetter} unavailable={!hasPrevious} />
                 </div>
                 <span className="text-sm font-semibold text-gray-900 dark:text-white whitespace-nowrap">
                     {maskValue(formatTWD(amount))}
@@ -188,10 +215,7 @@ function Flow({ label, amount, width, change, moreIsBetter, hasPrevious, positiv
             </div>
             <div className="h-1.5 bg-gray-100 dark:bg-gray-700 rounded-full overflow-hidden">
                 <div
-                    className={cn(
-                        'h-full rounded-full',
-                        positive ? 'bg-prosperity-500' : 'bg-error-500',
-                    )}
+                    className={cn('h-full rounded-full', bar)}
                     style={{ width: `${Math.max(0, Math.min(100, width))}%` }}
                 />
             </div>

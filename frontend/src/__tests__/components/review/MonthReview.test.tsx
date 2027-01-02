@@ -174,6 +174,7 @@ describe('ReviewHero', () => {
         expect(screen.getByText('kept')).toBeInTheDocument();
         expect(screen.getByText('75% of your own income kept')).toBeInTheDocument();
         expect(screen.getByText('A strong month.')).toBeInTheDocument();
+        expect(screen.queryByText('Investments bought')).not.toBeInTheDocument();
     });
 
     it('does not call a month that ate into savings a good one', () => {
@@ -185,22 +186,25 @@ describe('ReviewHero', () => {
         expect(screen.queryByText(/% of your own income kept/)).not.toBeInTheDocument();
     });
 
-    it('judges a month that bought stock on what it kept, and says what the bars include', () => {
+    it('judges a month that bought stock on what it kept, and gives the purchase a bar of its own', () => {
         show(
             <ReviewHero
                 review={review({
-                    ...spending(60_000, [['Rent', 30_000], ['Investment Purchase', 300_000]]),
-                    ownIncome: 60_000,
-                    livingExpenses: 30_000,
+                    ...spending(90_000, [['Rent', 25_000], ['Investment Purchase', 300_000], ['Pass-through', 2_000]]),
+                    ownIncome: 50_000,
+                    livingExpenses: 25_000,
                 })}
             />,
         );
 
-        expect(screen.getByText('NT$30,000')).toBeInTheDocument();
+        expect(screen.getAllByText('NT$25,000')).toHaveLength(2); // kept, and living costs
         expect(screen.getByText('kept')).toBeInTheDocument();
+        expect(screen.getByText('Investments bought')).toBeInTheDocument();
+        expect(screen.getByText('NT$300,000')).toBeInTheDocument();
+        expect(screen.getByText('NT$2,000')).toBeInTheDocument();
         expect(screen.getByText('50% of your own income kept')).toBeInTheDocument();
         expect(screen.queryByText('You spent more than you earned.')).not.toBeInTheDocument();
-        expect(screen.getByText(/What you kept counts only your own: NT\$60,000 from work and investments, NT\$30,000 of living costs/)).toBeInTheDocument();
+        expect(screen.getByText(/Kept is NT\$50,000 from work and investments less NT\$25,000 of living costs/)).toBeInTheDocument();
     });
 
     it('refuses to state a savings rate against no income', () => {
@@ -216,7 +220,7 @@ describe('ReviewHero', () => {
         const partial = monthRange('2026-09', NOW);
         show(<ReviewHero review={buildMonthReview(partial, spending(0, [['Food', 31_000, 42]]), undefined)} />);
 
-        expect(screen.getByText('NT$3,100 a day · 42 transactions')).toBeInTheDocument();
+        expect(screen.getByText('Living costs NT$3,100 a day · 42 transactions in all')).toBeInTheDocument();
     });
 
     it('names the month the changes are measured against, and only when there is one', () => {
