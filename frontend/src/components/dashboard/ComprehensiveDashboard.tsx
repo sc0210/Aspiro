@@ -406,7 +406,7 @@ export function ComprehensiveDashboard() {
                 isLoading={goalsLoading}
                 onEdit={(goal) => setEditingGoalId(goal.id)}
                 onContribute={(goal) => setContributeGoalId(goal.id)}
-                portfolioTotalValue={memoizedDashboardData.stats.total_asset || 0}
+                portfolioTotalValue={memoizedDashboardData.stats.portfolio_wallet || 0}
                 compact
               />
             </section>

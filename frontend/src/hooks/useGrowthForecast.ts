@@ -37,6 +37,8 @@ interface GrowthForecastControls {
     horizonMonths: number;
     /** Share of monthly savings routed into investments, 0–100. The rest stays as cash. */
     investedPct: number;
+    /** The part of monthlySavings that is loan principal: it adds to the total, but is never invested. */
+    monthlyPrincipal?: number;
 }
 
 interface ForecastPoint {
@@ -76,9 +78,10 @@ function project(
     investedFraction: number,
     monthlyRate: number,
     horizonMonths: number,
+    principal: number,
 ): ForecastPoint[] {
-    const investedContribution = savings * investedFraction;
-    const cashContribution = savings * (1 - investedFraction);
+    const investedContribution = (savings - principal) * investedFraction;
+    const cashContribution = savings - investedContribution;
 
     let port = p0;
     let cash = c0;
@@ -97,7 +100,7 @@ export function useGrowthForecast(
     controls: GrowthForecastControls,
 ): GrowthForecastResult {
     const { totalAsset, portfolioWallet, monthlyIncome, monthlyExpenses } = inputs;
-    const { annualReturnPct, monthlySavings, horizonMonths, investedPct } = controls;
+    const { annualReturnPct, monthlySavings, horizonMonths, investedPct, monthlyPrincipal = 0 } = controls;
 
     return useMemo(() => {
         const startTotal = totalAsset;
@@ -114,8 +117,8 @@ export function useGrowthForecast(
         void monthlyIncome;
         void monthlyExpenses;
 
-        const points = project(p0, c0, monthlySavings, investedFraction, monthlyRate, horizon);
-        const baselinePoints = project(p0, c0, monthlySavings, investedFraction, 0, horizon);
+        const points = project(p0, c0, monthlySavings, investedFraction, monthlyRate, horizon, monthlyPrincipal);
+        const baselinePoints = project(p0, c0, monthlySavings, investedFraction, 0, horizon, monthlyPrincipal);
 
         const projectedTotal = points[points.length - 1].total;
         const baselineTotal = baselinePoints[baselinePoints.length - 1].total;
@@ -133,5 +136,5 @@ export function useGrowthForecast(
             baselineTotal,
             marketContribution,
         };
-    }, [totalAsset, portfolioWallet, monthlyIncome, monthlyExpenses, annualReturnPct, monthlySavings, horizonMonths, investedPct]);
+    }, [totalAsset, portfolioWallet, monthlyIncome, monthlyExpenses, annualReturnPct, monthlySavings, horizonMonths, investedPct, monthlyPrincipal]);
 }

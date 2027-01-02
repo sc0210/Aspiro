@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import Link from 'next/link';
 import { useTranslation } from 'react-i18next';
 import {
     ArrowTrendingUpIcon,
@@ -19,14 +19,15 @@ import {
     ReferenceLine,
 } from 'recharts';
 import { usePrivacy } from '@/contexts/PrivacyContext';
-import { useAppMode } from '@/hooks/useAppMode';
 import { useWalletTrends, type WalletTrendDataPoint } from '@/hooks/useWalletTrends';
-import { portfolioService } from '@/services/portfolioService';
 import { formatTWD, formatTWDCompact } from '@/utils/formatters';
 import { cn } from '@/utils/cn';
 import { useGrowthForecast } from '@/hooks/useGrowthForecast';
 import { useExpenseBreakdown } from '@/hooks/useExpenseBreakdown';
-import { useGoalPlanning, type GoalPlan } from '@/hooks/useGoalPlanning';
+import { useGoals } from '@/hooks/useGoals';
+import { useYearOfMonths } from '@/hooks/useYearOfMonths';
+import { planGoals, planInputs, savingPace } from '@/lib/goals/goalPlan';
+import { portfolioCreditedGoal } from '@/utils/goalMatchers';
 import { netWorthOf } from '@/lib/dashboard/periodChange';
 import { Card } from '@/components/ui/Card';
 import { niceAxis } from '@/utils/niceAxis';
@@ -37,7 +38,7 @@ interface GrowthForecastCardProps {
         total_asset: number;
         total_debt?: number;
         portfolio_wallet: number;
-        emergency_wallet?: number;
+        emergencyFundMonths?: number | null;
         monthlyIncome: number;
         monthlyExpenses: number;
     };
@@ -45,8 +46,11 @@ interface GrowthForecastCardProps {
 }
 
 
-const FALLBACK_RETURN = 7; // typical long-run global-index average
+// The long-run average of a global index. Not the portfolio's own past return: a good
+// year or two, carried forward, doubles the money on paper.
+const TYPICAL_RETURN = 7;
 const HORIZONS = [6, 12, 36] as const;
+const MAX_GOALS = 4;
 
 const COLORS = {
     estimate: SERIES.indigo, // indigo-500 — full projection (savings + investment return)
@@ -84,34 +88,18 @@ interface TooltipPayloadItem {
 }
 
 export function GrowthForecastCard({ stats, loading = false }: GrowthForecastCardProps) {
-    const { t, i18n } = useTranslation('dashboard');
+    const { t, i18n } = useTranslation(['dashboard', 'goals']);
     const { isValueVisible } = usePrivacy();
-    const { isDemo, session } = useAppMode();
 
     // Real ~3-month history — used to overlay actual vs. estimate so the forecast is
     // anchored to reality rather than a bare straight line. A shorter window keeps the
     // overlay focused on recent, comparable months (avoids early data-entry ramps).
     const { data: history90d = [] } = useWalletTrends('90d');
 
-    // Auto-default the annual return from the portfolio's own annualized CAGR.
-    const { data: riskMetrics } = useQuery({
-        queryKey: ['portfolio-risk-metrics', session?.user?.email || 'demo'],
-        queryFn: () => portfolioService.getRiskMetrics(),
-        enabled: !isDemo,
-        staleTime: 5 * 60 * 1000,
-        gcTime: 15 * 60 * 1000,
-        retry: false,
-        refetchOnWindowFocus: false,
-    });
-
     const realSavings = Math.round(stats.monthlyIncome - stats.monthlyExpenses);
     const defaultInvestedPct = stats.total_asset > 0
         ? Math.round(clamp((stats.portfolio_wallet / stats.total_asset) * 100, 0, 100))
         : 50;
-    const cagr = riskMetrics?.cagrPercentage;
-    const hasCagr = typeof cagr === 'number' && Number.isFinite(cagr) && (riskMetrics?.hasHistoricalData ?? false);
-    const defaultReturn = hasCagr ? clamp(Math.round((cagr as number) * 10) / 10, 0, 30) : FALLBACK_RETURN;
-
     // Categorised 3-month expense + income averages for a realistic monthly burn.
     const breakdown = useExpenseBreakdown();
 
@@ -122,7 +110,7 @@ export function GrowthForecastCard({ stats, loading = false }: GrowthForecastCar
     const [expenseOverrides, setExpenseOverrides] = useState<Record<string, number>>({});
     const [includeOverrides, setIncludeOverrides] = useState<Record<string, boolean>>({});
 
-    const annualReturnPct = returnOverride ?? defaultReturn;
+    const annualReturnPct = returnOverride ?? TYPICAL_RETURN;
     const investedPct = investedOverride ?? defaultInvestedPct;
 
     // Each expense bucket is included by default when it looks routine, and its amount
@@ -142,6 +130,7 @@ export function GrowthForecastCard({ stats, loading = false }: GrowthForecastCar
     // Net savings — derived from the editable breakdown when we have categorised data,
     // otherwise the coarse dashboard income−expense figure.
     const monthlySavings = breakdown.hasData ? effectiveIncome - includedExpense : realSavings;
+    const monthlyPrincipal = breakdown.hasData ? breakdown.monthlyPrincipal : 0;
 
     const expensesDirty = incomeOverride !== null || Object.keys(expenseOverrides).length > 0 || Object.keys(includeOverrides).length > 0;
     const isDirty = returnOverride !== null || investedOverride !== null || expensesDirty;
@@ -161,7 +150,8 @@ export function GrowthForecastCard({ stats, loading = false }: GrowthForecastCar
     // Forward projection is ALWAYS anchored at today's NET worth (assets − debt), so
     // the future line starts from where the user actually is. Debt is held flat — its
     // interest is already deducted from monthly savings via the expense breakdown, and
-    // principal paydown is net-neutral (cash down, debt down by the same amount).
+    // principal paydown is net-neutral (cash down, debt down by the same amount), so
+    // the breakdown leaves it out.
     const nowTotal = stats.total_asset - (stats.total_debt ?? 0);
     const forecast = useGrowthForecast(
         {
@@ -170,7 +160,7 @@ export function GrowthForecastCard({ stats, loading = false }: GrowthForecastCar
             monthlyIncome: stats.monthlyIncome,
             monthlyExpenses: stats.monthlyExpenses,
         },
-        { annualReturnPct, monthlySavings, horizonMonths, investedPct },
+        { annualReturnPct, monthlySavings, horizonMonths, investedPct, monthlyPrincipal },
     );
 
     const projectedTotal = forecast.points[horizonMonths]?.total ?? nowTotal;
@@ -182,15 +172,19 @@ export function GrowthForecastCard({ stats, loading = false }: GrowthForecastCar
     const futureSavings = (forecast.baselinePoints[horizonMonths]?.total ?? 0) - nowTotal;
     const marketContribution = futureGrowth - futureSavings;
 
-    // Goal-backed planning: per-goal ETA / required-extra under the SAME model,
-    // so the chips and the chart always agree.
-    const { plans: goalPlans } = useGoalPlanning({
-        netWorth: nowTotal,
-        portfolioWallet: stats.portfolio_wallet,
-        monthlySavings,
-        annualReturnPct,
-        investedPct,
-    });
+    // The goals at the pace /goals plans them by. Not "when net worth passes the target":
+    // that counted the same money, and money tied up in holdings, toward every goal.
+    const { data: goals } = useGoals();
+    const { data: trends } = useYearOfMonths();
+    const goalPlans = useMemo(() => {
+        const list = goals ?? [];
+        // The retirement goal grows with the portfolio, not with monthly saving.
+        const retirementId = portfolioCreditedGoal(list)?.id;
+        const inputs = planInputs(list.filter((g) => g.status === 'active' && g.id !== retirementId));
+        return trends ? planGoals(inputs, savingPace(trends).monthly ?? 0).goals : [];
+    }, [goals, trends]);
+
+    const openGoals = goalPlans.filter((g) => g.status !== 'done').slice(0, MAX_GOALS);
 
     // Past replay: de-grow today's assets backward month by month (the inverse of the
     // forward step) so the estimate line passes exactly through today's real value and
@@ -198,8 +192,8 @@ export function GrowthForecastCard({ stats, loading = false }: GrowthForecastCar
     const pastEstimate = useMemo(() => {
         const monthlyRate = annualReturnPct / 100 / 12;
         const invFrac = clamp(investedPct / 100, 0, 1);
-        const investedContribution = monthlySavings * invFrac;
-        const cashContribution = monthlySavings * (1 - invFrac);
+        const investedContribution = (monthlySavings - monthlyPrincipal) * invFrac;
+        const cashContribution = monthlySavings - investedContribution;
         let port = stats.portfolio_wallet;
         let cash = nowTotal - stats.portfolio_wallet;
         const back: number[] = [port + cash]; // index 0 = now
@@ -209,7 +203,7 @@ export function GrowthForecastCard({ stats, loading = false }: GrowthForecastCar
             back.push(port + cash);
         }
         return back; // back[i] = estimate i months before now
-    }, [annualReturnPct, investedPct, monthlySavings, stats.portfolio_wallet, nowTotal, pastMonths]);
+    }, [annualReturnPct, investedPct, monthlySavings, monthlyPrincipal, stats.portfolio_wallet, nowTotal, pastMonths]);
 
     // The anchor is the newest bucket we hold data for. Trends are computed live
     // through the server's business day, so that is normally the current month,
@@ -262,21 +256,11 @@ export function GrowthForecastCard({ stats, loading = false }: GrowthForecastCar
         : new Date(anchorDate.getFullYear(), anchorDate.getMonth() + pastMonths, 1)
             .toLocaleDateString(i18n.language, { month: 'short' });
 
-    // Goal target lines drawn on the chart — only targets near the projected range
-    // (≤125% of the curve max), so a far-off goal (e.g. retirement) doesn't crush
-    // the axis. Distant goals still appear in the chips below with their ETA.
-    const chartGoals = useMemo(() => {
-        const curveMax = Math.max(0, ...chartData.flatMap(p => [p.actual, p.estFuture].filter((v): v is number => v != null)));
-        return goalPlans.filter(g => g.targetAmount > 0 && g.targetAmount <= curveMax * 1.25);
-    }, [goalPlans, chartData]);
-
     const yAxis = useMemo(() => {
         const values = chartData.flatMap(p => [p.actual, p.estPast, p.estFuture].filter((v): v is number => v != null));
         if (!values.length) return { domain: [0, 1] as [number, number], ticks: [] as number[] };
-        // Include visible goal lines so they always land inside the plot area.
-        const withGoals = values.concat(chartGoals.map(g => g.targetAmount));
-        return niceAxis(Math.min(...withGoals), Math.max(...withGoals));
-    }, [chartData, chartGoals]);
+        return niceAxis(Math.min(...values), Math.max(...values));
+    }, [chartData]);
 
     const horizonLabel = horizonMonths === 6
         ? t('growthForecast.in6mo', 'In 6 months')
@@ -286,16 +270,15 @@ export function GrowthForecastCard({ stats, loading = false }: GrowthForecastCar
 
     const gainPositive = gain >= 0;
 
-    // ── Stage ladder: foundation → debt → near goals → far goals ────────────
+    // ── Stage ladder: foundation → debt → goals ─────────────────────────────
     // Each stage has one gate metric; the first non-green stage is where the
     // user's next effort belongs.
     type StageState = 'ok' | 'warn' | 'todo' | 'none';
     const stages = useMemo((): Array<{ key: string; state: StageState; label: string; metric: string }> => {
         const list: Array<{ key: string; state: StageState; label: string; metric: string }> = [];
 
-        // 1. Foundation — emergency runway in months of current spending.
-        const emergency = stats.emergency_wallet ?? 0;
-        const runway = includedExpense > 0 ? emergency / includedExpense : null;
+        // 1. Foundation — the same runway as the wallet card.
+        const runway = stats.emergencyFundMonths ?? null;
         list.push({
             key: 'foundation',
             label: t('growthForecast.stageFoundation', 'Safety net'),
@@ -303,41 +286,29 @@ export function GrowthForecastCard({ stats, loading = false }: GrowthForecastCar
             metric: runway === null ? '—' : `${runway.toFixed(1)} ${t('growthForecast.months', 'mo')}`,
         });
 
-        // 2. Debt — monthly interest burden relative to income.
-        const debtMo = breakdown.categories.find(c => c.key === 'debtInterest')?.monthlyAvg ?? 0;
+        // 2. Debt — what is owed, judged by its monthly interest against income.
+        const debt = stats.total_debt ?? 0;
+        const interest = breakdown.categories.find(c => c.key === 'debtInterest')?.monthlyAvg ?? 0;
         list.push({
             key: 'debt',
             label: t('growthForecast.stageDebt', 'Debt'),
-            state: debtMo <= 0 ? 'ok' : debtMo <= effectiveIncome * 0.1 ? 'warn' : 'todo',
-            metric: debtMo <= 0 ? t('growthForecast.debtFree', 'none') : `${formatTWDCompact(debtMo)}/${t('growthForecast.months', 'mo')}`,
+            state: debt <= 0 ? 'ok' : interest <= effectiveIncome * 0.1 ? 'warn' : 'todo',
+            metric: debt <= 0 ? t('growthForecast.debtFree', 'none') : formatTWDCompact(debt),
         });
 
-        // 3 + 4. Goals split by horizon: near (≤2y) vs far.
-        const nowMs = Date.now();
-        const isNear = (p: GoalPlan) => {
-            if (p.targetDate) return (new Date(p.targetDate).getTime() - nowMs) / (1000 * 60 * 60 * 24 * 30.44) <= 24;
-            return p.etaMonths !== null && p.etaMonths <= 24;
-        };
-        const bucket = (plans: GoalPlan[], key: string, label: string) => {
-            if (!plans.length) { list.push({ key, label, state: 'none', metric: '—' }); return; }
-            const short = plans.filter(p => p.status === 'short' || p.status === 'unreachable');
-            const shortSum = short.reduce((s, p) => s + (p.requiredExtraPerMonth ?? 0), 0);
-            list.push({
-                key,
-                label,
-                state: short.length === 0 ? 'ok' : 'warn',
-                metric: short.length === 0
-                    ? t('growthForecast.onTrack', 'on track')
-                    : shortSum > 0
-                        ? t('growthForecast.shortBy', 'short {{amount}}/mo', { amount: formatTWDCompact(shortSum) })
-                        : t('growthForecast.beyondPlan', '40y+'),
-            });
-        };
-        bucket(goalPlans.filter(isNear), 'nearGoals', t('growthForecast.stageNearGoals', 'Near goals'));
-        bucket(goalPlans.filter(p => !isNear(p)), 'farGoals', t('growthForecast.stageFarGoals', 'Far goals'));
+        // 3. Goals — how many will miss their date, by the rule of the goal cards (goalBehind).
+        const behind = goalPlans.filter(g => g.status === 'late' || (g.status === 'stalled' && !!g.targetDate)).length;
+        list.push({
+            key: 'goals',
+            label: t('growthForecast.stage_goals'),
+            state: goalPlans.length === 0 ? 'none' : behind === 0 ? 'ok' : 'warn',
+            metric: goalPlans.length === 0 ? '—' : behind === 0
+                ? t('growthForecast.onTrack', 'on track')
+                : t('growthForecast.goalsBehind', { behind, total: goalPlans.length }),
+        });
 
         return list;
-    }, [stats.emergency_wallet, includedExpense, breakdown.categories, effectiveIncome, goalPlans, t]);
+    }, [stats.emergencyFundMonths, stats.total_debt, breakdown.categories, effectiveIncome, goalPlans, t]);
 
     const handleReset = () => {
         setReturnOverride(null);
@@ -474,17 +445,6 @@ export function GrowthForecastCard({ stats, loading = false }: GrowthForecastCar
                         {hasHistory && (
                             <ReferenceLine x={nowLabel} stroke="currentColor" className="text-gray-500 dark:text-gray-400" strokeDasharray="3 3" label={{ value: t('growthForecast.now', 'Now'), position: 'insideTopRight', fontSize: 10, fill: 'currentColor' }} />
                         )}
-                        {/* Goal target lines — where the projection crosses = when it's affordable */}
-                        {chartGoals.map(g => (
-                            <ReferenceLine
-                                key={g.id}
-                                y={g.targetAmount}
-                                stroke={SERIES.amber}
-                                strokeDasharray="6 4"
-                                strokeOpacity={0.75}
-                                label={{ value: `${g.icon} ${isValueVisible ? formatTWDCompact(g.targetAmount) : '•••'}`, position: 'insideBottomRight', fontSize: 10, fill: '#d97706' }}
-                            />
-                        ))}
                         <Tooltip
                             cursor={{ stroke: COLORS.estimate, strokeWidth: 1.5, strokeDasharray: '5 5' }}
                             content={({ active, payload }) => {
@@ -542,35 +502,26 @@ export function GrowthForecastCard({ stats, loading = false }: GrowthForecastCar
                 </ResponsiveContainer>
             </div>
 
-            {/* Goal chips: per-goal affordability under the current plan */}
-            {goalPlans.length > 0 && (
-                <div className="flex flex-wrap gap-1.5 mt-3">
-                    {goalPlans.map(g => {
-                        const eta = g.etaMonths;
-                        const etaText = g.status === 'affordable'
-                            ? t('growthForecast.affordableNow', 'affordable now')
-                            : eta !== null
-                                ? new Date(new Date().getFullYear(), new Date().getMonth() + eta, 1)
-                                    .toLocaleDateString(i18n.language, { year: 'numeric', month: 'short' })
-                                : t('growthForecast.beyondPlan', '40y+');
+            {/* Each goal at the pace of the plan on /goals; the sliders here do not move it. */}
+            {openGoals.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5 mt-3">
+                    {openGoals.map(g => {
+                        const good = g.status === 'onTrack';
+                        const date = g.eta ? new Date(Number(g.eta.slice(0, 4)), Number(g.eta.slice(5)) - 1, 1)
+                            .toLocaleDateString(i18n.language, { year: 'numeric', month: 'short' }) : '';
                         return (
                             <span key={g.id} className="inline-flex items-center gap-1.5 rounded-full border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/60 px-2.5 py-1 text-xs text-gray-600 dark:text-gray-300">
-                                <span aria-hidden="true">{g.icon}</span>
                                 <span className="font-medium truncate max-w-[8rem]" title={g.title}>{g.title}</span>
-                                <span className="tabular-nums text-gray-500 dark:text-gray-400">{etaText}</span>
-                                {g.status === 'short' && g.requiredExtraPerMonth != null && (
-                                    <span className="font-semibold text-error-700 dark:text-error-400 tabular-nums">
-                                        {t('growthForecast.shortBy', 'short {{amount}}/mo', { amount: isValueVisible ? formatTWDCompact(g.requiredExtraPerMonth) : '•••' })}
-                                    </span>
-                                )}
-                                {(g.status === 'onTrack' || g.status === 'affordable') && (
-                                    <span className="font-semibold text-prosperity-700 dark:text-prosperity-400">
-                                        {t('growthForecast.onTrack', 'on track')}
-                                    </span>
-                                )}
+                                <span className={cn('tabular-nums', good ? 'font-semibold text-prosperity-700 dark:text-prosperity-400'
+                                    : g.status === 'late' ? 'font-semibold text-amber-700 dark:text-amber-400' : 'text-gray-500 dark:text-gray-400')}>
+                                    {g.status === 'noDate' ? date : t(`goals:plan.status.${g.status}`, { date, count: g.lateMonths })}
+                                </span>
                             </span>
                         );
                     })}
+                    <Link href="/goals" className="rounded text-xs font-medium text-primary-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:text-primary-400">
+                        {t('goals:plan.title')} →
+                    </Link>
                 </div>
             )}
 
@@ -589,9 +540,7 @@ export function GrowthForecastCard({ stats, loading = false }: GrowthForecastCar
                                 className="w-full h-11 sm:h-6 cursor-pointer accent-indigo-600"
                             />
                             <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                                {hasCagr && returnOverride === null
-                                    ? t('growthForecast.fromCagr', 'from your portfolio (CAGR)')
-                                    : t('growthForecast.returnHint', 'expected yearly growth')}
+                                {t('growthForecast.returnHint')}
                             </p>
                         </div>
                         {/* % invested */}
@@ -656,6 +605,9 @@ export function GrowthForecastCard({ stats, loading = false }: GrowthForecastCar
                         <p className="text-sm text-gray-500 dark:text-gray-400 pt-2 pb-1">
                             {t('growthForecast.expensesTitle', 'Monthly expenses — {{months}}-month average (tap to edit)', { months: breakdown.monthsAveraged })}
                         </p>
+                        {breakdown.categories.some((c) => c.key === 'debtInterest') && (
+                            <p className="text-xs text-gray-500 dark:text-gray-400 pb-1">{t('growthForecast.interestOnly')}</p>
+                        )}
                         <div className="space-y-1.5 overflow-y-auto max-h-64 lg:max-h-80 pr-1 -mr-1">
                             {breakdown.categories.map((c) => {
                                 const included = isIncluded(c);
@@ -706,9 +658,9 @@ export function GrowthForecastCard({ stats, loading = false }: GrowthForecastCar
             )}
             </div>{/* end 2:1 grid */}
 
-            {/* Stage ladder — compact 4-step strip showing which financial stage
+            {/* Stage ladder — compact 3-step strip showing which financial stage
                 the user is in and what the gate metric for each stage is. */}
-            <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <div className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-2">
                 {stages.map((s, i) => {
                     const stateStyle = {
                         ok: 'bg-prosperity-50 dark:bg-prosperity-900/20 border-prosperity-200 dark:border-prosperity-700 text-prosperity-700 dark:text-prosperity-300',

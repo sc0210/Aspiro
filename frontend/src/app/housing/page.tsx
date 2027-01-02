@@ -32,7 +32,7 @@ function DesktopHousingPage() {
     const [derived, setDerived] = useState<SimulatorDerived>(INITIAL_DERIVED);
     const [ceiling, setCeiling] = useState<{ maxPrice: number; cashPct: number } | null>(null);
     const handleDerived = useCallback((d: SimulatorDerived) => setDerived(d), []);
-    const { seed, affordability, houseContext, cashFlowBasisMonths, showSpinner, loadFailed, retry, startingPrice } = useHousingModel(derived);
+    const { seed, afterLoans, affordability, houseContext, cashFlowBasisMonths, showSpinner, loadFailed, retry, startingPrice } = useHousingModel(derived);
 
     return (
         <DashboardLayout>
@@ -59,8 +59,8 @@ function DesktopHousingPage() {
                             onCeiling={setCeiling}
                         />
                         <PriceToIncomePanel housePrice={derived.housePrice} monthlyIncome={seed.monthlyIncome} cashFlowBasisMonths={cashFlowBasisMonths}
-                            terms={derived.terms} monthlyExpenses={seed.monthlyExpenses} saved={seed.liquidFunds} />
-                        <DownPaymentFundCard housePrice={derived.housePrice} terms={derived.terms} monthlySaving={seed.monthlyIncome - seed.monthlyExpenses} />
+                            terms={derived.terms} monthlyExpenses={seed.monthlyExpenses} saved={seed.liquidFunds} afterLoans={afterLoans} />
+                        <DownPaymentFundCard housePrice={derived.housePrice} terms={derived.terms} monthlySaving={seed.monthlyIncome - seed.monthlyExpenses} afterLoans={afterLoans} />
                         {ceiling && <HousingPriceMap buyingPower={ceiling.maxPrice} cashPct={ceiling.cashPct} />}
                         <ReadinessScorecard
                             seed={seed}

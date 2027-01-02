@@ -20,6 +20,7 @@ from app.modules.portfolio.repositories import PortfolioRepository
 from app.modules.users.repositories import UserRepository
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.utils.date_utils import DateRangeCalculator
+from app.utils.datetime_helpers import business_today
 from .schemas import (
     PeriodEnum,
     DashboardStatsResponse,
@@ -331,9 +332,7 @@ class DashboardService:
                     "total_gain_loss_percentage", 0.0
                 ),
                 credit_utilization=0.0,
-                emergency_fund_months=self._calc_emergency_fund_months(
-                    emergency_wallet, living_expenses, period
-                ),
+                emergency_fund_months=await self._emergency_fund_months(user_id, emergency_wallet),
                 period=period.value,
                 currency="USD",
                 last_updated=datetime.now(timezone.utc),
@@ -363,38 +362,17 @@ class DashboardService:
         return DateRangeCalculator.get_range_for_dashboard_period(period.value)
 
 
-    def _calc_emergency_fund_months(
-        self,
-        emergency_wallet: Decimal,
-        period_expenses: Decimal,
-        period: "PeriodEnum",
-    ) -> float:
-        """Return how many months the emergency fund covers at current spending rate.
+    async def _emergency_fund_months(self, user_id: str, emergency_wallet: Decimal) -> Optional[float]:
+        """How many months of usual living costs the Emergency Wallet covers.
 
-        The window is measured, not looked up. A static period→months table had
-        listed three of the eight periods the selector offers and defaulted the
-        rest to one month, so the same fund and the same spending rate read six
-        times shorter on "6M" than on "30D" — the figure moved when only the
-        selector had.
-
-        A table cannot get this right even when complete: "month" and "ytd" are
-        to-date windows that grow through the period, and "6m" is anchored to the
-        1st of the month six months back, which is 209 days at the end of a long
-        August, not 180. Asking `_get_date_range` — the same function that
-        selected the expenses — is the only way the numerator and denominator
-        describe the same span.
+        Over the last finished months, whatever period is selected: a month two days
+        old, scaled up to a whole one, read as years of cover every 1st. None until a
+        month with spending has finished.
         """
-        date_from, date_to = self._get_date_range(period)
-        # Both bounds are inclusive — "7d" resolves to a range whose difference
-        # is 6 — so the day count needs the +1 that the rest of this file and
-        # reports/services.py already apply. Without it every window ran a day
-        # short: 3% on 30d, 14% on 7d.
-        window_days = max((date_to - date_from).days + 1, 1)
-        period_months = Decimal(str(window_days)) / Decimal("30")
-        monthly_expenses = Decimal(str(period_expenses)) / period_months
-        if monthly_expenses <= 0:
-            return 0.0
-        return round(float(emergency_wallet / monthly_expenses), 2)
+        usual = await self.transaction_repo.usual_living_costs(user_id, business_today())
+        if not usual or usual <= 0:
+            return None
+        return round(float(emergency_wallet / usual), 2)
 
     async def _get_goals_summary(self, user_id: str) -> Dict[str, Any]:
         """Get summary of user's goals - Goals module removed, returning empty data"""

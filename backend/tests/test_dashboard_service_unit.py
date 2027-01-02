@@ -4,7 +4,6 @@ Pure methods are tested directly; methods with DB access are tested with mocked 
 """
 
 import pytest
-from datetime import date
 from decimal import Decimal
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -85,84 +84,16 @@ class TestGetGoalsSummary:
         assert result["total_current"] == Decimal("0")
 
 
-class TestEmergencyFundMonthsScaling:
-    """The window has to be measured before dividing.
-
-    A static period→months table listed three of the eight periods the selector
-    offers and defaulted the rest to one month, so the same fund and the same
-    spending rate read six times shorter on 6M than on 30D — the number moved
-    when only the selector had. The window is now derived from the same date
-    range that selected the expenses, so no period can be missing from it.
-    """
-
-    FUND = Decimal("560000")
-    PER_MONTH = Decimal("100000")
-
-    @staticmethod
-    def _inclusive_days(date_from, date_to) -> int:
-        """Days in a range whose ends are both inclusive.
-
-        Stated once, here, and anchored against a real calendar by
-        `test_windows_resolve_to_the_days_a_calendar_would_count` below — an
-        earlier version of these tests re-derived the span exactly as the code
-        did, so an off-by-one cancelled between numerator and denominator and
-        every assertion passed while the window ran a day short.
-        """
-        return (date_to - date_from).days + 1
-
-    def _months_for(self, period):
-        """Cover reported for one steady 100k/month rate over `period`."""
-        service = make_service()
-        date_from, date_to = service._get_date_range(period)
-        days = self._inclusive_days(date_from, date_to)
-        spend = self.PER_MONTH * Decimal(days) / Decimal("30")
-        return service._calc_emergency_fund_months(self.FUND, spend, period)
+class TestEmergencyFundMonths:
+    """Cover is the fund over the usual month, whatever period is selected."""
 
     @pytest.mark.unit
-    @pytest.mark.parametrize("period", list(PeriodEnum))
-    def test_one_spend_rate_reads_the_same_in_every_window(self, period):
-        # Every period the enum defines, so a new one cannot be forgotten.
-        assert self._months_for(period) == pytest.approx(5.6, abs=0.05)
-
-    @pytest.mark.unit
-    @pytest.mark.parametrize(
-        "period,expected_from,expected_days",
-        [
-            # Counted off a calendar by hand, not derived from the code: on the
-            # 15th, month-to-date is the 1st through the 15th, which is fifteen
-            # days — the span the previous version divided by fourteen.
-            (PeriodEnum.MONTH, date(2026, 8, 1), 15),
-            (PeriodEnum.SEVEN_DAYS, date(2026, 8, 9), 7),
-            (PeriodEnum.THIRTY_DAYS, date(2026, 7, 17), 30),
-            (PeriodEnum.YEAR_TO_DATE, date(2026, 1, 1), 227),
-        ],
-    )
-    def test_windows_resolve_to_the_days_a_calendar_would_count(
-        self, period, expected_from, expected_days
-    ):
-        service = make_service()
-        # Patch only "what day is it", not the date class. The old form replaced
-        # `date` wholesale and needed a side_effect to keep `date(y, m, 1)` working;
-        # business_today() is the single seam now, so the construction is left alone.
-        with patch("app.utils.date_utils.business_today", return_value=date(2026, 8, 15)):
-            date_from, date_to = service._get_date_range(period)
-            assert (date_from, date_to) == (expected_from, date(2026, 8, 15))
-            assert self._inclusive_days(date_from, date_to) == expected_days
-
-            # And the cover reported for a steady 100k/month over that many days
-            # is 5.6 — computed here from the hand-counted span, so a wrong
-            # divisor in the service cannot cancel out.
-            spend = self.PER_MONTH * Decimal(expected_days) / Decimal(30)
-            assert service._calc_emergency_fund_months(
-                self.FUND, spend, period
-            ) == pytest.approx(5.6, abs=0.05)
-
-    @pytest.mark.unit
-    def test_no_spending_reports_zero_rather_than_dividing(self):
-        service = make_service()
-        assert service._calc_emergency_fund_months(
-            self.FUND, Decimal("0"), PeriodEnum.THIRTY_DAYS
-        ) == 0.0
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("usual, months", [(Decimal("100000"), 5.6), (None, None), (Decimal("0"), None)])
+    async def test_the_fund_over_the_usual_month(self, usual, months):
+        svc = make_service()
+        svc.transaction_repo.usual_living_costs = AsyncMock(return_value=usual)
+        assert await svc._emergency_fund_months("user-id", Decimal("560000")) == months
 
 
 # ─── DashboardService.get_dashboard_stats: savings rate ─────────────────────
@@ -181,6 +112,7 @@ class TestSavingsRateIsOnOwnMoney:
             "total_income": Decimal("150000"), "total_expenses": Decimal("230000"),
             "own_income": Decimal("100000"), "living_expenses": Decimal("30000"),
         })
+        svc.transaction_repo.usual_living_costs = AsyncMock(return_value=None)
         svc._get_goals_summary = AsyncMock(return_value={})
         svc._get_portfolio_summary = AsyncMock(return_value={})
         svc._calculate_all_wallets = AsyncMock(return_value=(Decimal("0"),) * 3)

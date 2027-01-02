@@ -41,7 +41,7 @@ def build_stats_payload(
     total_income: float,
     total_expenses: float,
     portfolio_value: float,
-    emergency_fund_months: float,
+    emergency_fund_months: Optional[float],
     portfolio_change: float = 0.0,
     upcoming_bills: int = 0,
     investment_return: float = 0.0,
@@ -63,10 +63,9 @@ def build_stats_payload(
     worked out here, because neither is a view of the wallets. portfolio_value
     is the legacy sum of the portfolio AND emergency wallets
     (`services.py::get_dashboard_stats`), and coverage has to divide by a
-    MONTHLY spending rate — `_calc_emergency_fund_months` measures the window
-    to get one, which is why the same fund no longer reads six times shorter on
-    6M than on 30D. Deriving either from what is in scope here silently
-    undoes that.
+    MONTHLY spending rate — `_emergency_fund_months` takes the last finished
+    months', whatever period is selected. Deriving either from what is in scope
+    here silently undoes that.
     """
     total_asset = life_wallet + portfolio_wallet + emergency_wallet
     net_saved = total_income - total_expenses
@@ -301,7 +300,7 @@ async def get_dashboard_stats(
                 total_income=float(stats_response.total_income or 0),
                 total_expenses=float(stats_response.total_expenses or 0),
                 portfolio_value=float(stats_response.portfolio_value or 0),
-                emergency_fund_months=float(stats_response.emergency_fund_months or 0),
+                emergency_fund_months=stats_response.emergency_fund_months,
                 portfolio_change=float(stats_response.portfolio_change or 0),
                 upcoming_bills=int(stats_response.upcoming_bills or 0),
                 investment_return=float(stats_response.investment_return or 0),

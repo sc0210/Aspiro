@@ -28,7 +28,7 @@ import { PageHeader } from '@/components/layout/PageHeader';
  */
 export function MobileHousing() {
     const { t } = useTranslation(['common', 'dashboard']);
-    const { seed, affordability, cashFlowBasisMonths, showSpinner, loadFailed, retry, startingDerived } = useHousingModel(INITIAL_DERIVED);
+    const { seed, afterLoans, affordability, cashFlowBasisMonths, showSpinner, loadFailed, retry, startingDerived } = useHousingModel(INITIAL_DERIVED);
     const [ceiling, setCeiling] = useState<{ maxPrice: number; cashPct: number } | null>(null);
 
     return (
@@ -46,8 +46,8 @@ export function MobileHousing() {
                     <>
                         <AffordabilityPanel inputs={affordability} cashFlowBasisMonths={cashFlowBasisMonths} onCeiling={setCeiling} />
                         <PriceToIncomePanel housePrice={startingDerived.housePrice} monthlyIncome={seed.monthlyIncome} cashFlowBasisMonths={cashFlowBasisMonths}
-                            terms={startingDerived.terms} monthlyExpenses={seed.monthlyExpenses} saved={seed.liquidFunds} />
-                        <DownPaymentFundCard housePrice={startingDerived.housePrice} terms={startingDerived.terms} monthlySaving={seed.monthlyIncome - seed.monthlyExpenses} />
+                            terms={startingDerived.terms} monthlyExpenses={seed.monthlyExpenses} saved={seed.liquidFunds} afterLoans={afterLoans} />
+                        <DownPaymentFundCard housePrice={startingDerived.housePrice} terms={startingDerived.terms} monthlySaving={seed.monthlyIncome - seed.monthlyExpenses} afterLoans={afterLoans} />
                         {ceiling && <HousingPriceMap buyingPower={ceiling.maxPrice} cashPct={ceiling.cashPct} />}
                         <ReadinessScorecard
                             seed={seed}

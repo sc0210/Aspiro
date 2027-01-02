@@ -5,7 +5,7 @@ Handles all database interactions with SQLAlchemy 2.0 async patterns.
 
 import logging
 import uuid as uuid_module
-from datetime import datetime, date, timezone
+from datetime import datetime, date, timedelta, timezone
 from dateutil.relativedelta import relativedelta
 from decimal import Decimal
 from typing import Optional, List, Dict, Any, Tuple
@@ -1041,6 +1041,23 @@ class TransactionRepository:
         return await self.db.scalar(
             select(func.min(Transaction.transaction_date))
             .where(*self.counted_conditions(user_id), self.living_expense()))
+
+    async def usual_living_costs(self, user_id, today: date) -> Optional[Decimal]:
+        """A month's living costs, averaged over the last three finished months.
+
+        Only the months the user was recording: the one their spending starts in is
+        partial, so it is left out, as on /budget. None before one has finished.
+        """
+        first = await self.first_living_expense_day(user_id)
+        if first is None:
+            return None
+        this_month = today.replace(day=1)
+        start = max(this_month - relativedelta(months=3), first.replace(day=1) + relativedelta(months=1))
+        months = (this_month.year - start.year) * 12 + this_month.month - start.month
+        if months < 1:
+            return None
+        summary = await self.get_summary(str(user_id), start, this_month - timedelta(days=1))
+        return Decimal(str(summary["living_expenses"])) / months
 
     async def signed_amount_twd(self, conditions, rates: Optional[Dict[str, Decimal]] = None):
         """Each row's cash effect in TWD: income adds, every other type subtracts.

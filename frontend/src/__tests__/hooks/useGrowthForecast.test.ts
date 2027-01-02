@@ -89,4 +89,11 @@ describe('useGrowthForecast', () => {
         // cash = initial 60000 + 12 * 10000
         expect(lastCash).toBeCloseTo(60000 + 120000, 6);
     });
+    it('never invests loan principal: it adds to the total without growing', () => {
+        const run = (monthlyPrincipal: number) => renderHook(() => useGrowthForecast(baseInputs, {
+            annualReturnPct: 12, monthlySavings: 10000, horizonMonths: 12, investedPct: 100, monthlyPrincipal,
+        })).result.current;
+        expect(run(10000).projectedTotal).toBeCloseTo(40000 * 1.01 ** 12 + 60000 + 120000, 2);
+        expect(run(10000).baselineTotal).toBe(run(0).baselineTotal);
+    });
 });

@@ -46,6 +46,13 @@ export function monthsUntil(targetDate: GoalMoneyFields['targetDate']): number |
   return (new Date(targetDate).getTime() - Date.now()) / MONTH_MS;
 }
 
+/** What to save a month to reach the goal on its date; over a year when it has none. */
+export function monthlyNeeded(goal: GoalMoneyFields): number {
+  const remaining = Math.max(0, Number(goal.targetAmount) - goalProgressAmount(goal));
+  const months = monthsUntil(goal.targetDate);
+  return remaining / (months === null ? 12 : Math.max(1, months));
+}
+
 /**
  * Calendar days from the app day to the target day: 0 on the day itself,
  * negative once it has passed. A target date is a calendar day stored at UTC

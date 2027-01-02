@@ -112,11 +112,13 @@ interface Props {
     terms: Pick<LoanTerms, 'downPaymentPct' | 'buyingCostPct' | 'mortgageRatePct' | 'mortgageTermYears'>;
     /** Your own monthly spending, the page's average: income − this is what you save. */
     monthlyExpenses: number;
+    /** The saving assumes the loans are cleared, and they are not yet. */
+    afterLoans?: boolean;
     /** What is already put by: the page's liquid funds, net of debt. */
     saved: number;
 }
 
-export function PriceToIncomePanel({ housePrice, monthlyIncome, cashFlowBasisMonths = 0, terms, monthlyExpenses, saved }: Props) {
+export function PriceToIncomePanel({ housePrice, monthlyIncome, cashFlowBasisMonths = 0, terms, monthlyExpenses, saved, afterLoans = false }: Props) {
     const { t } = useTranslation('common');
     const { isValueVisible } = usePrivacy();
     const [price, setPrice] = useState<number | null>(null);
@@ -296,7 +298,7 @@ export function PriceToIncomePanel({ housePrice, monthlyIncome, cashFlowBasisMon
                     </div>
                     <dl className="mt-3 grid grid-cols-2 gap-3 text-sm">
                         <div className="rounded-xl bg-gray-50 dark:bg-gray-900/40 px-3 py-2">
-                            <dt className="text-xs text-gray-500 dark:text-gray-400">{t('housing.race.youSave', 'You save a year')}</dt>
+                            <dt className="text-xs text-gray-500 dark:text-gray-400">{afterLoans ? t('housing.race.youSaveAfterLoans') : t('housing.race.youSave', 'You save a year')}</dt>
                             <dd className="font-bold tabular-nums text-gray-900 dark:text-white">{money(race.annualSavings)}</dd>
                         </div>
                         <div className="rounded-xl bg-gray-50 dark:bg-gray-900/40 px-3 py-2">

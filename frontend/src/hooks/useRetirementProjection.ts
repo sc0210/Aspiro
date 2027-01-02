@@ -3,6 +3,8 @@
 import { useMemo } from 'react';
 import { useGoals, type Goal } from './useGoals';
 import { portfolioCreditedGoal } from '@/utils/goalMatchers';
+import { median } from '@/lib/goals/goalPlan';
+import { toTWD } from '@/utils/formatters';
 
 /**
  * Financial journey stages based on portfolio value relative to goals.
@@ -121,9 +123,9 @@ export interface RetirementProjection {
     stage: StageInfo;
     /** Index of current stage (0-6) */
     stageIndex: number;
-    /** Estimated monthly savings rate based on portfolio growth */
-    estimatedMonthlySavings: number;
-    /** Years to reach target at current pace */
+    /** What a typical recent month put into holdings (typicalMonthlyInvestment) */
+    monthlyInvested: number;
+    /** Years to reach target investing that much at 7% a year */
     yearsToTarget: number | null;
     /** Target year for reaching independence */
     targetYear: number | null;
@@ -144,9 +146,11 @@ export interface RetirementProjection {
     /**
      * Monthly contribution required to reach targetValue by the goal's target date.
      * Uses PMT formula: PMT = (FV - PV*(1+r)^n) * r / ((1+r)^n - 1)
-     * Returns null if goal has no target date and yearsToTarget is unknown.
+     * Returns null if the goal has no target date.
      */
     monthlyRequired: number | null;
+    /** The year `monthlyRequired` is for: the goal's own, not the estimated one. */
+    requiredByYear: number | null;
 }
 
 export interface MilestonePoint {
@@ -193,6 +197,28 @@ function generateMilestones(targetValue: number, currentValue: number): Mileston
     });
 }
 
+interface Lot { purchaseDate?: string | null; totalCost?: number | string; currency?: string; walletType?: string }
+
+/**
+ * What a typical month put into holdings (TWD): the median of the last 12 finished
+ * months, from the lots still held. A median, so one lump sum does not become a pace;
+ * a month without a buy counts as nothing.
+ */
+export function typicalMonthlyInvestment(lots: Lot[], now: Date = new Date()): number {
+    const current = now.getFullYear() * 12 + now.getMonth();
+    const byMonth = new Map<number, number>();
+    for (const lot of lots) {
+        const [year, month] = String(lot.purchaseDate ?? '').slice(0, 7).split('-').map(Number);
+        const cost = toTWD(Number(lot.totalCost) || 0, lot.currency || 'TWD');
+        if (!year || !month || lot.walletType === 'emergency' || cost <= 0) continue;
+        const key = year * 12 + month - 1;
+        if (key < current) byMonth.set(key, (byMonth.get(key) ?? 0) + cost);
+    }
+    if (byMonth.size === 0) return 0;
+    const first = Math.max(current - 12, Math.min(...byMonth.keys()));
+    return median(Array.from({ length: current - first }, (_, i) => byMonth.get(first + i) ?? 0));
+}
+
 /**
  * Hook that computes retirement/financial independence projections
  * from portfolio data and financial goals.
@@ -211,7 +237,6 @@ export function useRetirementProjection(portfolioData: {
 
     return useMemo(() => {
         const currentValue = portfolioData?.totalValue || 0;
-        const totalCost = portfolioData?.totalCost || 0;
 
         // Find retirement goal — first by explicit retirement category/keywords
         // (isRetirementGoal, shared with GoalsOverview so the dashboard and
@@ -235,11 +260,7 @@ export function useRetirementProjection(portfolioData: {
         const progressPercent = targetValue > 0 ? (currentValue / targetValue) * 100 : 0;
         const { stage, index: stageIndex } = getStageForProgress(progressPercent);
 
-        // Estimate monthly savings from total cost & portfolio age
-        // Rough heuristic: assume portfolio was built over time
-        const holdingsCount = portfolioData?.holdings?.length || 0;
-        const estimatedMonths = Math.max(12, holdingsCount * 2); // rough estimate
-        const estimatedMonthlySavings = totalCost > 0 ? totalCost / estimatedMonths : 0;
+        const monthlyInvested = typicalMonthlyInvestment((portfolioData?.holdings ?? []) as Lot[]);
 
         // Project years to target
         const remaining = targetValue - currentValue;
@@ -248,22 +269,23 @@ export function useRetirementProjection(portfolioData: {
 
         if (remaining <= 0) {
             yearsToTarget = 0;
-        } else if (estimatedMonthlySavings > 0) {
+        } else if (monthlyInvested > 0) {
             // Use future value of annuity formula
             // FV = PMT * ((1 + r)^n - 1) / r + PV * (1 + r)^n
             const monthlyRate = annualReturn / 12;
-            const monthlySavings = estimatedMonthlySavings;
+
+            const fvAfter = (n: number) => currentValue * Math.pow(1 + monthlyRate, n) +
+                monthlyInvested * (Math.pow(1 + monthlyRate, n) - 1) / monthlyRate;
 
             // Binary search for n (months) where FV >= target
             let low = 0, high = 600; // max 50 years
             while (high - low > 1) {
                 const mid = Math.floor((low + high) / 2);
-                const fv = currentValue * Math.pow(1 + monthlyRate, mid) +
-                    monthlySavings * (Math.pow(1 + monthlyRate, mid) - 1) / monthlyRate;
-                if (fv >= targetValue) high = mid;
+                if (fvAfter(mid) >= targetValue) high = mid;
                 else low = mid;
             }
-            yearsToTarget = Math.ceil(high / 12);
+            // Not reached in 50 years: no answer, rather than the cap as one.
+            yearsToTarget = fvAfter(high) >= targetValue ? Math.ceil(high / 12) : null;
         } else if (currentValue > 0) {
             // Growth only, no contributions
             yearsToTarget = Math.ceil(Math.log(targetValue / currentValue) / Math.log(1 + annualReturn));
@@ -315,7 +337,7 @@ export function useRetirementProjection(portfolioData: {
             progressPercent: Math.min(progressPercent, 150), // cap at 150% for display
             stage,
             stageIndex,
-            estimatedMonthlySavings,
+            monthlyInvested,
             yearsToTarget,
             targetYear,
             milestones,
@@ -326,6 +348,8 @@ export function useRetirementProjection(portfolioData: {
             safeWithdrawalAmount,
             monthlyPassiveIncome,
             monthlyRequired,
+            requiredByYear: monthsRemaining !== null && retirementGoal?.targetDate
+                ? new Date(retirementGoal.targetDate).getFullYear() : null,
         };
     }, [portfolioData, goals, isLoadingGoals]);
 }
