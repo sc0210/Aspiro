@@ -82,7 +82,7 @@ from app.modules.transactions.services import TransactionService
 from app.modules.users.models import User, UserStatus
 from app.modules.users.security import jwt_manager
 from app.utils.exchange_rate_service import ExchangeRateService
-from app.utils.datetime_helpers import business_now, business_today
+from app.utils.datetime_helpers import business_day_of, business_now, business_today, to_utc
 
 logger = logging.getLogger(__name__)
 settings = get_settings()
@@ -2494,7 +2494,9 @@ async def handle_history_command(
 
             rows = [
                 {
-                    "date": e.created_at.strftime("%Y-%m-%d"),
+                    # The day it was added in Taipei: read in UTC, anything logged
+                    # before 08:00 was listed under the day before.
+                    "date": str(business_day_of(to_utc(e.created_at))),
                     "description": e.description,
                     "amount": e.amount,
                     "currency": e.currency,
