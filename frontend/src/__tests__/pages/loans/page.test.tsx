@@ -66,6 +66,7 @@ jest.mock('@/components/loans/RecordPaymentModal', () => ({
 // The planner has its own suite; here it would only need a fuller i18n stub.
 jest.mock('@/components/loans/PayoffPlanner', () => ({ PayoffPlanner: () => null }));
 jest.mock('@/components/loans/UpcomingPayments', () => ({ UpcomingPayments: () => null }));
+jest.mock('@/components/loans/LumpSumCard', () => ({ LumpSumCard: () => null }));
 
 jest.mock('@/components/ui/LoadingSpinner', () => ({
   LoadingSpinner: () => <div data-testid="loading-spinner" />,

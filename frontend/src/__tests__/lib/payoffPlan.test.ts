@@ -1,4 +1,4 @@
-import { minimumsOnly, payoffPlan, planInputs, MAX_MONTHS, type PayoffLoan } from '@/lib/finance/payoffPlan';
+import { lumpSum, minimumsOnly, paymentsThrough, payoffPlan, planInputs, MAX_MONTHS, type PayoffLoan } from '@/lib/finance/payoffPlan';
 
 const loan = (id: string, balance: number, annualRatePct: number, minimumPayment: number): PayoffLoan =>
   ({ id, name: id, balance, annualRatePct, minimumPayment });
@@ -65,4 +65,40 @@ describe('planInputs', () => {
     const [l] = planInputs([rec('a', 'TWD', '1200.50', null, 'n/a')]).loans;
     expect(l).toMatchObject({ balance: 1200.5, annualRatePct: 0, minimumPayment: 0 });
   });
+});
+
+describe('lumpSum', () => {
+    const loan = { id: 'a', name: 'Loan', balance: 1_000_000, annualRatePct: 6, minimumPayment: 20_000 };
+
+    it('counts the payments due by the day, in short months too', () => {
+        expect(paymentsThrough('2027-01-19', '2027-01-18', 19)).toBe(0);
+        expect(paymentsThrough('2027-01-19', '2027-05-19', 19)).toBe(5);
+        expect(paymentsThrough('2027-01-19', '2027-05-18', 19)).toBe(4);
+        expect(paymentsThrough('2027-01-31', '2027-02-28', 31)).toBe(2);
+        expect(paymentsThrough('2027-12-05', '2028-01-05', 5)).toBe(2);
+    });
+
+    it('a part payment lowers the payment, or ends the loan sooner for more interest saved', () => {
+        const asIs = minimumsOnly([loan]);
+        const r = lumpSum(loan, 6, 400_000);
+        expect(r.balance).toBeCloseTo(asIs.series[6], 2);
+        expect(r.payment).toBeCloseTo(20_000 * (1 - 400_000 / r.balance), 2);
+        // The lowered payment still clears what is left in the same number of months.
+        const lowered = minimumsOnly([{ ...loan, balance: r.balance - 400_000, minimumPayment: r.payment }]);
+        expect(lowered.months).toBe(asIs.months! - 6);
+        const interestLeft = minimumsOnly([{ ...loan, balance: r.balance }]).totalInterest;
+        expect(r.saved!).toBeCloseTo(interestLeft - lowered.totalInterest, 0);
+        expect(r.shorter!.months).toBeGreaterThan(20);
+        expect(r.shorter!.saved).toBeGreaterThan(r.saved!);
+    });
+
+    it('clears the loan at most, and saves all the interest left', () => {
+        const r = lumpSum(loan, 0, Infinity);
+        expect(r.paid).toBe(1_000_000);
+        expect([r.payment, r.saved]).toEqual([0, minimumsOnly([loan]).totalInterest]);
+        // Repaid by then anyway: the lump sum is not what ended the payments.
+        expect(lumpSum(loan, 600, 50_000)).toMatchObject({ balance: 0, paid: 0, payment: 20_000, saved: 0 });
+        // Interest only: it can be cleared, but there is no end date to compare with.
+        expect(lumpSum({ ...loan, minimumPayment: 5_000 }, 3, Infinity)).toMatchObject({ paid: 1_000_000, payment: 0, saved: null, shorter: null });
+    });
 });
