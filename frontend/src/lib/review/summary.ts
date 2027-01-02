@@ -36,6 +36,8 @@ export interface SpendingLike {
      */
     ownIncome?: number;
     livingExpenses?: number;
+    /** The part of `livingExpenses` that came off loans: cash out, but saved. */
+    loanPrincipal?: number;
     /** Rows of transfers between the user's wallets, which the totals leave out. */
     transferCount?: number;
 }
@@ -108,8 +110,10 @@ export interface MonthReview {
     net: number;
     /** Income the user earned (see `SpendingLike.ownIncome`). */
     ownIncome: number;
-    /** What the user lived on (see `SpendingLike.livingExpenses`). */
+    /** What the user lived on: `SpendingLike.livingExpenses` without repaid loan principal. */
     livingExpenses: number;
+    /** Repaid loan principal: the debt fell as much as the cash, so it is saved. */
+    principal: number;
     /** Holdings bought: the part of `expenses` that became an investment. */
     invested: number;
     /** Paid out for someone else (the breakdown's pass-through slice). */
@@ -131,6 +135,7 @@ export interface MonthReview {
     keptChange: Delta;
     livingExpensesChange: Delta;
     investedChange: Delta;
+    principalChange: Delta;
     passedThroughChange: Delta;
     /** Living costs per day *elapsed*, so a month in progress is not flattered. */
     perDay: number;
@@ -249,11 +254,11 @@ function incomeSourceLines(current: CategoryAmount[], previous: CategoryAmount[]
 }
 
 /** What the month paid out beyond living costs: for someone else, and into holdings. */
-function beyondLiving(month: SpendingLike | undefined, expenses: number, living: number) {
+function beyondLiving(month: SpendingLike | undefined, expenses: number, living: number, principal: number) {
     // No split in the response: living costs stand in for all of it already.
     if (month?.livingExpenses === undefined) return { passedThrough: 0, invested: 0 };
     const passedThrough = num(month.categoryBreakdown?.find((c) => c.category === PASS_THROUGH_SLICE)?.amount);
-    const rest = expenses - living - passedThrough;
+    const rest = expenses - living - principal - passedThrough;
     // Each figure is rounded to cents on its own; what that leaves is not a purchase.
     return { passedThrough, invested: rest >= 1 ? rest : 0 };
 }
@@ -279,19 +284,21 @@ export function buildMonthReview(
     const expenses = num(current?.totalExpenses);
     const net = income - expenses;
     const ownIncome = current?.ownIncome !== undefined ? num(current.ownIncome) : income;
-    const livingExpenses = current?.livingExpenses !== undefined ? num(current.livingExpenses) : expenses;
+    const principal = num(current?.loanPrincipal);
+    const livingExpenses = (current?.livingExpenses !== undefined ? num(current.livingExpenses) : expenses) - principal;
     const kept = ownIncome - livingExpenses;
     const savingsRate = ownIncome > 0 ? (kept / ownIncome) * 100 : undefined;
 
     const previousIncome = num(previous?.totalIncome);
     const previousExpenses = num(previous?.totalExpenses);
+    const previousPrincipal = num(previous?.loanPrincipal);
     const previousLiving =
-        previous?.livingExpenses !== undefined ? num(previous.livingExpenses) : previousExpenses;
+        (previous?.livingExpenses !== undefined ? num(previous.livingExpenses) : previousExpenses) - previousPrincipal;
     const previousKept =
         (previous?.ownIncome !== undefined ? num(previous.ownIncome) : previousIncome) - previousLiving;
 
-    const { invested, passedThrough } = beyondLiving(current, expenses, livingExpenses);
-    const before = beyondLiving(previous, previousExpenses, previousLiving);
+    const { invested, passedThrough } = beyondLiving(current, expenses, livingExpenses, principal);
+    const before = beyondLiving(previous, previousExpenses, previousLiving, previousPrincipal);
 
     const categories = mergeCategories(
         current?.categoryBreakdown ?? [],
@@ -320,6 +327,7 @@ export function buildMonthReview(
         net,
         ownIncome,
         livingExpenses,
+        principal,
         invested,
         passedThrough,
         kept,
@@ -330,6 +338,7 @@ export function buildMonthReview(
         keptChange: delta(kept, previousKept),
         livingExpensesChange: delta(livingExpenses, previousLiving),
         investedChange: delta(invested, before.invested),
+        principalChange: delta(principal, previousPrincipal),
         passedThroughChange: delta(passedThrough, before.passedThrough),
         perDay: range.days > 0 ? livingExpenses / range.days : 0,
         transactionCount: categories.reduce((sum, line) => sum + line.transactionCount, 0),

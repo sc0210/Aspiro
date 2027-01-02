@@ -7,7 +7,7 @@ import type { YearReport } from '@/services/reportsService';
 
 const report = (over: Partial<YearReport> = {}): YearReport => ({
     year: 2026, elapsed: 4, finished: 3, firstMonth: 1, firstYear: 2025, large: [], invested: [0, 0, 0, 0],
-    openingIncome: {}, openingSpending: 0, principal: 0, entries: 0, days: 0,
+    openingIncome: {}, openingSpending: 0, principal: [0, 0, 0, 0], loanPayments: [0, 0, 0, 0], entries: 0, days: 0,
     spending: { 'group:food': [10, 20, 30, 5], 'group:housing': [100, 100, 100, 100] },
     income: { Salary: [200, 200, 200, 0], Dividends: [0, 10, 0, 0], Gift: [0, 0, 9_000, 0] },
     ...over,
@@ -64,15 +64,16 @@ describe('why the year went as it did', () => {
     const whole = (over: Partial<YearReport> = {}) => report({
         elapsed: 12, finished: 12,
         spending: { 'group:food': Array(12).fill(10), 'group:loan': [...Array(6).fill(0), ...Array(6).fill(50)] },
+        loanPayments: over.spending ? Array(12).fill(0) : [...Array(6).fill(0), ...Array(6).fill(50)],
         income: { Salary: Array(12).fill(100), Gift: [900, ...Array(11).fill(0)] },
         ...over,
     });
 
     it('splits the change so that the lines add up to it, from the close of 1 January', () => {
-        const lines = netWorthBridge(whole({ openingIncome: { Gift: 900, Salary: 30 }, openingSpending: 4, principal: 240 }), 2_000, 500);
+        const lines = netWorthBridge(whole({ openingIncome: { Gift: 900, Salary: 30 }, openingSpending: 4, principal: Array(12).fill(20) }), 2_000, 500);
         // What was dated 1 January is in the opening balance already: the gift, 30 of salary, 4 spent.
         expect(lines).toEqual([
-            { key: 'kept', amount: 754 }, { key: 'principal', amount: 240 }, { key: 'market', amount: 500 }, { key: 'rest', amount: 506 },
+            { key: 'kept', amount: 754 }, { key: 'market', amount: 500 }, { key: 'rest', amount: 746 },
         ]);
         expect(lines.reduce((sum, line) => sum + line.amount, 0)).toBe(2_000);
         expect(netWorthBridge(whole(), 2_000, null).map((line) => line.key)).toEqual(['kept', 'other', 'rest']);
@@ -108,6 +109,10 @@ describe('why the year went as it did', () => {
         expect(kinds(whole({ spending: { 'group:food': Array(12).fill(120) } }))).toEqual(['overspent']);
         expect(kinds(whole({ spending: { 'group:food': [...Array(11).fill(80), 83] } }))).toEqual(['saved']); // 19.75% prints as 20%
         expect(kinds(report({ elapsed: 1, finished: 0 }))).toEqual([]);
+        // Interest alone is a small share; the cash the payments take is not.
+        const paid = { 'group:food': Array(12).fill(10), 'group:loan': Array(12).fill(5) };
+        expect(kinds(whole({ spending: paid, loanPayments: Array(12).fill(45) }))).toContain('loans');
+        expect(kinds(whole({ spending: paid, loanPayments: Array(12).fill(5) }))).not.toContain('loans');
         // Read years later, loans that were a burden then are not advice now.
         expect(yearInsights(whole(), new Date(2028, 5, 1)).map((i) => i.kind)).not.toContain('loans');
     });

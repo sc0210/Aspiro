@@ -33,7 +33,7 @@ const report: YearReport = {
     income: { Salary: Array(12).fill(5_000), Gift: [...Array(11).fill(0), 700_000] },
     invested: [0, 26_000, ...Array(10).fill(0)],
     large: [{ date: '2026-12-05', description: 'Oven', category: 'Shopping', amount: 12_000 }],
-    openingIncome: {}, openingSpending: 0, principal: 6_000, entries: 1_234, days: 300,
+    openingIncome: {}, openingSpending: 0, principal: Array(12).fill(500), loanPayments: Array(12).fill(600), entries: 1_234, days: 300,
 };
 const show = (over: Record<string, unknown> = {}, isMobile = false, props: Partial<React.ComponentProps<typeof YearReview>> = {}) => {
     mockYear.mockReturnValue({ report, previous: null, isLoading: false, isError: false, moves: {}, balances: { isLoading: false, isError: false }, ...over });
@@ -111,8 +111,8 @@ it('says what the change in net worth is made of, and what the market did', () =
     show({ moves: { netWorth: { open: 100_000, close: 870_000, change: 770_000 } } });
     const bridge = screen.getByText('Why net worth changed').closest('div')!.parentElement!;
     expect(within(bridge).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
-        'Kept from earnings+NT$12,000', 'Other income (family, gifts)+NT$700,000', 'Loan principal paid off+NT$6,000',
-        'Market gains and losses+NT$50,000', 'Held for others, sales and the rest+NT$2,000',
+        'Kept from earnings+NT$12,000', 'Other income (family, gifts)+NT$700,000',
+        'Market gains and losses+NT$50,000', 'Held for others, sales and the rest+NT$8,000',
     ]);
     expect(screen.getByText('+31.4%')).toBeInTheDocument();
     expect(screen.getByText('+8.0%')).toBeInTheDocument();
@@ -143,6 +143,18 @@ it('shows what was invested each month under the totals, and only when something
     unmount();
     show({ report: { ...report, invested: Array(12).fill(0) } });
     expect(screen.queryByText('Investments bought')).not.toBeInTheDocument();
+});
+
+it('shows repaid principal under what was kept, and only interest in the spending', () => {
+    show({ report: { ...report, spending: { ...report.spending, 'group:loan': Array(12).fill(100) } } });
+    const table = within(screen.getByRole('table'));
+    expect(table.getByRole('row', { name: /Interest and fees/ })).toHaveTextContent('1,200');
+    expect(table.getByRole('row', { name: /^Loan repaid/ })).toHaveTextContent('6,000');
+});
+
+it('keeps the loan group\'s own name when no payment is linked to a loan', () => {
+    show({ report: { ...report, principal: Array(12).fill(0), spending: { 'group:loan': Array(12).fill(100) } } });
+    expect(within(screen.getByRole('table')).queryByRole('row', { name: /Interest and fees/ })).not.toBeInTheDocument();
 });
 
 it('opens a month from the table, in the year on screen', () => {

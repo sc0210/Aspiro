@@ -22,6 +22,8 @@ export interface MonthlyTrend {
     /** The month on the user's own money; see `SpendingReport.ownIncome`. */
     ownIncome?: number;
     livingExpenses?: number;
+    /** The part of livingExpenses that came off loans: cash out, but saved. */
+    loanPrincipal?: number;
     /** The part of livingExpenses paid from goal money, saved in earlier months. */
     goalSpent?: number;
 }
@@ -54,6 +56,8 @@ export interface SpendingReport {
      */
     ownIncome?: number;
     livingExpenses?: number;
+    /** The part of livingExpenses that came off loans: cash out, but saved. */
+    loanPrincipal?: number;
     /** Transfer rows the totals leave out. */
     transferCount?: number;
     topMerchants: {  // Changed from topExpenseCategories to match backend
@@ -84,7 +88,7 @@ export interface YearReport {
     firstMonth: number;
     /** The year the ledger starts in. */
     firstYear: number;
-    /** Living costs per group ("group:food"). */
+    /** Living costs per group ("group:food"); of a loan payment only the interest. */
     spending: Record<string, number[]>;
     /** Own income per category. */
     income: Record<string, number[]>;
@@ -95,8 +99,10 @@ export interface YearReport {
     /** 1 January's part of income and spending: the year's balances open at that day's close. */
     openingIncome: Record<string, number>;
     openingSpending: number;
-    /** What payments took off loans after that day. */
-    principal: number;
+    /** What payments took off loans. */
+    principal: number[];
+    /** Loan payments whole: linked to a loan, or filed as one. */
+    loanPayments: number[];
     /** Rows recorded, and days with at least one. */
     entries: number;
     days: number;

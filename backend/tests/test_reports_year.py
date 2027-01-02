@@ -17,6 +17,7 @@ from app.modules.transactions.models import (
     TransactionType,
     TransactionWalletType,
 )
+from app.modules.transactions.repositories import TransactionRepository
 
 pytestmark = pytest.mark.database
 
@@ -105,7 +106,7 @@ async def test_nothing_is_large_before_a_month_has_finished(async_session):
 
 
 @pytest.mark.asyncio
-async def test_what_moved_net_worth_starts_after_new_years_day(async_session):
+async def test_repaid_principal_is_kept_apart_from_what_was_spent(async_session):
     loan = uuid_module.uuid4()
     user = await _ledger(async_session, [
         (date(2026, 1, 1), "Others", IN, 500_000),
@@ -115,9 +116,25 @@ async def test_what_moved_net_worth_starts_after_new_years_day(async_session):
         (date(2026, 3, 1), "Dining", OUT, 50),
     ])
     year = await ReportsService(async_session).get_year(user, 2026, today=TODAY)
-    assert (year.opening_income, year.opening_spending) == ({"Others": 500_000}, 900)
-    assert year.principal == 1_700  # no split stored: the whole payment came off
+    assert (year.opening_income, year.opening_spending) == ({"Others": 500_000}, 100)
+    assert year.principal[:3] == [800, 700, 1_000]  # no split stored: the whole payment came off
+    assert year.spending["group:loan"][:3] == [100, 300, 0]
+    assert year.loan_payments[:3] == [900, 1_000, 1_000]
+    # The same months from the report the month view and the dashboard read: cash out whole, principal beside it.
+    got = await TransactionRepository(async_session).get_summary(user, date(2026, 1, 1), TODAY)
+    assert (got["living_expenses"], got["loan_principal"]) == (2_950, 2_500)
     assert (year.entries, year.days) == (5, 3)
+
+
+@pytest.mark.asyncio
+async def test_a_loan_repaid_under_another_category_is_no_large_expense(async_session):
+    user = await _ledger(async_session, [
+        (date(2026, 1, 1), "Dining", OUT, 100), (date(2026, 2, 1), "Dining", OUT, 100),
+        (date(2026, 2, 2), "Others", OUT, 9_000, {"loan_id": uuid_module.uuid4()}),
+    ])
+    year = await ReportsService(async_session).get_year(user, 2026, today=TODAY)
+    assert "Others" not in [row.category for row in year.large]
+    assert year.loan_payments[1] == 9_000
 
 
 @pytest.mark.asyncio

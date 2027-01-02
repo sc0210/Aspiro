@@ -133,7 +133,10 @@ def test_dm_balance_explains_savings_only_when_they_differ_from_the_totals():
     plain = blob(svc._flex_dm_balance("2026-10", {**month, "own_income": D("1000"), "living_expenses": D("1200")}))
     assert "Savings rate  -20.0%" in plain and "only your own money" not in plain
     bought = blob(svc._flex_dm_balance("2026-10", {**month, "own_income": D("1000"), "living_expenses": D("200")}))
-    assert "Savings rate  80.0%" in bought and "only your own money" in bought
+    assert "Savings rate  80.0%" in bought and "only your own money" in bought and "principal" not in bought
+    repaid = blob(svc._flex_dm_balance("2026-10", {
+        **month, "own_income": D("1000"), "living_expenses": D("1200"), "loan_principal": D("500")}))
+    assert "Savings rate  30.0%" in repaid and "TWD 500 of loan principal you repaid is saved" in repaid
 
 
 def test_history_income_is_signed_plus():

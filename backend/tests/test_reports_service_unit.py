@@ -351,7 +351,7 @@ class TestReportsCountOnlyRealTransactions:
         # (income, expenses) and as get_summary's totals.
         result.first.return_value = SimpleNamespace(
             income=None, expenses=None, total_income=None, total_expenses=None,
-            living_expenses=None, own_income=None, transaction_count=0,
+            living_expenses=None, loan_principal=None, own_income=None, transaction_count=0,
         )
 
         async def execute(stmt, *args, **kwargs):
@@ -444,7 +444,7 @@ class TestAmountsAreConvertedToTwd:
         # own-money summary to add.
         rows.first.return_value = SimpleNamespace(
             income=None, expenses=None, total_income=None, total_expenses=None,
-            living_expenses=None, own_income=None, transaction_count=0,
+            living_expenses=None, loan_principal=None, own_income=None, transaction_count=0,
         )
 
         currencies = MagicMock()

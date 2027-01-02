@@ -211,6 +211,7 @@ class ReportsService:
         )
         own_income = round(float(own["own_income"]), 2)
         living_expenses = round(float(own["living_expenses"]), 2)
+        loan_principal = round(float(own["loan_principal"]), 2)
 
         # Monthly trends — standalone-only (extra grouped query)
         monthly_trends = (
@@ -248,6 +249,7 @@ class ReportsService:
             comparison_period=comparison_period,
             own_income=own_income,
             living_expenses=living_expenses,
+            loan_principal=loan_principal,
             transfer_count=len(rows) - len(transactions),
         )
 
@@ -364,10 +366,17 @@ class ReportsService:
         def twd(row) -> float:
             return float(to_twd(row.amount, row.currency, rates))
 
-        def by_month(rows, name) -> Dict[str, List[float]]:
+        def principal(row) -> float:
+            return float(to_twd(row.principal, row.currency, rates))
+
+        def spent(row) -> float:
+            # Repaid principal is not spending: the debt fell as much as the cash.
+            return twd(row) - principal(row)
+
+        def by_month(rows, name, value=twd) -> Dict[str, List[float]]:
             sums: Dict[str, List[float]] = defaultdict(lambda: [0.0] * elapsed)
             for row in rows:
-                sums[name(row)][row.day.month - 1] += twd(row)
+                sums[name(row)][row.day.month - 1] += value(row)
             return {key: [round(v, 2) for v in values] for key, values in sums.items()}
 
         first_month = 1
@@ -376,10 +385,10 @@ class ReportsService:
             first_month = first_day.month + (first_day.day > 1)
         # Against finished months: one a few days old would make lunch look large.
         whole = [row for row in living if first_month <= row.day.month <= finished]
-        large_from = sum(twd(row) for row in whole) / max(1, finished - first_month + 1) * LARGE_SHARE_OF_MONTH
+        large_from = sum(spent(row) for row in whole) / max(1, finished - first_month + 1) * LARGE_SHARE_OF_MONTH
         large = sorted(
-            (row for row in living if group_of(row.category) not in FIXED_GROUPS and twd(row) >= large_from > 0),
-            key=twd, reverse=True)[:MAX_LARGE]
+            (row for row in living if group_of(row.category) not in FIXED_GROUPS and spent(row) >= large_from > 0),
+            key=spent, reverse=True)[:MAX_LARGE]
 
         opening_income: Dict[str, float] = defaultdict(float)
         for row in income:
@@ -393,14 +402,17 @@ class ReportsService:
             finished=finished,
             first_month=first_month,
             first_year=first_day.year,
-            spending=by_month(living, lambda row: group_of(row.category)),
+            spending=by_month(living, lambda row: group_of(row.category), spent),
             income=by_month(income, lambda row: row.category or "Others"),
             invested=by_month(purchases, lambda row: "all").get("all", [0.0] * elapsed),
             large=[LargeExpense(date=row.day.isoformat(), description=row.description or "",
-                                category=row.category or "Others", amount=round(twd(row), 2)) for row in large],
+                                category=row.category or "Others", amount=round(spent(row), 2)) for row in large],
             opening_income=opening_income,
-            opening_spending=round(sum(twd(row) for row in living if row.day == start), 2),
-            principal=float(await rows_repo.principal_paid(user_uuid, start + timedelta(days=1), end)),
+            opening_spending=round(sum(spent(row) for row in living if row.day == start), 2),
+            principal=by_month(living, lambda row: "all", principal).get("all", [0.0] * elapsed),
+            loan_payments=by_month(
+                [row for row in living if row.loan_id or group_of(row.category) == "group:loan"],
+                lambda row: "all").get("all", [0.0] * elapsed),
             entries=entries,
             days=days,
         )
@@ -447,6 +459,9 @@ class ReportsService:
                     case((TransactionRepository.living_expense(), amount_twd), else_=0)
                 ).label("living_expenses"),
                 func.sum(
+                    in_twd(TransactionRepository.principal_part(), Transaction.currency, rates)
+                ).label("loan_principal"),
+                func.sum(
                     case(
                         (and_(TransactionRepository.living_expense(), Transaction.goal_id.isnot(None)), amount_twd),
                         else_=0,
@@ -485,6 +500,7 @@ class ReportsService:
                     net=round(net, 2),
                     own_income=round(float(row.own_income or 0), 2),
                     living_expenses=round(float(row.living_expenses or 0), 2),
+                    loan_principal=round(float(row.loan_principal or 0), 2),
                     goal_spent=round(float(row.goal_spent or 0), 2),
                 )
             )

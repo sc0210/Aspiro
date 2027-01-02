@@ -37,7 +37,8 @@ class BudgetRepository(BaseRepository[Budget]):
         return (await self.db.execute(
             select(Transaction.transaction_date.label("day"), Transaction.type, Transaction.amount,
                    Transaction.currency, TransactionCategory.name.label("category"),
-                   Transaction.subcategory, Transaction.tags, Transaction.description)
+                   Transaction.subcategory, Transaction.tags, Transaction.description, Transaction.loan_id,
+                   TransactionRepository.principal_part().label("principal"))
             .outerjoin(TransactionCategory, TransactionCategory.id == Transaction.category_id)
             .where(*TransactionRepository.counted_conditions(user_id), *conditions)
         )).all()

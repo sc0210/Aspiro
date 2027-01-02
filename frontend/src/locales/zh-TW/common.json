@@ -1614,6 +1614,9 @@
     "expenses": "支出",
     "livingCosts": "生活花費",
     "invested": "投資買進",
+    "principal": "還貸款本金",
+    "loanCost": "利息和費用",
+    "principalNote": "還掉的貸款本金也算存下，因為負債少了同樣的金額。",
     "perDay_other": "生活花費每天 {{amount}} · 共 {{count}} 筆支出",
     "noComparison": "無可比較",
     "unchanged": "持平",
@@ -1724,7 +1727,6 @@
         "summary": "從 1 月 1 日結束時的 {{open}} 到 {{close}}，{{change}}。",
         "kept": "靠自己存下的",
         "other": "其他收入（家人、紅包等）",
-        "principal": "還掉的貸款本金",
         "market": "投資漲跌",
         "rest": "代收代付、賣股和其他",
         "marketAndRest": "投資漲跌和其他"

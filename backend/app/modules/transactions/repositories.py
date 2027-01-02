@@ -907,6 +907,18 @@ class TransactionRepository:
         )
 
     @staticmethod
+    def principal_part():
+        """The share of a living expense that came off a loan (`loan_principal` in SQL), in the row's currency.
+
+        Cash that left, so budgets and the cash runway count it; but net worth did not
+        fall, so what was saved leaves it out of spending.
+        """
+        return case(
+            (and_(TransactionRepository.living_expense(), Transaction.loan_id.isnot(None)),
+             func.coalesce(Transaction.principal_portion, Transaction.amount)),
+            else_=0)
+
+    @staticmethod
     def investment_purchase():
         """True for an expense that bought a holding: what `living_expense` leaves out
         besides transfers and pass-through money, so the three add up to the spending."""
@@ -979,7 +991,7 @@ class TransactionRepository:
         """True for income the user earned: work and investment income.
 
         The income side of `living_expense()`. The savings rate is own income less
-        living costs, so a month that bought stock is not scored as one that
+        living costs without loan principal (`principal_part()`), so a month that bought stock is not scored as one that
         overspent, and money from family, a gift or a refund is not scored as one
         that saved: it is money to use, like a loan, not what the month made.
         """
@@ -1081,13 +1093,6 @@ class TransactionRepository:
         )).one()
         return row[0], row[1]
 
-    async def principal_paid(self, user_id, start: date, end: date) -> Decimal:
-        """What payments took off the user's loans."""
-        rows = await self.db.execute(select(Transaction).where(
-            *self.counted_conditions(user_id), Transaction.transaction_date.between(start, end),
-            Transaction.loan_id.isnot(None), Transaction.type == TransactionType.EXPENSE))
-        return sum((loan_principal(row) for row in rows.scalars()), Decimal("0"))
-
     async def cash_balances_twd(
         self, user_id, *extra_conditions, rates: Optional[Dict[str, Decimal]] = None
     ) -> Dict[Any, Decimal]:
@@ -1185,6 +1190,9 @@ class TransactionRepository:
                 func.sum(case((TransactionRepository.living_expense(), amount_twd), else_=0)),
                 0,
             ).label("living_expenses"),
+            func.coalesce(
+                func.sum(in_twd(TransactionRepository.principal_part(), Transaction.currency, rates)), 0
+            ).label("loan_principal"),
             # The income the savings rate is measured against (see own_income).
             func.coalesce(
                 func.sum(case((TransactionRepository.own_income(), amount_twd), else_=0)),
@@ -1203,6 +1211,7 @@ class TransactionRepository:
             "total_income": total_income,
             "total_expenses": total_expenses,
             "living_expenses": row.living_expenses or Decimal("0"),
+            "loan_principal": row.loan_principal or Decimal("0"),
             "own_income": row.own_income or Decimal("0"),
             "net_amount": total_income - total_expenses,
             "transaction_count": row.transaction_count or 0,

@@ -2231,7 +2231,9 @@ def _flex_dm_balance(month: str, summary: dict, currency: str = "TWD") -> dict:
     # Saved is counted on the user's own money, as on the dashboard and /review:
     # income less expenses would call a month that bought stock an overspent one.
     own_income = summary.get("own_income", income)
-    living = summary.get("living_expenses", expenses)
+    # Without repaid loan principal: the cash left, and the debt fell as much.
+    principal = summary.get("loan_principal", Decimal("0"))
+    living = summary.get("living_expenses", expenses) - principal
     net = own_income - living
     txn_count = summary.get("transaction_count", 0)
 
@@ -2250,6 +2252,7 @@ def _flex_dm_balance(month: str, summary: dict, currency: str = "TWD") -> dict:
         "text": (
             f"Savings count only your own money: {currency} {own_income:,.0f} earned, "
             f"{currency} {living:,.0f} of living costs."
+            + (f" The {currency} {principal:,.0f} of loan principal you repaid is saved." if principal else "")
         ),
         "size": "xxs",
         "color": "#888888",
