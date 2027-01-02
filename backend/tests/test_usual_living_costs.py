@@ -6,6 +6,7 @@ from decimal import Decimal
 
 import pytest
 
+from app.modules.loans.models import DebtAccount, LoanAccountType, LoanStatus
 from app.modules.transactions.models import (
     CategoryType, Transaction, TransactionCategory, TransactionStatus, TransactionType, TransactionWalletType,
 )
@@ -43,3 +44,30 @@ async def test_the_partial_first_month_is_left_out(async_session):
 @pytest.mark.asyncio
 async def test_nothing_spent_has_no_rate(async_session):
     assert await _usual(async_session, [], date(2027, 1, 2)) is None
+
+
+@pytest.mark.asyncio
+async def test_a_loan_repaid_early_is_no_usual_cost(async_session):
+    """Its monthly payment is, once a month: that cash leaves every month. A card's minimum is no measure of its cost."""
+    user_id = uuid_module.uuid4()
+    payment = TransactionCategory(id=uuid_module.uuid4(), name="Loan Payment", type=CategoryType.EXPENSE)
+    loan, card = (DebtAccount(
+        id=uuid_module.uuid4(), user_id=user_id, name="Loan", account_type=kind,
+        principal_amount=Decimal(90_000), current_balance=Decimal(0), interest_rate=Decimal(5), minimum_payment=Decimal(1_000),
+        payment_due_day=5, start_date=date(2026, 1, 5), currency="TWD", status=LoanStatus.PAID_OFF)
+        for kind in (LoanAccountType.PERSONAL_LOAN, LoanAccountType.CREDIT_CARD))
+    async_session.add_all([payment, loan, card])
+    for day, amount, to in (
+        (date(2026, 9, 5), 1_000, loan), (date(2026, 10, 5), 700, loan), (date(2026, 11, 5), 61_000, loan),  # in one payment
+        (date(2026, 12, 5), 1_000, loan), (date(2026, 12, 20), 60_000, loan),  # in two
+        (date(2026, 12, 21), 3_000, card),
+    ):
+        async_session.add(Transaction(
+            id=uuid_module.uuid4(), user_id=user_id, category_id=payment.id, type=TransactionType.EXPENSE,
+            status=TransactionStatus.COMPLETED, amount=Decimal(amount), currency="TWD", description="payment", loan_id=to.id,
+            transaction_date=day, wallet_type=TransactionWalletType.LIFE, is_deleted=False))
+    await async_session.commit()
+    repo = TransactionRepository(async_session)
+    assert await repo.usual_living_costs(user_id, date(2027, 1, 2)) == 1_900  # 700, 1,000 and 1,000 + 3,000
+    december = await repo.get_summary(str(user_id), date(2026, 12, 1), date(2026, 12, 31))
+    assert (december["living_expenses"], december["loan_prepaid"]) == (64_000, 60_000)

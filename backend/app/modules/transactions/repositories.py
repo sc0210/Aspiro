@@ -12,6 +12,7 @@ from typing import Optional, List, Dict, Any, Tuple
 
 logger = logging.getLogger(__name__)
 from sqlalchemy import (
+    extract,
     and_,
     or_,
     func,
@@ -25,7 +26,7 @@ from sqlalchemy import (
     exists,
     String,
 )
-from sqlalchemy.orm import selectinload, joinedload
+from sqlalchemy.orm import aliased, selectinload, joinedload
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql import Select
 
@@ -919,6 +920,43 @@ class TransactionRepository:
             else_=0)
 
     @staticmethod
+    def prepaid_part():
+        """What a loan payment paid beyond the loan's monthly payment, in the row's currency.
+
+        Repaying early is no month's usual cost: counted as one, it would empty the cash
+        runway and raise the usual month for the three months after. The month's payments
+        on a loan share one monthly payment, so a lump sum after the regular one is all
+        early. Measured against today's monthly payment, the one still to be paid.
+        Not for a credit card, whose minimum says nothing of what it usually costs.
+
+        shortcut: two instalments paid in one month read as one early, and a payment in
+        another currency than the loan's as none; compare with a schedule if that matters.
+        """
+        from app.modules.loans.models import DebtAccount, LoanAccountType
+
+        earlier = aliased(Transaction)
+        paid_before = (
+            select(func.coalesce(func.sum(earlier.amount), 0))
+            .where(earlier.loan_id == Transaction.loan_id, earlier.type == TransactionType.EXPENSE,
+                   earlier.is_deleted == False,  # noqa: E712
+                   extract("year", earlier.transaction_date) == extract("year", Transaction.transaction_date),
+                   extract("month", earlier.transaction_date) == extract("month", Transaction.transaction_date),
+                   or_(earlier.transaction_date < Transaction.transaction_date,
+                       and_(earlier.transaction_date == Transaction.transaction_date, earlier.id < Transaction.id)))
+            .correlate(Transaction).scalar_subquery())
+        monthly = (
+            select(DebtAccount.minimum_payment)
+            .where(DebtAccount.id == Transaction.loan_id, DebtAccount.currency == Transaction.currency,
+                   DebtAccount.account_type != LoanAccountType.CREDIT_CARD)
+            .correlate(Transaction).scalar_subquery())
+        usual = case((monthly > paid_before, monthly - paid_before), else_=0)
+        return case(
+            (and_(TransactionRepository.living_expense(), Transaction.loan_id.isnot(None),
+                  monthly.isnot(None), Transaction.amount > usual),
+             Transaction.amount - usual),
+            else_=0)
+
+    @staticmethod
     def investment_purchase():
         """True for an expense that bought a holding: what `living_expense` leaves out
         besides transfers and pass-through money, so the three add up to the spending."""
@@ -1055,7 +1093,7 @@ class TransactionRepository:
             .where(*self.counted_conditions(user_id), self.living_expense()))
 
     async def usual_living_costs(self, user_id, today: date) -> Optional[Decimal]:
-        """A month's living costs, averaged over the last three finished months.
+        """A month's living costs, averaged over the last three finished months, loans repaid early aside.
 
         Only the months the user was recording: the one their spending starts in is
         partial, so it is left out, as on /budget. None before one has finished.
@@ -1069,7 +1107,7 @@ class TransactionRepository:
         if months < 1:
             return None
         summary = await self.get_summary(str(user_id), start, this_month - timedelta(days=1))
-        return Decimal(str(summary["living_expenses"])) / months
+        return Decimal(str(summary["living_expenses"] - summary["loan_prepaid"])) / months
 
     async def signed_amount_twd(self, conditions, rates: Optional[Dict[str, Decimal]] = None):
         """Each row's cash effect in TWD: income adds, every other type subtracts.
@@ -1193,6 +1231,9 @@ class TransactionRepository:
             func.coalesce(
                 func.sum(in_twd(TransactionRepository.principal_part(), Transaction.currency, rates)), 0
             ).label("loan_principal"),
+            func.coalesce(
+                func.sum(in_twd(TransactionRepository.prepaid_part(), Transaction.currency, rates)), 0
+            ).label("loan_prepaid"),
             # The income the savings rate is measured against (see own_income).
             func.coalesce(
                 func.sum(case((TransactionRepository.own_income(), amount_twd), else_=0)),
@@ -1212,6 +1253,7 @@ class TransactionRepository:
             "total_expenses": total_expenses,
             "living_expenses": row.living_expenses or Decimal("0"),
             "loan_principal": row.loan_principal or Decimal("0"),
+            "loan_prepaid": row.loan_prepaid or Decimal("0"),
             "own_income": row.own_income or Decimal("0"),
             "net_amount": total_income - total_expenses,
             "transaction_count": row.transaction_count or 0,

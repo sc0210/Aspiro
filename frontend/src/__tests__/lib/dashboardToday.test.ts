@@ -31,6 +31,12 @@ describe('dailyAllowance', () => {
             .toMatchObject({ left: 8000, perDay: 400 });
     });
 
+    it('leaves a loan repaid early out of the usual month and of this one', () => {
+        const repaid = (month: string, living: number, loanPrepaid: number) => ({ ...trend(month, living), loanPrepaid });
+        expect(dailyAllowance([repaid('2026-11', 1_030_000, 1_000_000), repaid('2026-12', 510_000, 500_000)], '2026-12', 20))
+            .toMatchObject({ usual: 30000, spent: 10000, left: 20000, perDay: 1000 });
+    });
+
     it('reads past the usual as nothing left, not a negative day', () => {
         expect(dailyAllowance([trend('2026-11', 10000), trend('2026-12', 12000)], '2026-12', 5)).toMatchObject({ left: -2000, perDay: 0 });
     });

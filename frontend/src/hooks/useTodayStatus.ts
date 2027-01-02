@@ -5,7 +5,7 @@ import { useAppMode } from '@/hooks/useAppMode';
 import { QUERY_KEYS } from '@/hooks/useDataSynchronization';
 import { useLoans } from '@/hooks/useLoans';
 import { ApiError, apiClient } from '@/lib/api-client';
-import { SOON_DAYS, dailyAllowance, loanDue, occurrencesUntil, paceVsLastMonth, todayWindows } from '@/lib/dashboard/today';
+import { SOON_DAYS, dailyAllowance, loanDue, occurrencesUntil, paceVsLastMonth, todayWindows, usualSpending } from '@/lib/dashboard/today';
 import { rebalancingService } from '@/services/rebalancingService';
 import { recurringService } from '@/services/recurringService';
 import { reportsService } from '@/services/reportsService';
@@ -36,7 +36,7 @@ export function useTodayStatus() {
     const lastMonth = useQuery({
         queryKey: [...key, 'last-month', w.lastMonthTo],
         queryFn: () => reportsService.getSpendingReport({ dateFrom: w.lastMonthFrom, dateTo: w.lastMonthTo })
-            .then((r) => Number(r.data?.livingExpenses) || 0),
+            .then((r) => usualSpending(r.data)),
         ...common,
     });
     const streak = useQuery({

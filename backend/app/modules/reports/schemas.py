@@ -48,6 +48,8 @@ class MonthlyTrend(BaseModel):
     living_expenses: float = 0.0
     # The part of living_expenses that came off loans: cash out, but saved.
     loan_principal: float = 0.0
+    # The part of living_expenses paid on loans beyond their monthly payment: no usual cost.
+    loan_prepaid: float = 0.0
     # The part of living_expenses paid from goal money (transactions.goal_id):
     # saved in earlier months, so it doesn't make this month read as overspent.
     goal_spent: float = 0.0
@@ -161,6 +163,8 @@ class SpendingReport(BaseModel):
     living_expenses: float = 0.0
     # The part of living_expenses that came off loans: cash out, but saved.
     loan_principal: float = 0.0
+    # The part of living_expenses paid on loans beyond their monthly payment: no usual cost.
+    loan_prepaid: float = 0.0
     # Transfer rows the totals leave out: a month of only these is not an empty one.
     transfer_count: int = 0
 
