@@ -249,6 +249,13 @@ async def _open_goal_ids(db: AsyncSession, user_id) -> list:
     )).scalars().all())
 
 
+async def _other_goal_ids(db: AsyncSession, user_id) -> list:
+    """The open goals whose money is not for emergencies."""
+    return list((await db.execute(select(Goal.id).where(
+        Goal.id.in_(await _open_goal_ids(db, user_id)), Goal.category != GoalCategory.EMERGENCY_FUND,
+    ))).scalars().all())
+
+
 async def emergency_balance(db: AsyncSession, user_id) -> Decimal:
     """What the Emergency Wallet holds for emergencies: all of it but other goals' deposits."""
     total, for_goals = await emergency_split(db, user_id)
@@ -279,9 +286,7 @@ async def emergency_split(db: AsyncSession, user_id) -> tuple[Decimal, Decimal]:
     currencies = (await db.execute(
         select(PortfolioHolding.currency).where(and_(*lots)).distinct()
     )).scalars().all()
-    open_ids = list((await db.execute(select(Goal.id).where(
-        Goal.id.in_(await _open_goal_ids(db, uid)), Goal.category != GoalCategory.EMERGENCY_FUND,
-    ))).scalars().all())
+    open_ids = await _other_goal_ids(db, uid)
     held = for_goals = ZERO
     if currencies:
         value = in_twd(PortfolioHolding.total_value, PortfolioHolding.currency,
@@ -327,6 +332,19 @@ async def life_cash(db: AsyncSession, user_id) -> LifeCash:
         balance=balances.get(TransactionWalletType.LIFE, ZERO),
         reserved=await reserved_total(db, uid),
     )
+
+
+async def reachable_cash(db: AsyncSession, user_id) -> Decimal:
+    """What an emergency could spend (TWD): both cash wallets, less what goals hold in them.
+
+    An emergency-fund goal's money is for exactly this, so it stays in.
+    """
+    uid = _uuid(user_id)
+    emergency, for_goals = await emergency_split(db, uid)
+    life = (await TransactionRepository(db).cash_balances_twd(uid)).get(TransactionWalletType.LIFE, ZERO)
+    money = await goal_money(db, uid, await _other_goal_ids(db, uid))
+    reserved = sum((max(ZERO, m.reserved) for m in money.values()), ZERO)
+    return max(ZERO, life + emergency - for_goals - reserved)
 
 
 async def assert_goal_can_cover(

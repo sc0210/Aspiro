@@ -314,7 +314,7 @@ All of these measure the **Portfolio wallet only**, in **TWD**, with your own de
 | **Total Income** | Sum of income transactions | Money earned | Transactions |
 | **Total Expenses** | Sum of expense transactions | Money spent | Transactions |
 | **Savings Rate** | (Own income - Living expenses) / Own income | % of own income kept | Dashboard, /review |
-| **Emergency runway** | Emergency Wallet / average living expenses of the last 3 finished months (`usual_living_costs()`) | Months covered; the selected period does not move it | Dashboard |
+| **Cash lasts** | (Life cash + Emergency Wallet − what goals other than an emergency fund hold in them: `reachable_cash()`) / average living expenses of the last 3 finished months (`usual_living_costs()`) | Months covered with no income and the Portfolio untouched (holdings parked in Emergency count); the selected period does not move it | Dashboard |
 | **Growth forecast** | Net worth + (earned income − spending, loans counted at their interest only) a month, holdings at 7% a year unless changed | An estimate; goal dates on it are the goal plan's, not "net worth passes the target" | Dashboard |
 | **Annual return** | TWR since inception, annualised (≥1y, ≥90% real prices) | What the investments earned per year, deposits taken out | Portfolio stats, /lifecycle |
 | **Per-lot IRR** | The lot's own CAGR from its purchase date (none under 1y) | One lot's return | `portfolio_holdings.irr` |

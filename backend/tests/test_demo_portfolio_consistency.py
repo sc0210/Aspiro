@@ -229,7 +229,7 @@ def test_scaling_the_window_scales_everything_that_depends_on_it(multiplier):
     # rederiving it from the window's expense total puts that straight back.
     assert scaled["emergencyFundMonths"] == base["emergencyFundMonths"]
     assert scaled["emergencyFundMonths"] == pytest.approx(
-        base["emergency_wallet"] / base["totalExpenses"], abs=0.05
+        (base["life_wallet"] + base["emergency_wallet"]) / base["totalExpenses"], abs=0.05
     )
 
 

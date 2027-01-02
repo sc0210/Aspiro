@@ -54,4 +54,4 @@ DEMO_PORTFOLIO_VALUE_LEGACY = DEMO_PORTFOLIO_WALLET + DEMO_EMERGENCY_WALLET
 
 # Coverage is a ratio against a MONTHLY spending rate, never a window's total —
 # see `_emergency_fund_months`, which averages the last finished months.
-DEMO_EMERGENCY_FUND_MONTHS = round(DEMO_EMERGENCY_WALLET / DEMO_MONTHLY_EXPENSES, 2)
+DEMO_EMERGENCY_FUND_MONTHS = round((DEMO_LIFE_WALLET + DEMO_EMERGENCY_WALLET) / DEMO_MONTHLY_EXPENSES, 2)

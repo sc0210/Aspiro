@@ -332,7 +332,7 @@ class DashboardService:
                     "total_gain_loss_percentage", 0.0
                 ),
                 credit_utilization=0.0,
-                emergency_fund_months=await self._emergency_fund_months(user_id, emergency_wallet),
+                emergency_fund_months=await self._emergency_fund_months(user_id),
                 period=period.value,
                 currency="USD",
                 last_updated=datetime.now(timezone.utc),
@@ -362,17 +362,21 @@ class DashboardService:
         return DateRangeCalculator.get_range_for_dashboard_period(period.value)
 
 
-    async def _emergency_fund_months(self, user_id: str, emergency_wallet: Decimal) -> Optional[float]:
-        """How many months of usual living costs the Emergency Wallet covers.
+    async def _emergency_fund_months(self, user_id: str) -> Optional[float]:
+        """How many months of usual living costs the user's free cash covers.
 
-        Over the last finished months, whatever period is selected: a month two days
-        old, scaled up to a whole one, read as years of cover every 1st. None until a
-        month with spending has finished.
+        Free cash is Life and Emergency together, less what goals hold: in an emergency
+        Life cash is as good, and a deposit for a wedding is not. The costs are the last
+        finished months', whatever period is selected: a month two days old, scaled up to
+        a whole one, read as years of cover every 1st. None until a month with spending
+        has finished.
         """
         usual = await self.transaction_repo.usual_living_costs(user_id, business_today())
         if not usual or usual <= 0:
             return None
-        return round(float(emergency_wallet / usual), 2)
+        from app.modules.goals.reservations import reachable_cash
+
+        return round(float(await reachable_cash(self.db, user_id) / usual), 2)
 
     async def _get_goals_summary(self, user_id: str) -> Dict[str, Any]:
         """Get summary of user's goals - Goals module removed, returning empty data"""

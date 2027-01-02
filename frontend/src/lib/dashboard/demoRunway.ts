@@ -1,5 +1,5 @@
 /**
- * Emergency-fund runway for demo mode: the emergency wallet over the LAST COMPLETE
+ * How long cash lasts, for demo mode: both cash wallets over the LAST COMPLETE
  * calendar month's spending.
  *
  * Demo stats are month-to-date, which is a partial month on every day but the
@@ -7,7 +7,7 @@
  * and scaling it by the day count blew up on the 1st, when rent lands.
  */
 export function demoEmergencyRunway(
-  emergency: number,
+  cash: number,
   transactions: ReadonlyArray<{ type: string; amount: number; date: string | Date }>,
   now: Date = new Date(),
 ): number | null {
@@ -24,5 +24,5 @@ export function demoEmergencyRunway(
       return d >= start && d < end;
     })
     .reduce((sum, t) => sum + Number(t.amount || 0), 0);
-  return spent > 0 ? emergency / spent : null;
+  return spent > 0 ? cash / spent : null;
 }
