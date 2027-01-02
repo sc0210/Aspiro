@@ -52,6 +52,13 @@ export const CHANGELOG: ChangelogEntry[] = [
                 },
             },
             {
+                emoji: '💰',
+                text: {
+                    zh: '「預算規劃」會提醒你每月收入是否填得比最近實際入帳高；每月預算也可以設為「從存款支出」，例如用預留的錢付貸款，就不會佔用本月還能花的錢。',
+                    en: 'Budget tells you when the income you set is above what has been coming in, and a monthly limit can be paid from savings, such as loan payments from money kept for them, so it leaves this month alone.',
+                },
+            },
+            {
                 emoji: '🧮',
                 text: {
                     zh: '估算更接近實際：「緊急儲備」改為「現金可撐」，把生活錢包和緊急錢包中沒有指定給目標的錢，除以最近三個完整月份的平均支出，成長預測改用 7% 報酬並顯示真正的負債，目標時間和「理財目標」頁一致，「理財旅程」改用你平常每月的投入推估。',

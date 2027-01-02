@@ -16,6 +16,8 @@ export interface BudgetLine {
   tag: string | null;
   /** Kept when money is short. */
   is_priority: boolean;
+  /** A monthly limit paid from money set aside before, not from the month's income. */
+  from_savings: boolean;
   /** This month's or this year's; for a total, everything so far. */
   spent: number;
   /** What the same line would have counted in each of past_months; not kept for a total. */
@@ -26,9 +28,10 @@ export interface BudgetLine {
 export interface BudgetOverview {
   month: string;
   cash: number;
-  /** The user's own figure, or null: a usual month's stands in. */
+  /** The user's own figure, or null: typical_income stands in. */
   income: number | null;
   income_id: string | null;
+  /** Median of the last three finished months. */
   typical_income: number;
   invest: number | null;
   invest_id: string | null;
@@ -64,6 +67,7 @@ export interface BudgetWrite {
   subcategory?: string | null;
   tag?: string | null;
   is_priority?: boolean;
+  from_savings?: boolean;
 }
 
 export const budgetService = {

@@ -2,7 +2,7 @@ import { lineState, readPlan } from '@/lib/budget/plan';
 import type { BudgetLine, BudgetOverview } from '@/services/budgetService';
 
 const line = (name: string, amount: number, spent: number, extra: Partial<BudgetLine> = {}): BudgetLine =>
-  ({ id: name, kind: 'month', name, amount, spent, category: 'Dining', subcategory: null, tag: null, is_priority: false, history: [], ...extra });
+  ({ id: name, kind: 'month', name, amount, spent, category: 'Dining', subcategory: null, tag: null, is_priority: false, from_savings: false, history: [], ...extra });
 const overview = (extra: Partial<BudgetOverview> = {}): BudgetOverview => ({
   month: '2026-12', cash: 1_000_000, income: 100_000, income_id: null, typical_income: 80_000, invest: null, invest_id: null, invested: 0,
   lines: [], other_spent: 0, year_over: 0, typical_other: 0, typical: {}, typical_whole: {}, past_year: {}, past_year_whole: {},
@@ -28,6 +28,18 @@ it('keeps one-off plans and investing out of the month, but not out of the year'
   expect(plan.monthly).toBe(-15_000);
   expect(plan.plansLeft).toBe(365_000);
   expect(plan.cashInAYear).toBe(1_000_000 - 180_000 - 365_000);
+});
+
+it('keeps a monthly limit paid from savings out of the month, but not out of the year', () => {
+  const plan = readPlan(overview({ income: 50_000, lines: [line('Food', 10_000, 60_000), line('Loan', 20_000, 900_000, { from_savings: true })] }));
+  expect([plan.planned, plan.left, plan.monthly]).toEqual([60_000, -10_000, 20_000]);
+  expect(plan.trim).toEqual([]);
+});
+
+it('compares the income set with what has been coming in, past a small margin', () => {
+  const above = (income: number | null, typical_income = 80_000, months = 3) =>
+    readPlan(overview({ income, typical_income, past_months: Array(months).fill('2026-11') })).incomeAbove;
+  expect([above(100_000), above(84_000), above(70_000), above(null), above(100_000, 0), above(100_000, 80_000, 2)]).toEqual([20_000, 0, 0, 0, 0, 0]);
 });
 
 it('sets a twelfth of each yearly limit aside, and counts the whole of it in a year', () => {

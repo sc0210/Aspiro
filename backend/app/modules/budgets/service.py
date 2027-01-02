@@ -36,6 +36,8 @@ from .schemas import BudgetLine, BudgetOverview, BudgetWrite
 ZERO = Decimal("0")
 # Finished months a usual month is read from.
 USUAL_MONTHS = 6
+# And for income: pay moves in steps, and half a year back it may be another job's.
+INCOME_MONTHS = 3
 MAX_LINES = 50
 # A limit may change between these; every other kind is kept.
 PERIODS = {BudgetKind.MONTH.value, BudgetKind.YEAR.value}
@@ -128,7 +130,8 @@ class BudgetService:
         year_ago = today - relativedelta(years=1) + relativedelta(days=1)
         living = await self.repo.living(
             user_id, year_ago, end, tagged_before=any(line.kind == BudgetKind.TOTAL.value for line in lines))
-        income = await self.repo.income(user_id, months[-1], this - relativedelta(days=1)) if months else []
+        paid = months[:INCOME_MONTHS]  # the latest first
+        income = await self.repo.income(user_id, paid[-1], this - relativedelta(days=1)) if paid else []
         investing = await self.repo.investing(user_id, this, end)
         rates = await twd_rates_for(self.db, {row.currency for row in [*living, *income, *investing]})
 
@@ -194,7 +197,7 @@ class BudgetService:
             cash=float(sum(balances.values(), ZERO)),
             income=getattr(fixed.get(BudgetKind.INCOME.value), "amount", None),
             income_id=getattr(fixed.get(BudgetKind.INCOME.value), "id", None),
-            typical_income=float(usual(monthly(income), months)),
+            typical_income=float(usual(monthly(income), paid)),
             invest=getattr(fixed.get(BudgetKind.INVEST.value), "amount", None),
             invest_id=getattr(fixed.get(BudgetKind.INVEST.value), "id", None),
             # The bridge books a buy as an expense and a sale as an income.

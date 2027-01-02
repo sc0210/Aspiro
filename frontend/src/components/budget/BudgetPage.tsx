@@ -50,14 +50,16 @@ export function BudgetPage() {
   const plan = readPlan(o);
   const money = (v: number) => (isValueVisible ? formatMoney(Math.round(v), 'TWD') : '••••');
   const months = o.lines.filter((l) => l.kind === 'month');
+  const fromIncome = months.filter((l) => !l.from_savings);
+  const reserved = months.filter((l) => l.from_savings);
   const years = o.lines.filter((l) => l.kind === 'year');
   const totals = o.lines.filter((l) => l.kind === 'total');
   const editLine = (l: BudgetLine) => setDraft({
     id: l.id, kind: l.kind, name: l.name, amount: String(l.amount), category: l.category ?? '', subcategory: l.subcategory ?? '',
-    tag: l.tag ?? '', isPriority: l.is_priority, was: l.subcategory ? undefined : l.category ?? undefined,
+    tag: l.tag ?? '', isPriority: l.is_priority, fromSavings: l.from_savings, was: l.subcategory ? undefined : l.category ?? undefined,
   });
   const start = (kind: BudgetDraft['kind'], amount?: number | null, id?: string | null) => setDraft({
-    id: id ?? undefined, kind, name: '', amount: amount ? String(Math.round(amount)) : '', category: '', subcategory: '', tag: '', isPriority: false,
+    id: id ?? undefined, kind, name: '', amount: amount ? String(Math.round(amount)) : '', category: '', subcategory: '', tag: '', isPriority: false, fromSavings: false,
   });
   const limited = [...months, ...years].filter((l) => l.category && !l.subcategory);
   // Each group without a limit. One limit inside it (rent, in housing) is widened to the group; "other" holds
@@ -91,6 +93,11 @@ export function BudgetPage() {
           {plan.trim.length > 0 && ` ${t('budget.trim', { names: plan.trim.map((l) => l.name).join(t('budget.and')) })}`}
         </p>
       )}
+      {plan.incomeAbove > 0 && (
+        <p role="status" className="text-sm text-amber-800 dark:text-amber-300">
+          {t('budget.incomeAbove', { usual: money(o.typical_income), gap: money(plan.incomeAbove) })}
+        </p>
+      )}
       <dl className="space-y-1.5 text-sm text-gray-700 dark:text-gray-300">
         <Row label={t(o.income === null ? 'budget.incomeUsual' : 'budget.income')} value={money(plan.income)}
           action={isDemo ? undefined : { label: t('budget.editIncome'), run: () => start('income', plan.income, o.income_id) }} />
@@ -104,9 +111,9 @@ export function BudgetPage() {
   const monthly = (
     <Card className="space-y-3">
       <Head title={t('budget.monthly')} hint={t('budget.monthlyHint')} add={isDemo ? undefined : () => start('month')} addLabel={t('budget.add')} />
-      {months.length > 0 && (
+      {fromIncome.length > 0 && (
         <ul className="divide-y divide-gray-100 dark:divide-gray-700">
-          {months.map((l) => <Line key={l.id} line={l} money={money} onEdit={edit} withHistory={!!wide && hasPast} />)}
+          {fromIncome.map((l) => <Line key={l.id} line={l} money={money} onEdit={edit} withHistory={!!wide && hasPast} />)}
         </ul>
       )}
       {open.length > 0 && (
@@ -118,11 +125,11 @@ export function BudgetPage() {
               return (
                 <li key={g.value}>
                   <button type="button" onClick={() => setDraft(g.widen ? {
-                    id: g.widen.id, kind: 'month', amount: String(g.widen.amount), category: g.value, subcategory: '', tag: '', isPriority: g.widen.is_priority,
+                    id: g.widen.id, kind: 'month', amount: String(g.widen.amount), category: g.value, subcategory: '', tag: '', isPriority: g.widen.is_priority, fromSavings: g.widen.from_savings,
                     // A name the user typed stays.
                     name: g.widen.name === categoryLabel(g.widen.category, t) ? g.name : g.widen.name, was: g.widen.category!,
                   } : {
-                    kind: 'month', name: g.name, amount: usual ? String(usual) : '', category: g.value, subcategory: '', tag: '', isPriority: false,
+                    kind: 'month', name: g.name, amount: usual ? String(usual) : '', category: g.value, subcategory: '', tag: '', isPriority: false, fromSavings: false,
                   })} className="flex min-h-11 w-full items-center justify-between gap-3 rounded-lg py-2 text-left text-sm hover:bg-gray-50 dark:hover:bg-gray-700/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500">
                     <span className="min-w-0">
                       <span className="font-medium text-gray-900 dark:text-white"><span aria-hidden="true">{g.icon} </span>{g.name}</span>
@@ -160,9 +167,9 @@ export function BudgetPage() {
           value={o.invest === null ? t('budget.notSet') : t('budget.investValue', { done: money(o.invested), amount: money(o.invest) })}
           action={isDemo ? undefined : { label: t('budget.editInvest'), run: () => start('invest', o.invest, o.invest_id) }} />
       </dl>
-      {totals.length > 0 && (
+      {reserved.length + totals.length > 0 && (
         <ul className="divide-y divide-gray-100 border-t border-gray-100 dark:divide-gray-700 dark:border-gray-700">
-          {totals.map((l) => <Line key={l.id} line={l} money={money} onEdit={edit} />)}
+          {[...reserved, ...totals].map((l) => <Line key={l.id} line={l} money={money} onEdit={edit} />)}
         </ul>
       )}
     </Card>

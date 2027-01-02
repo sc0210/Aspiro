@@ -85,6 +85,9 @@ def test_a_line_keeps_only_what_it_follows():
     tagged = BudgetWrite(kind="month", name="Gym", amount=1, category="Healthcare", subcategory="Fitness", tag="# gym ")
     assert (tagged.tag, tagged.category, tagged.subcategory) == ("gym", None, None)
     assert BudgetWrite(kind="income", amount=1, category="Salary", is_priority=True).category is None
+    paid = {kind: BudgetWrite(kind=kind, name="Loan", amount=1, category="group:loan", from_savings=True).from_savings
+            for kind in ("month", "year")}
+    assert paid == {"month": True, "year": False}
 
 
 @pytest_asyncio.fixture
@@ -146,6 +149,16 @@ async def test_the_month_against_the_plan(async_session, ledger):
     assert view.typical_whole == {"group:food": 300}
     assert view.typical_other == 0
     assert view.cash == 5 * 1000 - 5 * 300 - 50 - 1000 - 20 - 999 - 5000 + 4 * 2000 - 700
+
+
+@pytest.mark.asyncio
+async def test_usual_income_is_read_from_the_last_three_months(async_session, ledger):
+    """A change of pay shows in two months, not four. Costs still take six: they come less evenly."""
+    await _add(async_session, ledger, kind="month", name="Loan", amount=9, category="group:loan", from_savings=True)
+    view = await BudgetService(async_session).overview(ledger, date(2027, 2, 15))  # November to January: 1,000, 1,000, 0
+    assert (view.typical_income, len(view.past_months)) == (1000, 5)
+    assert (await BudgetService(async_session).overview(ledger, date(2027, 3, 15))).typical_income == 0  # December to February
+    assert [line.from_savings for line in view.lines] == [True]
 
 
 @pytest.mark.asyncio
