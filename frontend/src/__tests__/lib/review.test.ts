@@ -493,6 +493,23 @@ describe('own money', () => {
         expect(review.keptChange.amount).toBe(10_000);
     });
 
+    it('splits the spending into living costs, holdings bought and money passed through', () => {
+        const month = (living: number, total: number, pass: number): SpendingLike => ({
+            totalIncome: 60_000, totalExpenses: total, ownIncome: 60_000, livingExpenses: living,
+            categoryBreakdown: [{ category: 'Pass-through', amount: pass }],
+        });
+        const review = buildMonthReview(range, month(31_000, 333_000, 2_000), month(31_000, 131_500, 500));
+        expect(review).toMatchObject({ invested: 300_000, passedThrough: 2_000 });
+        expect(review.investedChange.amount).toBe(200_000);
+        expect(review.passedThroughChange.amount).toBe(1_500);
+        expect(review.perDay).toBe(31_000 / range.days);
+        // Cents lost to rounding are not a purchase.
+        expect(buildMonthReview(range, month(31_000, 33_000.02, 2_000), undefined).invested).toBe(0);
+        // Without the split, living costs are the whole total: nothing is beside them.
+        expect(buildMonthReview(range, { ...month(0, 33_000, 2_000), livingExpenses: undefined }, undefined))
+            .toMatchObject({ livingExpenses: 33_000, invested: 0, passedThrough: 0 });
+    });
+
     it('falls back to the totals for a report without own-money figures', () => {
         const review = buildMonthReview(range, { totalIncome: 50_000, totalExpenses: 60_000 }, undefined);
 

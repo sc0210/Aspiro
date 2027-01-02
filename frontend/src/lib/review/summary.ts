@@ -13,7 +13,7 @@
  */
 
 import type { MonthRange } from './monthRange';
-import { INCOME_SOURCE_COLOR, incomeSourceOf, type IncomeSource } from './incomeSources';
+import { INCOME_SOURCE_COLOR, incomeSourceOf, PASS_THROUGH_SLICE, type IncomeSource } from './incomeSources';
 
 export interface CategoryAmount {
     category: string;
@@ -110,6 +110,10 @@ export interface MonthReview {
     ownIncome: number;
     /** What the user lived on (see `SpendingLike.livingExpenses`). */
     livingExpenses: number;
+    /** Holdings bought: the part of `expenses` that became an investment. */
+    invested: number;
+    /** Paid out for someone else (the breakdown's pass-through slice). */
+    passedThrough: number;
     /**
      * Own income less living costs: what the month saved. Buying stock or
      * topping up Emergency moves money without spending it, so a month is
@@ -126,7 +130,9 @@ export interface MonthReview {
     netChange: Delta;
     keptChange: Delta;
     livingExpensesChange: Delta;
-    /** Spending per day *elapsed*, so a month in progress is not flattered. */
+    investedChange: Delta;
+    passedThroughChange: Delta;
+    /** Living costs per day *elapsed*, so a month in progress is not flattered. */
     perDay: number;
     transactionCount: number;
     /** Every category either month saw, biggest spend first. */
@@ -242,6 +248,16 @@ function incomeSourceLines(current: CategoryAmount[], previous: CategoryAmount[]
     });
 }
 
+/** What the month paid out beyond living costs: for someone else, and into holdings. */
+function beyondLiving(month: SpendingLike | undefined, expenses: number, living: number) {
+    // No split in the response: living costs stand in for all of it already.
+    if (month?.livingExpenses === undefined) return { passedThrough: 0, invested: 0 };
+    const passedThrough = num(month.categoryBreakdown?.find((c) => c.category === PASS_THROUGH_SLICE)?.amount);
+    const rest = expenses - living - passedThrough;
+    // Each figure is rounded to cents on its own; what that leaves is not a purchase.
+    return { passedThrough, invested: rest >= 1 ? rest : 0 };
+}
+
 function findMover<L extends CategoryLine>(lines: L[], expenses: number, previousExpenses: number): L | undefined {
     const floor = Math.max(expenses, previousExpenses) * MOVER_FLOOR;
     let biggest: L | undefined;
@@ -274,6 +290,9 @@ export function buildMonthReview(
     const previousKept =
         (previous?.ownIncome !== undefined ? num(previous.ownIncome) : previousIncome) - previousLiving;
 
+    const { invested, passedThrough } = beyondLiving(current, expenses, livingExpenses);
+    const before = beyondLiving(previous, previousExpenses, previousLiving);
+
     const categories = mergeCategories(
         current?.categoryBreakdown ?? [],
         previous?.categoryBreakdown ?? [],
@@ -301,6 +320,8 @@ export function buildMonthReview(
         net,
         ownIncome,
         livingExpenses,
+        invested,
+        passedThrough,
         kept,
         savingsRate,
         incomeChange: delta(income, previousIncome),
@@ -308,7 +329,9 @@ export function buildMonthReview(
         netChange: delta(net, previousIncome - previousExpenses),
         keptChange: delta(kept, previousKept),
         livingExpensesChange: delta(livingExpenses, previousLiving),
-        perDay: range.days > 0 ? expenses / range.days : 0,
+        investedChange: delta(invested, before.invested),
+        passedThroughChange: delta(passedThrough, before.passedThrough),
+        perDay: range.days > 0 ? livingExpenses / range.days : 0,
         transactionCount: categories.reduce((sum, line) => sum + line.transactionCount, 0),
         categories,
         biggestMover: findMover(categories, expenses, previousExpenses),
