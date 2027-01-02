@@ -358,7 +358,8 @@ class ReportsService:
         first_day = await ledger.first_day(user_uuid) or today
         living = await ledger.living(user_uuid, start, end, tagged_before=False)
         income = await ledger.new_money(user_uuid, start, end)
-        rates = await twd_rates_for(self.db, {row.currency for row in [*living, *income]})
+        purchases = await ledger.purchases(user_uuid, start, end)
+        rates = await twd_rates_for(self.db, {row.currency for row in [*living, *income, *purchases]})
 
         def twd(row) -> float:
             return float(to_twd(row.amount, row.currency, rates))
@@ -394,6 +395,7 @@ class ReportsService:
             first_year=first_day.year,
             spending=by_month(living, lambda row: group_of(row.category)),
             income=by_month(income, lambda row: row.category or "Others"),
+            invested=by_month(purchases, lambda row: "all").get("all", [0.0] * elapsed),
             large=[LargeExpense(date=row.day.isoformat(), description=row.description or "",
                                 category=row.category or "Others", amount=round(twd(row), 2)) for row in large],
             opening_income=opening_income,

@@ -82,6 +82,8 @@ class YearReport(BaseModel):
     spending: Dict[str, List[float]]
     # Income earned and given, per category.
     income: Dict[str, List[float]]
+    # Paid for holdings; what sales brought back is not taken off.
+    invested: List[float]
     large: List[LargeExpense]
     # 1 January's part of the two above: the year's change in net worth is read from
     # that day's close, where a ledger books its opening balance.

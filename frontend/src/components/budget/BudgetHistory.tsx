@@ -40,21 +40,31 @@ export function groupRows(groupMonths: Record<string, number[]>, from: number, t
 }
 
 /** Groups down, months across. A month well above the group's average stands out. */
-export function GroupTable({ rows, heads, averaged: [from, to], money, withTotal = false, below = [] }: {
+export function GroupTable({ rows, heads, averaged: [from, to], money, withTotal = false, below = [], onHead }: {
   rows: GroupRow[]; heads: string[]; averaged: [number, number]; money: (v: number) => string; withTotal?: boolean;
   /** Rows to read the total against. */
   below?: { label: string; values: number[] }[];
+  /** Opens the month in column `i`; without it the heads are plain text. */
+  onHead?: (i: number) => void;
 }) {
   const { t } = useTranslation(['common', 'transactions']);
   const months = rows[0].values.map((_, i) => rows.reduce((sum, r) => sum + r.values[i], 0));
-  const cell = 'py-2 pl-3 text-right tabular-nums';
+  // A year's fourteen columns only fit a laptop a little closer together.
+  const cell = cn('py-2 text-right tabular-nums', withTotal ? 'pl-2' : 'pl-3');
   const sum = (values: number[]) => values.reduce((total, v) => total + v, 0);
   return (
     <table className="w-full text-sm text-gray-700 dark:text-gray-300">
       <thead className={CAPTION}>
         <tr>
           <th scope="col" className="py-2 text-left font-medium">{t('budget.history.group')}</th>
-          {heads.map((head) => <th key={head} scope="col" className={cn(cell, 'font-medium')}>{head}</th>)}
+          {heads.map((head, i) => (
+            <th key={head} scope="col" className={cn(cell, 'font-medium')}>
+              {onHead ? (
+                <button type="button" onClick={() => onHead(i)}
+                  className="-my-2 min-h-[44px] whitespace-nowrap rounded text-primary-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:text-primary-400">{head}</button>
+              ) : head}
+            </th>
+          ))}
           {withTotal && <th scope="col" className={cn(cell, 'font-medium')}>{t('budget.history.total')}</th>}
           <th scope="col" className={cn(cell, 'font-medium')}>{t('budget.history.averageHead')}</th>
         </tr>

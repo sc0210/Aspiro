@@ -6,7 +6,7 @@ import {
 import type { YearReport } from '@/services/reportsService';
 
 const report = (over: Partial<YearReport> = {}): YearReport => ({
-    year: 2026, elapsed: 4, finished: 3, firstMonth: 1, firstYear: 2025, large: [],
+    year: 2026, elapsed: 4, finished: 3, firstMonth: 1, firstYear: 2025, large: [], invested: [0, 0, 0, 0],
     openingIncome: {}, openingSpending: 0, principal: 0, entries: 0, days: 0,
     spending: { 'group:food': [10, 20, 30, 5], 'group:housing': [100, 100, 100, 100] },
     income: { Salary: [200, 200, 200, 0], Dividends: [0, 10, 0, 0], Gift: [0, 0, 9_000, 0] },

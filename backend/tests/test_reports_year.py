@@ -154,3 +154,25 @@ def test_the_report_comes_in_the_standard_envelope(authenticated_client):
 def test_a_year_to_come_is_refused(authenticated_client):
     for path in ("/api/v1/reports/year?year=2100", "/api/v1/dashboard/wallet-trends?year=2100"):
         assert authenticated_client.get(path).status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_what_was_invested_is_the_spending_that_is_not_living_or_pass_through(async_session):
+    holding = uuid_module.uuid4()
+    user = await _ledger(async_session, [
+        (date(2026, 1, 7), "Investment Purchase", OUT, 26_000),  # an older buy, without its link
+        (date(2026, 2, 3), "Others", OUT, 5_000, {"holding_id": holding}),
+        (date(2026, 2, 4), "Investment Sale", IN, 9_000, {"holding_id": holding}),
+        (date(2026, 2, 5), "Dining", OUT, 300),
+        (date(2026, 2, 6), "Shopping", OUT, 700, {"pass_through": True}),
+        (date(2026, 2, 7), "Investment Purchase", OUT, 800, {"pass_through": True}),
+        (date(2026, 2, 8), "Transfer", OUT, 40_000, {"transfer_group_id": uuid_module.uuid4()}),
+    ])
+    service = ReportsService(async_session)
+    year = await service.get_year(user, 2026, today=TODAY)
+    assert year.invested == [26_000, 5_000, 0, 0, 0, 0]
+
+    # The month review reads its figure as what living costs and pass-through leave.
+    month = await service.get_spending_report(user, date_from=date(2026, 2, 1), date_to=date(2026, 2, 28), detailed=False)
+    passed = next(c.amount for c in month.category_breakdown if c.category == "Pass-through")
+    assert float(month.total_expenses) - float(month.living_expenses) - float(passed) == year.invested[1]

@@ -88,6 +88,8 @@ export interface YearReport {
     spending: Record<string, number[]>;
     /** Own income per category. */
     income: Record<string, number[]>;
+    /** Paid for holdings; what sales brought back is not taken off. */
+    invested: number[];
     /** Single expenses big enough to bend the year, without rent and loans. */
     large: { date: string; description: string; category: string; amount: number }[];
     /** 1 January's part of income and spending: the year's balances open at that day's close. */

@@ -1706,6 +1706,7 @@
       "largeWithout": "Without them, a month averages {{amount}}.",
       "table": "Every month by group",
       "tableHint": "TWD, one-off plans included. Coloured months are at least 25% above the group's average.",
+      "tableOpen": "Pick a month to open its review.",
       "opened": "Measured from the close of 1 January. Holdings sold since are not in it.",
       "noBalances": "No daily balances are on record for this year.",
       "emptyTitle": "Nothing recorded this year",
